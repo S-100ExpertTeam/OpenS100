@@ -41,7 +41,7 @@ void SENC_PointInstruction::GetDrawPointsDynamic(Scaler *scaler, std::list<D2D1_
 		return;
 	}
 
-	auto geom = fr->GetGeometry();
+	auto geom = fr->GetGeometry(); 
 
 	double rotation = 0;
 	double scaleFactor = 1;
