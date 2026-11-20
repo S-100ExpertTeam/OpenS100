@@ -167,9 +167,10 @@ namespace GF
 			break;
 		}
 
-		if (geometry)
+		// The geometry of a GML feature is owned by the dataset (sharedGeometry).
+		if (auto* object = GetGMGeometry())
 		{
-			if (geometry->isForward())
+			if (object->isForward())
 			{
 				sa.orientation = "Forward";
 			}
@@ -187,18 +188,20 @@ namespace GF
 
 	SpatialPrimitiveType SpatialAttributeType::getSpatialPrimitiveType()
 	{
-		if (geometry)
+		// The geometry of a GML feature is owned by the dataset (sharedGeometry), so ask for
+		// whichever of the two this attribute refers to.
+		if (const GM::Object* object = GetGMGeometry())
 		{
-			if (typeid(GM::Point) == typeid(*geometry))
+			if (typeid(GM::Point) == typeid(*object))
 			{
 				return SpatialPrimitiveType::point;
 			}
-			else if (typeid(GM::MultiPoint) == typeid(*geometry))
+			else if (typeid(GM::MultiPoint) == typeid(*object))
 			{
 				return SpatialPrimitiveType::pointSet;
 			}
-			else if (typeid(GM::Curve) == typeid(*geometry) || 
-				typeid(GM::CompositeCurve) == typeid(*geometry)) 
+			else if (typeid(GM::Curve) == typeid(*object) || 
+				typeid(GM::CompositeCurve) == typeid(*object)) 
 				// S100_ArcByCenterPoint
 				// S100_CircleByCenterPoint
 				// S100_GM_SplineCurve
@@ -206,8 +209,8 @@ namespace GF
 			{
 				return SpatialPrimitiveType::curve;
 			}
-			else if (typeid(GM::Surface) == typeid(*geometry) ||
-				typeid(GM::Polygon) == typeid(*geometry))
+			else if (typeid(GM::Surface) == typeid(*object) ||
+				typeid(GM::Polygon) == typeid(*object))
 			{
 				return SpatialPrimitiveType::surface;
 			}

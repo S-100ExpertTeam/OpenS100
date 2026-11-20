@@ -52,6 +52,13 @@ bool FeatureTypes::SetAttributeFromSuperType(FeatureType* ft)
 		{
 			FeatureType* sft = itor->second;
 
+			// The super-type first: what it inherits itself is inherited from it. A binding the
+			// sub-type declares is kept (InsertAttributeBinding leaves an attribute already bound).
+			if (sft != ft)
+			{
+				SetAttributeFromSuperType(sft);
+			}
+
 			for (auto i = sft->GetAttributeBindingPointer().begin();
 				i != sft->GetAttributeBindingPointer().end();
 				i++)

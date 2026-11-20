@@ -56,6 +56,13 @@ bool InformationTypes::SetAttributeFromSuperType(InformationType* it)
 		{
 			InformationType* sit = itor->second;
 
+			// The super-type first: what it inherits itself is inherited from it. A binding the
+			// sub-type declares is kept (InsertAttributeBinding leaves an attribute already bound).
+			if (sit != it)
+			{
+				SetAttributeFromSuperType(sit);
+			}
+
 			for (auto i = sit->GetAttributeBindingPointer().begin();
 				i != sit->GetAttributeBindingPointer().end();
 				i++)
