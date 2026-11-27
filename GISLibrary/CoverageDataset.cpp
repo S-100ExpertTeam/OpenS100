@@ -366,6 +366,11 @@ namespace GISLibrary
 		{
 			return std::ranges::any_of(instruction.lookup, [](const auto& entry) { return entry.symbol.has_value(); });
 		}
+
+		bool hasDigits(const s100::coverage::CoverageInstruction& instruction)
+		{
+			return std::ranges::any_of(instruction.lookup, [](const auto& entry) { return entry.digits.has_value(); });
+		}
 	}
 
 	const CoverageDataset::DisplaySettings& CoverageDataset::GetDisplaySettings() noexcept
@@ -932,6 +937,13 @@ namespace GISLibrary
 				DrawSymbols(renderer, scaler, *feature, fill.instruction, *component, *timeIndex);
 				continue;
 			}
+			if (hasDigits(fill.instruction))
+			{
+				// The colour of such an entry is that of its digits (S-100 Part 9a, NumericAnnotation),
+				// not a fill.
+				DrawDigits(renderer, scaler, *feature, fill.instruction, *component, *timeIndex);
+				continue;
+			}
 			const std::string key = std::format("{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
 				static_cast<int>(GetMapProjection()));
 			Image& image = images_[fill.featureId];
@@ -1189,6 +1201,208 @@ namespace GISLibrary
 				s100::render::DrawSymbolPicture(renderer, *item.picture, { static_cast<float>(at.x), static_cast<float>(at.y) }, rotation, scale, color,
 					scale / pixelsPerMillimetre);
 				++symbolStatus_.drawn;
+			}
+		}
+		renderer.SetTransform({});
+	}
+
+	void CoverageDataset::DrawDigits(s100::render::IRenderer& renderer, Scaler* scaler, const s100::coverage::CoverageFeature& feature,
+		const s100::coverage::CoverageInstruction& instruction, std::size_t component, std::size_t timeIndex)
+	{
+		namespace cov = s100::coverage;
+		const cov::CoverageSource* source = Source();
+		const auto values = source->readValues(feature.id, { .timeIndex = timeIndex, .component = component });
+		if (!values || values->size() < feature.grid.nodeCount())
+		{
+			return;
+		}
+		const double fillValue = feature.components[component].fillValue;
+
+		const cov::ToScreen toScreen = [scaler](const cov::GeoPosition& position) {
+			double x = position.lon;
+			double y = position.lat;
+			projection(x, y);
+			float sx = 0;
+			float sy = 0;
+			scaler->WorldToDevice_F(x, y, &sx, &sy);
+			return cov::ScreenPoint{ sx, sy };
+		};
+		MBR map = scaler->GetMap();
+		inverseProjection(map);
+		const cov::GeoBounds view{ .minLon = map.GetXMin(), .minLat = map.GetYMin(), .maxLon = map.GetXMax(), .maxLat = map.GetYMax() };
+		const cov::ThinnedNodes nodes = cov::thinnedNodes(feature.grid, 1, view);
+		if (nodes.empty())
+		{
+			return;
+		}
+
+		// The font size FontSize starts at (10), as the painter sizes a text; the decimals are
+		// a subscript.
+		s100::render::TextFont font;
+		font.size = std::floor(10.0f * 1.358f);
+		s100::render::TextFont subscript;
+		subscript.size = std::floor(font.size * 0.75f);
+
+		// The room kept for one value: four characters, the decimals and the buffer around them.
+		constexpr float pixelsPerMillimetre = 96.0f / 25.4f;
+		int decimals = 0;
+		double buffer = 0;
+		for (const auto& entry : instruction.lookup)
+		{
+			if (entry.digits)
+			{
+				decimals = (std::max)(decimals, std::clamp(entry.digits->decimals, 0, 6));
+				buffer = (std::max)(buffer, entry.digits->buffer);
+			}
+		}
+		const s100::render::SizeF wholeRoom = renderer.MeasureText("-888", font);
+		const s100::render::SizeF fractionRoom = decimals > 0 ? renderer.MeasureText(std::string(static_cast<std::size_t>(decimals), '8'), subscript)
+			: s100::render::SizeF{};
+		const double margin = 2.0 * buffer * pixelsPerMillimetre + 4.0;
+		const double roomWidth = wholeRoom.width + fractionRoom.width + margin;
+		const double roomHeight = wholeRoom.height + margin;
+
+		// Values closer together on the screen than that would run over each other: of each
+		// block of nodes that share the room of one value, only the champion is written. The
+		// blocks are counted from the grid origin, so they stay as the chart is panned.
+		const int midCol = (std::min)(nodes.firstCol + nodes.cols / 2, (std::max)(feature.grid.cols - 2, 0));
+		const int midRow = (std::min)(nodes.firstRow + nodes.rows / 2, (std::max)(feature.grid.rows - 2, 0));
+		const cov::ScreenPoint here = toScreen(cov::gridPosition(feature.grid, midCol, midRow));
+		const cov::ScreenPoint east = toScreen(cov::gridPosition(feature.grid, midCol + 1, midRow));
+		const cov::ScreenPoint north = toScreen(cov::gridPosition(feature.grid, midCol, midRow + 1));
+		const auto step = [](double room, double spacing, int count) {
+			if (!(spacing > 0) || room / spacing >= count)
+			{
+				return (std::max)(count, 1);
+			}
+			return (std::max)(static_cast<int>(std::ceil(room / spacing)), 1);
+		};
+		const int stepCol = step(roomWidth, std::hypot(east.x - here.x, east.y - here.y), feature.grid.cols);
+		const int stepRow = step(roomHeight, std::hypot(north.x - here.x, north.y - here.y), feature.grid.rows);
+
+		// The champion of each block, with the box its digits take on the screen.
+		struct Champion
+		{
+			int blockCol = 0;
+			int blockRow = 0;
+			float value = 0;
+			const cov::LookupEntry* entry = nullptr;
+			cov::DigitsText text;
+			s100::render::SizeF whole;
+			s100::render::SizeF fraction;
+			float left = 0;
+			float top = 0;
+			float right = 0;
+			float bottom = 0;
+		};
+		const auto screen = scaler->GetScreenRect();
+		const int firstBlockCol = nodes.firstCol / stepCol;
+		const int firstBlockRow = nodes.firstRow / stepRow;
+		const int blockCols = (nodes.firstCol + nodes.cols - 1) / stepCol - firstBlockCol + 1;
+		const int blockRows = (nodes.firstRow + nodes.rows - 1) / stepRow - firstBlockRow + 1;
+		const float clear = static_cast<float>(margin) / 2.0f;
+		std::vector<Champion> champions;
+		for (int blockRow = 0; blockRow < blockRows; ++blockRow)
+		{
+			for (int blockCol = 0; blockCol < blockCols; ++blockCol)
+			{
+				Champion champion{ .blockCol = blockCol, .blockRow = blockRow };
+				int championCol = 0;
+				int championRow = 0;
+				const int rowBegin = (firstBlockRow + blockRow) * stepRow;
+				const int colBegin = (firstBlockCol + blockCol) * stepCol;
+				const int rowEnd = (std::min)(rowBegin + stepRow, feature.grid.rows);
+				const int colEnd = (std::min)(colBegin + stepCol, feature.grid.cols);
+				for (int row = rowBegin; row < rowEnd; ++row)
+				{
+					const std::size_t rowStart = static_cast<std::size_t>(row) * static_cast<std::size_t>(feature.grid.cols);
+					for (int col = colBegin; col < colEnd; ++col)
+					{
+						const float value = (*values)[rowStart + static_cast<std::size_t>(col)];
+						if (cov::isNoData(value, fillValue))
+						{
+							continue;
+						}
+						const auto match = cov::lookupCoverageEntry(instruction.lookup, value);
+						if (!match || !instruction.lookup[match->index].digits)
+						{
+							continue;
+						}
+						const cov::LookupEntry& entry = instruction.lookup[match->index];
+						if (!champion.entry
+							|| (entry.digits->champion == cov::ChampionChoice::Largest ? value > champion.value : value < champion.value))
+						{
+							champion.value = value;
+							champion.entry = &entry;
+							championCol = col;
+							championRow = row;
+						}
+					}
+				}
+				if (!champion.entry)
+				{
+					continue;
+				}
+				const cov::ScreenPoint at = toScreen(cov::gridPosition(feature.grid, championCol, championRow));
+				if (at.x < screen.left - roomWidth || at.x > screen.right + roomWidth || at.y < screen.top - roomHeight || at.y > screen.bottom + roomHeight)
+				{
+					continue;
+				}
+				champion.text = cov::digitsText(champion.value, champion.entry->digits->decimals);
+				champion.whole = renderer.MeasureText(champion.text.whole, font);
+				champion.fraction = champion.text.fraction.empty() ? s100::render::SizeF{} : renderer.MeasureText(champion.text.fraction, subscript);
+				// Centred on the point.
+				champion.left = static_cast<float>(at.x) - (champion.whole.width + champion.fraction.width) / 2.0f;
+				champion.top = static_cast<float>(at.y) - champion.whole.height / 2.0f;
+				champion.right = champion.left + champion.whole.width + champion.fraction.width;
+				champion.bottom = champion.top + champion.whole.height;
+				champions.push_back(std::move(champion));
+			}
+		}
+
+		// A champion stands anywhere in its block, so two of neighbouring blocks can still meet:
+		// the better one is written first and the other gives way.
+		std::ranges::sort(champions, [](const Champion& a, const Champion& b) {
+			const bool largest = a.entry->digits->champion == cov::ChampionChoice::Largest;
+			return largest ? a.value > b.value : a.value < b.value;
+		});
+		std::vector<const Champion*> written(static_cast<std::size_t>(blockCols) * static_cast<std::size_t>(blockRows), nullptr);
+		const auto meets = [&](const Champion& champion) {
+			for (int row = (std::max)(champion.blockRow - 1, 0); row <= (std::min)(champion.blockRow + 1, blockRows - 1); ++row)
+			{
+				for (int col = (std::max)(champion.blockCol - 1, 0); col <= (std::min)(champion.blockCol + 1, blockCols - 1); ++col)
+				{
+					const Champion* other = written[static_cast<std::size_t>(row) * static_cast<std::size_t>(blockCols) + static_cast<std::size_t>(col)];
+					if (other && champion.left - clear < other->right + clear && other->left - clear < champion.right + clear
+						&& champion.top - clear < other->bottom + clear && other->top - clear < champion.bottom + clear)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		};
+		renderer.SetTransform({});
+		for (const Champion& champion : champions)
+		{
+			if (meets(champion))
+			{
+				continue;
+			}
+			written[static_cast<std::size_t>(champion.blockRow) * static_cast<std::size_t>(blockCols) + static_cast<std::size_t>(champion.blockCol)] = &champion;
+			s100::render::ColorF color{ 0.0f, 0.0f, 0.0f, 1.0f };
+			if (champion.entry->color)
+			{
+				const cov::Rgb rgb = ResolveColor(champion.entry->color->startToken);
+				color = { rgb.r / 255.0f, rgb.g / 255.0f, rgb.b / 255.0f,
+					static_cast<float>(std::clamp(1.0 - champion.entry->color->startTransparency, 0.0, 1.0)) };
+			}
+			renderer.FillText(champion.text.whole, { champion.left, champion.top }, font, color);
+			if (!champion.text.fraction.empty())
+			{
+				// The subscript sits lower, on the foot of the whole digits.
+				renderer.FillText(champion.text.fraction,
+					{ champion.left + champion.whole.width, champion.bottom - champion.fraction.height * 0.75f }, subscript, color);
 			}
 		}
 		renderer.SetTransform({});

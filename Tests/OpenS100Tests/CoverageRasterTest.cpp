@@ -52,6 +52,37 @@ TEST(CoverageInstructions, ReadsTheS102LookupTable)
 	EXPECT_EQ(fill.lookup[2].upper, std::nullopt);
 }
 
+TEST(CoverageInstructions, ANumericAnnotationIsTakenByTheNextLookupEntryOnly)
+{
+	// What Default.lua of the Basic Portrayal Catalogue emits: a fill, then the digits over it.
+	const auto instructions = parseCoverageInstructions("ViewingGroup:21010;DrawingPriority:5;DisplayPlane:UnderRADAR;"
+		"CoverageColor:DNGHL,0.75;LookupEntry:Below zero,,0,ltSemiInterval;"
+		"CoverageColor:DNGHL,0.75;LookupEntry:Zero and above,0,,geSemiInterval;CoverageFill:depth;"
+		"CoverageColor:CHBLK,0;NumericAnnotation:1,Smallest,0.5;LookupEntry:Below zero,,0,ltSemiInterval;"
+		"CoverageColor:CHBLK,0;LookupEntry:Zero and above,0,,geSemiInterval;CoverageFill:depth,,directPosition");
+	ASSERT_EQ(instructions.size(), 2u);
+	EXPECT_FALSE(instructions[0].lookup[0].digits);
+	EXPECT_FALSE(instructions[0].lookup[1].digits);
+	ASSERT_EQ(instructions[1].lookup.size(), 2u);
+	ASSERT_TRUE(instructions[1].lookup[0].digits);
+	EXPECT_EQ(instructions[1].lookup[0].digits->decimals, 1);
+	EXPECT_EQ(instructions[1].lookup[0].digits->champion, ChampionChoice::Smallest);
+	EXPECT_EQ(instructions[1].lookup[0].digits->buffer, 0.5);
+	EXPECT_EQ(instructions[1].lookup[0].color->startToken, "CHBLK");
+	EXPECT_FALSE(instructions[1].lookup[1].digits);
+	EXPECT_EQ(instructions[1].attributeCode, "depth");
+	EXPECT_FALSE(instructions[1].uom);
+}
+
+TEST(CoverageLookup, WritesAValueAsWholeDigitsAndASubscript)
+{
+	EXPECT_EQ(digitsText(12.34, 1), (DigitsText{ "12", "3" }));
+	EXPECT_EQ(digitsText(12.96, 1), (DigitsText{ "13", "0" }));
+	EXPECT_EQ(digitsText(-3.25, 0), (DigitsText{ "-3", "" }));
+	EXPECT_EQ(digitsText(-0.04, 1), (DigitsText{ "0", "0" }));
+	EXPECT_EQ(digitsText(-0.06, 1), (DigitsText{ "-0", "1" }));
+}
+
 TEST(CoverageInstructions, FourShadesGiveFiveEntries)
 {
 	const auto instructions = parseCoverageInstructions("ViewingGroup:13030;DrawingPriority:3;DisplayPlane:UnderRadar;"

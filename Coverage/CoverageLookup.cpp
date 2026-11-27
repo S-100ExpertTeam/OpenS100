@@ -1,6 +1,8 @@
 #include "CoverageLookup.h"
 
+#include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 namespace s100::coverage
@@ -66,5 +68,17 @@ namespace s100::coverage
     double symbolRotation(const CoverageSymbol& symbol, std::optional<double> value) noexcept
     {
         return symbol.rotationAttribute && value ? *value * symbol.rotationFactor : symbol.rotation;
+    }
+
+    DigitsText digitsText(double value, int decimals)
+    {
+        std::string text = std::format("{:.{}f}", value, std::clamp(decimals, 0, 6));
+        // -0.04 with one decimal is 0.0, not -0.0.
+        if (text.starts_with('-') && text.find_first_not_of("-0.") == std::string::npos)
+        {
+            text.erase(0, 1);
+        }
+        const auto point = text.find('.');
+        return point == std::string::npos ? DigitsText{ text, {} } : DigitsText{ text.substr(0, point), text.substr(point + 1) };
     }
 }

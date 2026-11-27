@@ -57,6 +57,35 @@ namespace s100::coverage
     // attribute.
     [[nodiscard]] double symbolRotation(const CoverageSymbol& symbol, std::optional<double> value) noexcept;
 
+    // Which of two values is written when their digits would run over each other.
+    enum class ChampionChoice
+    {
+        Largest,
+        Smallest,
+    };
+
+    // The digits of a lookup entry (NumericAnnotation of S-100 Part 9a): the value is written at
+    // each grid point whose value falls in the entry's range, in the colour of the entry rather
+    // than as a fill.
+    struct CoverageDigits
+    {
+        int decimals = 0;   // digits after the point, written as a subscript
+        ChampionChoice champion = ChampionChoice::Largest;
+        double buffer = 0;  // kept clear around the digits, in millimetres
+    };
+
+    // A value as it is written: "12" and the subscript "3" for 12.34 with one decimal.
+    struct DigitsText
+    {
+        std::string whole;
+        std::string fraction;
+
+        friend bool operator==(const DigitsText&, const DigitsText&) = default;
+    };
+
+    // `value` rounded to `decimals` digits after the point (0 to 6), and never "-0".
+    [[nodiscard]] DigitsText digitsText(double value, int decimals);
+
     struct LookupEntry
     {
         std::string label;
@@ -65,6 +94,7 @@ namespace s100::coverage
         IntervalClosure closure = IntervalClosure::ClosedInterval;
         std::optional<CoverageColor> color;
         std::optional<CoverageSymbol> symbol;
+        std::optional<CoverageDigits> digits;
     };
 
     struct LookupMatch

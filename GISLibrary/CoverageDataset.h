@@ -203,6 +203,9 @@ namespace GISLibrary
 		void PortrayXslt(FeatureCatalogue* fc, PortrayalCatalogue* pc, const std::string& mainRule);
 		void DrawSymbols(s100::render::IRenderer& renderer, Scaler* scaler, const s100::coverage::CoverageFeature& feature,
 			const s100::coverage::CoverageInstruction& instruction, std::size_t component, std::size_t timeIndex);
+		// The values of the entries with digits (NumericAnnotation), written at their grid points.
+		void DrawDigits(s100::render::IRenderer& renderer, Scaler* scaler, const s100::coverage::CoverageFeature& feature,
+			const s100::coverage::CoverageInstruction& instruction, std::size_t component, std::size_t timeIndex);
 		void DrawLines(s100::render::IRenderer& renderer, Scaler* scaler, const s100::coverage::CoverageFeature& feature,
 			const s100::coverage::Values& depth, double fillValue);
 		[[nodiscard]] const s100::coverage::CoverageSource* Source() const noexcept;

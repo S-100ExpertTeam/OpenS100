@@ -51,6 +51,7 @@ namespace s100::coverage
         std::vector<CoverageInstruction> result;
         CoverageInstruction base;
         std::optional<CoverageColor> color;
+        std::optional<CoverageDigits> digits;
         std::vector<LookupEntry> lookup;
 
         for (const std::string& item : split(instructions, ';'))
@@ -85,6 +86,13 @@ namespace s100::coverage
                 }
                 color = next;
             }
+            else if (name == "NumericAnnotation")
+            {
+                // NumericAnnotation:decimals,championChoice[,buffer]
+                digits = CoverageDigits{ .decimals = static_cast<int>(number(argument(a, 0)).value_or(0)),
+                    .champion = argument(a, 1) == "Smallest" ? ChampionChoice::Smallest : ChampionChoice::Largest,
+                    .buffer = number(argument(a, 2)).value_or(0) };
+            }
             else if (name == "LookupEntry")
             {
                 // LookupEntry:label,lower,upper,closure; an empty bound is unbounded.
@@ -92,9 +100,10 @@ namespace s100::coverage
                 if (closure)
                 {
                     lookup.push_back(LookupEntry{ .label = argument(a, 0), .lower = number(argument(a, 1)), .upper = number(argument(a, 2)),
-                        .closure = *closure, .color = color });
+                        .closure = *closure, .color = color, .digits = digits });
                 }
                 color.reset();
+                digits.reset();
             }
             else if (name == "CoverageFill")
             {
