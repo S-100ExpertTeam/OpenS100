@@ -49,8 +49,8 @@ namespace GISLibrary
 	//
 	// An S-102 dataset is drawn with its depths adjusted by the depth settings (S-98 Appendix D):
 	// the uncertainty selector and water level adjustment by the S-104 datasets open at the time.
-	// S-104 datasets serve as those water levels and are not drawn themselves (hidden, as in
-	// opens100-web by default).
+	// S-104 datasets serve as those water levels, and are drawn as any coverage is: as the rules
+	// of their portrayal catalogue say.
 	class CoverageDataset final : public S100SpatialObject
 	{
 	public:
@@ -108,8 +108,8 @@ namespace GISLibrary
 		};
 		[[nodiscard]] static const DisplaySettings& GetDisplaySettings() noexcept;
 		static void SetDisplaySettings(const DisplaySettings& settings);
-		// The first and last record times over the drawn datasets that vary with time (S-104, which
-		// is not drawn, left out).
+		// The first and last record times over the drawn datasets that vary with time (a dataset
+		// whose catalogue draws nothing left out).
 		[[nodiscard]] static std::optional<std::pair<s100::coverage::TimePoint, s100::coverage::TimePoint>> DisplayTimeSpan();
 		// The record times of those datasets, in order and each once: the times there is something
 		// to show at.
@@ -157,8 +157,8 @@ namespace GISLibrary
 		};
 		// Empty when the point has no value of this dataset's drawn features.
 		[[nodiscard]] std::optional<PickSection> PickAt(const s100::coverage::GeoPosition& position);
-		// Over every coverage dataset alive and drawn now, in the order of their names. S-104 is not
-		// drawn and is reported through the S-102 water level.
+		// Over every coverage dataset alive and drawn now, in the order of their names. An S-104
+		// dataset that is not drawn is reported through the S-102 water level only.
 		[[nodiscard]] static std::vector<PickSection> PickAllAt(const s100::coverage::GeoPosition& position);
 
 		// The values drawn: the depth-adjusted coverage for S-102, the file's for the others.

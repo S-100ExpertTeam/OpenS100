@@ -737,12 +737,6 @@ namespace GISLibrary
 		{
 			return false;
 		}
-		// S-104 serves as water levels for S-102 and is not drawn (hidden by default, as in opens100-web).
-		if (isProduct(raw_.get(), "S-104"))
-		{
-			return false;
-		}
-
 		// The catalogue's names of the features and their values, for the pick report.
 		featureNames_.clear();
 		attributeNames_.clear();
