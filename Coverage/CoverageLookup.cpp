@@ -67,7 +67,7 @@ namespace s100::coverage
 
     double symbolRotation(const CoverageSymbol& symbol, std::optional<double> value) noexcept
     {
-        return symbol.rotationAttribute && value ? *value * symbol.rotationFactor : symbol.rotation;
+        return symbol.rotationAttribute && value ? *value * symbol.rotationFactor + symbol.rotationOffset : symbol.rotation;
     }
 
     DigitsText digitsText(double value, int decimals)

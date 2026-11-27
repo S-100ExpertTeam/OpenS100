@@ -23,8 +23,10 @@ namespace s100::coverage
         std::vector<LookupEntry> lookup;
     };
 
-    // The CoverageFill instructions in `instructions`. A CoverageColor and a NumericAnnotation are
-    // taken by the next LookupEntry; entries gather until CoverageFill. Instructions of other kinds are ignored; a
+    // The CoverageFill instructions in `instructions`. A CoverageColor, a NumericAnnotation and a
+    // SymbolAnnotation are taken by the next LookupEntry; entries gather until CoverageFill. The
+    // colour of an entry with a NumericAnnotation is that of its digits, which are written in
+    // the font in force at the CoverageFill (FontSize, FontSlant). Instructions of other kinds are ignored; a
     // LookupEntry with an unknown interval type is left out.
     [[nodiscard]] std::vector<CoverageInstruction> parseCoverageInstructions(std::string_view instructions);
 }

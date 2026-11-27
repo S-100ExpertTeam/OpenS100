@@ -130,9 +130,12 @@ namespace GISLibrary
 		// with latitude: in bands of rows, each short enough that its rows, drawn evenly spaced
 		// between its ends, are within a quarter of a pixel of their place. Drawn as one picture the
 		// rows in the middle of a large grid would be off by a good part of a cell.
+		// The positions are those of the view with north up: the caller sets the transform that
+		// turns a turned view.
 		void drawRowBands(s100::render::IRenderer& renderer, Scaler* scaler, const s100::coverage::CoverageRaster& raster,
 			const s100::render::RetainedImage& bitmap)
 		{
+			const bool turned = scaler->GetRotationDegree() != 0;
 			const auto& extent = raster.extent();
 			const int rows = raster.height();
 			if (rows < 1 || !(extent.north > extent.south))
@@ -146,7 +149,7 @@ namespace GISLibrary
 				double worldY = extent.north - (extent.north - extent.south) * row / rows;
 				projection(worldX, worldY);
 				float y = 0;
-				scaler->WorldToDevice_F(worldX, worldY, x, &y);
+				scaler->WorldToDevice_F(worldX, worldY, x, &y, false);
 				return y;
 			};
 			float left = 0, right = 0;
@@ -159,7 +162,8 @@ namespace GISLibrary
 			{
 				const Band band = pending.back();
 				pending.pop_back();
-				if (band.bottom < 0 || band.top > screenHeight)
+				// What is above or below the screen with north up may be on it when the view is turned.
+				if (!turned && (band.bottom < 0 || band.top > screenHeight))
 				{
 					continue;
 				}
@@ -263,7 +267,7 @@ namespace GISLibrary
 			s100::coverage::CoverageSymbol symbol;
 			symbol.reference = node.attribute("reference").as_string();
 			symbol.rotationCRS = node.attribute("rotationCRS").as_string();
-			symbol.rotation = node.attribute("rotation").as_double(0);
+			symbol.rotation = node.attribute("rotation").as_double(node.attribute("defaultRotation").as_double(0));
 			symbol.defaultScaleFactor = node.attribute("defaultScaleFactor").as_double(1);
 			if (const auto attribute = childNamed(node, "rotationAttribute"))
 			{
@@ -276,6 +280,44 @@ namespace GISLibrary
 				symbol.scaleFactor = numberOf(childNamed(node, "scaleFactor").text().as_string()).value_or(1);
 			}
 			return symbol;
+		}
+
+		// <color><startColor transparency>token</startColor><endColor/></color> of a coverage lookup,
+		// or the colour itself: <color token transparency/>, <color transparency>token</color>.
+		s100::coverage::CoverageColor colorOf(const pugi::xml_node& node)
+		{
+			const auto one = [](const pugi::xml_node& color) {
+				return std::pair<std::string, double>{ color.attribute("token").as_string(color.text().as_string()),
+					color.attribute("transparency").as_double(0) };
+			};
+			const auto start = childNamed(node, "startColor");
+			const auto [token, transparency] = one(start ? start : node);
+			s100::coverage::CoverageColor color{ .startToken = token, .startTransparency = transparency };
+			if (const auto end = childNamed(node, "endColor"))
+			{
+				const auto [endToken, endTransparency] = one(end);
+				color.endToken = endToken;
+				color.endTransparency = endTransparency;
+			}
+			return color;
+		}
+
+		// <digits decimals bodySize buffer champion><fontCharacteristics><slant/></fontCharacteristics>
+		// <color/></digits> of a coverage lookup (S100SymbolDefinition.xsd, NumericAnnotation).
+		s100::coverage::CoverageDigits digitsOf(const pugi::xml_node& node)
+		{
+			s100::coverage::CoverageDigits digits;
+			digits.decimals = node.attribute("decimals").as_int(1);
+			digits.champion = std::string_view(node.attribute("champion").as_string("Smallest")) == "Largest"
+				? s100::coverage::ChampionChoice::Largest : s100::coverage::ChampionChoice::Smallest;
+			digits.buffer = node.attribute("buffer").as_double(0);
+			digits.bodySize = node.attribute("bodySize").as_double(10);
+			digits.italic = std::string_view(childNamed(childNamed(node, "fontCharacteristics"), "slant").text().as_string()) == "Italics";
+			if (const auto color = childNamed(node, "color"))
+			{
+				digits.color = colorOf(color);
+			}
+			return digits;
 		}
 
 		// The coverage instructions of a display list (the output of a catalogue's XSLT rules), with
@@ -328,8 +370,11 @@ namespace GISLibrary
 							.closure = *closure };
 						if (const auto color = childNamed(lookup, "color"))
 						{
-							entry.color = s100::coverage::CoverageColor{ .startToken = color.attribute("token").as_string(color.text().as_string()),
-								.startTransparency = color.attribute("transparency").as_double(0) };
+							entry.color = colorOf(color);
+						}
+						if (const auto digits = childNamed(lookup, "digits"))
+						{
+							entry.digits = digitsOf(digits);
 						}
 						if (const auto symbol = childNamed(lookup, "symbol"))
 						{
@@ -370,6 +415,11 @@ namespace GISLibrary
 		bool hasDigits(const s100::coverage::CoverageInstruction& instruction)
 		{
 			return std::ranges::any_of(instruction.lookup, [](const auto& entry) { return entry.digits.has_value(); });
+		}
+
+		bool hasColors(const s100::coverage::CoverageInstruction& instruction)
+		{
+			return std::ranges::any_of(instruction.lookup, [](const auto& entry) { return entry.color.has_value(); });
 		}
 	}
 
@@ -937,12 +987,9 @@ namespace GISLibrary
 				DrawSymbols(renderer, scaler, *feature, fill.instruction, *component, *timeIndex);
 				continue;
 			}
-			if (hasDigits(fill.instruction))
+			if (hasDigits(fill.instruction) && !hasColors(fill.instruction))
 			{
-				// The colour of such an entry is that of its digits (S-100 Part 9a, NumericAnnotation),
-				// not a fill.
-				DrawDigits(renderer, scaler, *feature, fill.instruction, *component, *timeIndex);
-				continue;
+				continue;   // digits alone, written below over the fills
 			}
 			const std::string key = std::format("{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
 				static_cast<int>(GetMapProjection()));
@@ -1002,24 +1049,52 @@ namespace GISLibrary
 				}
 			}
 
+			// The image is placed as in the view with north up and turned with the view, about the
+			// centre of the screen as Scaler::WorldToDevice turns a point.
+			if (scaler->GetRotationDegree() != 0)
+			{
+				const auto screen = scaler->GetScreenRect();
+				renderer.SetTransform({ s100::render::TransformStep::RotateAbout(static_cast<float>(scaler->GetRotationDegree()),
+					static_cast<float>((screen.left + screen.right) / 2), static_cast<float>((screen.top + screen.bottom) / 2)) });
+			}
 			if (IsPolarProjection())
 			{
 				// The image's corners on the screen, to the fraction of a pixel: it was resampled
 				// into this box of the world.
 				float left = 0, top = 0, right = 0, bottom = 0;
-				scaler->WorldToDevice_F(image.worldWest, image.worldNorth, &left, &top);
-				scaler->WorldToDevice_F(image.worldEast, image.worldSouth, &right, &bottom);
+				scaler->WorldToDevice_F(image.worldWest, image.worldNorth, &left, &top, false);
+				scaler->WorldToDevice_F(image.worldEast, image.worldSouth, &right, &bottom, false);
 				renderer.DrawImage(*image.bitmap, { 0.0f, 0.0f, image.bitmapWidth, image.bitmapHeight }, { left, top, right, bottom });
 			}
 			else
 			{
 				drawRowBands(renderer, scaler, raster, *image.bitmap);
 			}
+			renderer.SetTransform({});
 
 			if (fill.instruction.attributeCode == "depth")
 			{
 				DrawLines(renderer, scaler, *feature, source->readValues(feature->id, { .timeIndex = *timeIndex, .component = *component }),
 					feature->components[*component].fillValue);
+			}
+		}
+		// The digits, over the fills and the symbols of the dataset.
+		for (const Fill& fill : fillsByFeature_)
+		{
+			if (!hasDigits(fill.instruction))
+			{
+				continue;
+			}
+			const auto* feature = dataset.feature(fill.featureId);
+			if (!feature)
+			{
+				continue;
+			}
+			const auto component = feature->componentIndex(fill.instruction.attributeCode);
+			const auto timeIndex = s100::coverage::displayTimeIndex(feature->timeGroups, now);
+			if (component && timeIndex)
+			{
+				DrawDigits(renderer, scaler, *feature, fill.instruction, *component, *timeIndex);
 			}
 		}
 		renderer.SetTransform({});
@@ -1189,12 +1264,12 @@ namespace GISLibrary
 				float rotation = static_cast<float>(cov::symbolRotation(*item.symbol, rotationValue));
 				if (item.symbol->rotationCRS != "PortrayalCRS")
 				{
-					// From north, which is not up about a pole.
+					// From north, which is not up about a pole or in a turned view.
 					const cov::GeoPosition position = cov::gridPosition(feature.grid, col, row);
 					double x = position.lon;
 					double y = position.lat;
 					projection(x, y);
-					rotation += static_cast<float>(NorthAngle(x, y));
+					rotation += static_cast<float>(scaler->NorthOnScreen(x, y));
 				}
 				// The symbol's millimetres to pixels, turned clockwise from north (up), at the point.
 				// The lines of an arrow scale with it, as they always have here.
@@ -1236,25 +1311,41 @@ namespace GISLibrary
 			return;
 		}
 
-		// The font size FontSize starts at (10), as the painter sizes a text; the decimals are
-		// a subscript.
-		s100::render::TextFont font;
-		font.size = std::floor(10.0f * 1.358f);
-		s100::render::TextFont subscript;
-		subscript.size = std::floor(font.size * 0.75f);
+		// A body size as the painter sizes a text; the decimals are a subscript.
+		const auto fontOf = [](const cov::CoverageDigits& digits) {
+			s100::render::TextFont font;
+			font.size = std::floor(static_cast<float>(digits.bodySize) * 1.358f);
+			font.italic = digits.italic;
+			return font;
+		};
+		const auto subscriptOf = [](s100::render::TextFont font) {
+			font.size = std::floor(font.size * 0.75f);
+			return font;
+		};
 
 		// The room kept for one value: four characters, the decimals and the buffer around them.
 		constexpr float pixelsPerMillimetre = 96.0f / 25.4f;
 		int decimals = 0;
 		double buffer = 0;
+		const cov::CoverageDigits* largest = nullptr;
 		for (const auto& entry : instruction.lookup)
 		{
 			if (entry.digits)
 			{
 				decimals = (std::max)(decimals, std::clamp(entry.digits->decimals, 0, 6));
 				buffer = (std::max)(buffer, entry.digits->buffer);
+				if (!largest || entry.digits->bodySize > largest->bodySize)
+				{
+					largest = &*entry.digits;
+				}
 			}
 		}
+		if (!largest)
+		{
+			return;
+		}
+		const s100::render::TextFont font = fontOf(*largest);
+		const s100::render::TextFont subscript = subscriptOf(font);
 		const s100::render::SizeF wholeRoom = renderer.MeasureText("-888", font);
 		const s100::render::SizeF fractionRoom = decimals > 0 ? renderer.MeasureText(std::string(static_cast<std::size_t>(decimals), '8'), subscript)
 			: s100::render::SizeF{};
@@ -1288,6 +1379,8 @@ namespace GISLibrary
 			float value = 0;
 			const cov::LookupEntry* entry = nullptr;
 			cov::DigitsText text;
+			s100::render::TextFont font;
+			s100::render::TextFont subscript;
 			s100::render::SizeF whole;
 			s100::render::SizeF fraction;
 			float left = 0;
@@ -1349,8 +1442,11 @@ namespace GISLibrary
 					continue;
 				}
 				champion.text = cov::digitsText(champion.value, champion.entry->digits->decimals);
-				champion.whole = renderer.MeasureText(champion.text.whole, font);
-				champion.fraction = champion.text.fraction.empty() ? s100::render::SizeF{} : renderer.MeasureText(champion.text.fraction, subscript);
+				champion.font = fontOf(*champion.entry->digits);
+				champion.subscript = subscriptOf(champion.font);
+				champion.whole = renderer.MeasureText(champion.text.whole, champion.font);
+				champion.fraction = champion.text.fraction.empty() ? s100::render::SizeF{}
+					: renderer.MeasureText(champion.text.fraction, champion.subscript);
 				// Centred on the point.
 				champion.left = static_cast<float>(at.x) - (champion.whole.width + champion.fraction.width) / 2.0f;
 				champion.top = static_cast<float>(at.y) - champion.whole.height / 2.0f;
@@ -1391,18 +1487,18 @@ namespace GISLibrary
 			}
 			written[static_cast<std::size_t>(champion.blockRow) * static_cast<std::size_t>(blockCols) + static_cast<std::size_t>(champion.blockCol)] = &champion;
 			s100::render::ColorF color{ 0.0f, 0.0f, 0.0f, 1.0f };
-			if (champion.entry->color)
+			if (const auto& digitsColor = champion.entry->digits->color)
 			{
-				const cov::Rgb rgb = ResolveColor(champion.entry->color->startToken);
+				const cov::Rgb rgb = ResolveColor(digitsColor->startToken);
 				color = { rgb.r / 255.0f, rgb.g / 255.0f, rgb.b / 255.0f,
-					static_cast<float>(std::clamp(1.0 - champion.entry->color->startTransparency, 0.0, 1.0)) };
+					static_cast<float>(std::clamp(1.0 - digitsColor->startTransparency, 0.0, 1.0)) };
 			}
-			renderer.FillText(champion.text.whole, { champion.left, champion.top }, font, color);
+			renderer.FillText(champion.text.whole, { champion.left, champion.top }, champion.font, color);
 			if (!champion.text.fraction.empty())
 			{
 				// The subscript sits lower, on the foot of the whole digits.
 				renderer.FillText(champion.text.fraction,
-					{ champion.left + champion.whole.width, champion.bottom - champion.fraction.height * 0.75f }, subscript, color);
+					{ champion.left + champion.whole.width, champion.bottom - champion.fraction.height * 0.75f }, champion.subscript, color);
 			}
 		}
 		renderer.SetTransform({});

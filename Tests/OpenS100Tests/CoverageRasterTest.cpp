@@ -68,10 +68,53 @@ TEST(CoverageInstructions, ANumericAnnotationIsTakenByTheNextLookupEntryOnly)
 	EXPECT_EQ(instructions[1].lookup[0].digits->decimals, 1);
 	EXPECT_EQ(instructions[1].lookup[0].digits->champion, ChampionChoice::Smallest);
 	EXPECT_EQ(instructions[1].lookup[0].digits->buffer, 0.5);
-	EXPECT_EQ(instructions[1].lookup[0].color->startToken, "CHBLK");
+	// The colour is that of the digits, and no fill.
+	EXPECT_EQ(instructions[1].lookup[0].digits->color->startToken, "CHBLK");
+	EXPECT_FALSE(instructions[1].lookup[0].color);
+	EXPECT_EQ(instructions[1].lookup[0].digits->bodySize, 10.0);
 	EXPECT_FALSE(instructions[1].lookup[1].digits);
+	EXPECT_EQ(instructions[1].lookup[1].color->startToken, "CHBLK");
 	EXPECT_EQ(instructions[1].attributeCode, "depth");
 	EXPECT_FALSE(instructions[1].uom);
+}
+
+TEST(CoverageInstructions, DigitsAreWrittenInTheFontInForceAtTheCoverageFill)
+{
+	const auto instructions = parseCoverageInstructions("FontSize:8;NumericAnnotation:0,Largest;LookupEntry:a,0,,geSemiInterval;"
+		"FontSize:14;FontSlant:Italics;CoverageFill:depth;"
+		"NumericAnnotation:0,Largest;LookupEntry:a,0,,geSemiInterval;FontSlant:Upright;CoverageFill:uncertainty");
+	ASSERT_EQ(instructions.size(), 2u);
+	EXPECT_EQ(instructions[0].lookup[0].digits->bodySize, 14.0);
+	EXPECT_TRUE(instructions[0].lookup[0].digits->italic);
+	EXPECT_FALSE(instructions[0].lookup[0].digits->color);
+	EXPECT_EQ(instructions[1].lookup[0].digits->bodySize, 14.0);
+	EXPECT_FALSE(instructions[1].lookup[0].digits->italic);
+}
+
+TEST(CoverageInstructions, ASymbolAnnotationIsTakenByTheNextLookupEntryOnly)
+{
+	// The example of S-100 Part 9a clause 9a-11.2.2.7: an arrow towards where the wind blows,
+	// at its own size in a wind of 20 knots.
+	const auto instructions = parseCoverageInstructions("SymbolAnnotation:ARROW,windDirection,windSpeed,PortrayalCRS,180,1.0,0.05;"
+		"LookupEntry:Wind,0,360,closedInterval;LookupEntry:Rest,360,,gtSemiInterval;CoverageFill:windDirection;"
+		"SymbolAnnotation:DOT,,,GeographicCRS,45;LookupEntry:Any,0,,geSemiInterval;CoverageFill:windSpeed");
+	ASSERT_EQ(instructions.size(), 2u);
+	ASSERT_TRUE(instructions[0].lookup[0].symbol);
+	const CoverageSymbol& arrow = *instructions[0].lookup[0].symbol;
+	EXPECT_EQ(arrow.reference, "ARROW");
+	EXPECT_EQ(arrow.rotationCRS, "PortrayalCRS");
+	EXPECT_EQ(arrow.rotationAttribute, "windDirection");
+	EXPECT_EQ(arrow.scaleAttribute, "windSpeed");
+	EXPECT_DOUBLE_EQ(symbolRotation(arrow, 90.0), 270.0);
+	EXPECT_DOUBLE_EQ(symbolScale(arrow, 20.0), 1.0);
+	EXPECT_FALSE(instructions[0].lookup[1].symbol);
+
+	// Without attributes the offset is the angle, and the symbol is drawn at its own size.
+	const CoverageSymbol& dot = *instructions[1].lookup[0].symbol;
+	EXPECT_EQ(dot.rotationCRS, "GeographicCRS");
+	EXPECT_FALSE(dot.rotationAttribute);
+	EXPECT_DOUBLE_EQ(symbolRotation(dot, std::nullopt), 45.0);
+	EXPECT_DOUBLE_EQ(symbolScale(dot, std::nullopt), 1.0);
 }
 
 TEST(CoverageLookup, WritesAValueAsWholeDigitsAndASubscript)

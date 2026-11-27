@@ -37,8 +37,8 @@ namespace s100::coverage
 
     // A symbol of a lookup entry, drawn at each grid point whose value falls in the entry's range
     // (S-111 surface current arrows). It is turned by `rotation`, or by the point's value of
-    // `rotationAttribute` times `rotationFactor`; and scaled by `defaultScaleFactor`, or by the
-    // point's value of `scaleAttribute` times `scaleFactor`.
+    // `rotationAttribute` times `rotationFactor` plus `rotationOffset`; and scaled by
+    // `defaultScaleFactor`, or by the point's value of `scaleAttribute` times `scaleFactor`.
     struct CoverageSymbol
     {
         std::string reference;     // the symbol's name in the portrayal catalogue
@@ -49,6 +49,7 @@ namespace s100::coverage
         double defaultScaleFactor = 1;
         std::optional<std::string> scaleAttribute;
         double scaleFactor = 1;
+        double rotationOffset = 0;   // added to the value turned by (SymbolAnnotation of Part 9a)
     };
 
     // The factor the symbol is drawn at; `value` is the point's value of the scale attribute.
@@ -64,14 +65,18 @@ namespace s100::coverage
         Smallest,
     };
 
-    // The digits of a lookup entry (NumericAnnotation of S-100 Part 9a): the value is written at
-    // each grid point whose value falls in the entry's range, in the colour of the entry rather
-    // than as a fill.
+    // The digits of a lookup entry: the value is written at each grid point whose value falls in
+    // the entry's range. A display list gives them their own colour and font (S-100 Part 9,
+    // NumericAnnotation); in an instruction of Part 9a they take the CoverageColor of the entry,
+    // which is then no fill, and the font in force at the CoverageFill.
     struct CoverageDigits
     {
         int decimals = 0;   // digits after the point, written as a subscript
         ChampionChoice champion = ChampionChoice::Largest;
         double buffer = 0;  // kept clear around the digits, in millimetres
+        std::optional<CoverageColor> color;   // black without one
+        double bodySize = 10;                 // as FontSize: the size a text is written at
+        bool italic = false;
     };
 
     // A value as it is written: "12" and the subscript "3" for 12.34 with one decimal.

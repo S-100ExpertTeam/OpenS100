@@ -52,6 +52,9 @@ namespace s100::coverage
         CoverageInstruction base;
         std::optional<CoverageColor> color;
         std::optional<CoverageDigits> digits;
+        std::optional<CoverageSymbol> symbol;
+        double fontSize = 10;
+        bool italic = false;
         std::vector<LookupEntry> lookup;
 
         for (const std::string& item : split(instructions, ';'))
@@ -93,17 +96,57 @@ namespace s100::coverage
                     .champion = argument(a, 1) == "Smallest" ? ChampionChoice::Smallest : ChampionChoice::Largest,
                     .buffer = number(argument(a, 2)).value_or(0) };
             }
+            else if (name == "SymbolAnnotation")
+            {
+                // SymbolAnnotation:symbolRef,rotationAttribute,scaleAttribute[,rotationCRS,rotationOffset[,rotationFactor[,scaleFactor]]]
+                // Without a rotation attribute the offset is the angle the symbol is turned by.
+                const double offset = number(argument(a, 4)).value_or(0);
+                CoverageSymbol next{ .reference = argument(a, 0), .rotationCRS = argument(a, 3).empty() ? "PortrayalCRS" : argument(a, 3),
+                    .rotation = offset };
+                next.rotationOffset = offset;
+                if (!argument(a, 1).empty())
+                {
+                    next.rotationAttribute = argument(a, 1);
+                    next.rotationFactor = number(argument(a, 5)).value_or(1);
+                }
+                if (!argument(a, 2).empty())
+                {
+                    next.scaleAttribute = argument(a, 2);
+                    next.scaleFactor = number(argument(a, 6)).value_or(1);
+                }
+                symbol = std::move(next);
+            }
+            else if (name == "FontSize")
+            {
+                fontSize = number(argument(a, 0)).value_or(10);
+            }
+            else if (name == "FontSlant")
+            {
+                italic = argument(a, 0) == "Italics";
+            }
             else if (name == "LookupEntry")
             {
                 // LookupEntry:label,lower,upper,closure; an empty bound is unbounded.
                 const auto closure = intervalClosureFromString(argument(a, 3));
                 if (closure)
                 {
-                    lookup.push_back(LookupEntry{ .label = argument(a, 0), .lower = number(argument(a, 1)), .upper = number(argument(a, 2)),
-                        .closure = *closure, .color = color, .digits = digits });
+                    LookupEntry entry{ .label = argument(a, 0), .lower = number(argument(a, 1)), .upper = number(argument(a, 2)),
+                        .closure = *closure, .symbol = symbol };
+                    if (digits)
+                    {
+                        // The digits are drawn in the CoverageColor (S-100 Part 9a, NumericAnnotation).
+                        entry.digits = digits;
+                        entry.digits->color = color;
+                    }
+                    else
+                    {
+                        entry.color = color;
+                    }
+                    lookup.push_back(std::move(entry));
                 }
                 color.reset();
                 digits.reset();
+                symbol.reset();
             }
             else if (name == "CoverageFill")
             {
@@ -117,6 +160,14 @@ namespace s100::coverage
                 if (!argument(a, 1).empty()) instruction.uom = argument(a, 1);
                 instruction.lookup = std::move(lookup);
                 lookup.clear();
+                for (LookupEntry& entry : instruction.lookup)
+                {
+                    if (entry.digits)
+                    {
+                        entry.digits->bodySize = fontSize;
+                        entry.digits->italic = italic;
+                    }
+                }
                 result.push_back(std::move(instruction));
             }
         }
