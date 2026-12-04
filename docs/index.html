@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenS100: an open-source C++ library for IHO S-100 data</title>
+<meta name="description" content="OpenS100 reads IHO S-100 datasets (ISO 8211, GML, HDF5), loads feature and portrayal catalogues, and draws them with the S-100 Part 9 portrayal engine. Open source, C++20, MPL 2.0.">
+<meta property="og:title" content="OpenS100">
+<meta property="og:description" content="An open-source C++ library for IHO S-100 data, with a reference Windows viewer.">
+<meta property="og:image" content="https://s-100expertteam.github.io/OpenS100/img/s101-s111-haeundae.webp">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    /* Colours taken from the Day palette of the charts on this page. */
+    --ink: #10243a;
+    --ink-soft: #46586b;
+    --paper: #f7f9fb;
+    --card: #ffffff;
+    --line: #dbe3ea;
+    --deep: #0c2b4a;
+    --water: #61b7ff;
+    --shallow: #c9edff;
+    --land: #bfbc8f;
+    --magenta: #c545c3;
+    --accent: #0a6fb8;
+    --code-bg: #0f2236;
+    --code-ink: #dbe9f6;
+    --radius: 10px;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  img { max-width: 100%; height: auto; display: block; }
+  code, pre { font-family: var(--mono); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Top bar */
+  .bar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(12, 43, 74, 0.96);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .bar .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+  .brand { color: #fff; font-weight: 700; letter-spacing: 0.01em; text-decoration: none; font-size: 18px; }
+  .brand span { color: var(--water); }
+  .bar nav { display: flex; gap: 20px; margin-left: auto; overflow-x: auto; }
+  .bar nav a { color: #cfe0ee; text-decoration: none; font-size: 14px; white-space: nowrap; }
+  .bar nav a:hover { color: #fff; }
+
+  /* Hero */
+  .hero { background: var(--deep); color: #fff; padding: 72px 0 0; overflow: hidden; }
+  .hero h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; max-width: 16ch; }
+  .hero h1 em { font-style: normal; color: var(--water); white-space: nowrap; }
+  .hero p.lead { font-size: clamp(17px, 1.6vw, 20px); color: #cfe0ee; max-width: 62ch; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 8px;
+    font-weight: 600; font-size: 15px; text-decoration: none;
+    border: 1px solid transparent;
+  }
+  .btn.primary { background: var(--water); color: #06243f; }
+  .btn.primary:hover { background: #8acbff; }
+  .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+  .btn.ghost:hover { border-color: #fff; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 44px; padding: 0; list-style: none; }
+  .facts li {
+    font-size: 13px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09); color: #dbe9f6;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .hero figure { margin: 0; }
+  .hero figure img {
+    width: 100%; border-radius: var(--radius) var(--radius) 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.18); border-bottom: 0;
+    box-shadow: 0 -10px 60px rgba(97, 183, 255, 0.18);
+  }
+
+  /* Sections */
+  section { padding: 72px 0; }
+  section.alt { background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--ink-soft); max-width: 68ch; margin: 0 0 36px; font-size: 17px; }
+  .eyebrow {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--magenta); margin: 0 0 10px;
+  }
+
+  /* Gallery */
+  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .shot { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .shot a { display: block; background: var(--shallow); }
+  .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; transition: transform 0.25s ease; }
+  .shot a:hover img { transform: scale(1.03); }
+  .shot figcaption { padding: 14px 16px 16px; font-size: 14px; color: var(--ink-soft); }
+  .shot figcaption b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+
+  /* Pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; counter-reset: step; }
+  .stage {
+    position: relative; background: var(--card); border: 1px solid var(--line);
+    padding: 18px 16px 20px; border-radius: var(--radius);
+  }
+  .stage:not(:last-child)::after {
+    content: ""; position: absolute; right: -17px; top: 50%; width: 10px; height: 10px;
+    border-top: 2px solid var(--accent); border-right: 2px solid var(--accent);
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .stage h3 { margin: 0 0 6px; font-size: 16px; }
+  .stage h3::before {
+    counter-increment: step; content: counter(step);
+    display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px;
+    border-radius: 50%; background: var(--deep); color: #fff; font-size: 12px; vertical-align: 2px;
+  }
+  .stage p { margin: 0 0 10px; font-size: 14px; color: var(--ink-soft); }
+  .stage code { font-size: 12px; color: var(--accent); background: #eef6fc; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .note { margin-top: 24px; font-size: 15px; color: var(--ink-soft); max-width: 78ch; }
+
+  /* Tables */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); background: #f1f5f8; }
+  tr:last-child td { border-bottom: 0; }
+  td code { font-size: 13px; white-space: nowrap; }
+  .ok { color: #11794a; font-weight: 600; white-space: nowrap; }
+  .ok::before { content: "\2713\00a0"; }
+
+  /* Quick start */
+  .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .step { min-width: 0; }
+  .step h3 { font-size: 16px; margin: 0 0 8px; }
+  .step h3 small { color: var(--ink-soft); font-weight: 400; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+  .step.wide { grid-column: 1 / -1; }
+  pre {
+    margin: 0; padding: 16px 18px; background: var(--code-bg); color: var(--code-ink);
+    border-radius: var(--radius); overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+  }
+  pre .c { color: #7f9bb5; }
+
+  /* Cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+
+  footer { background: var(--deep); color: #cfe0ee; padding: 48px 0; font-size: 14px; }
+  footer a { color: #fff; }
+  footer .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; }
+  footer h4 { color: #fff; margin: 0 0 10px; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+  footer ul { margin: 0; padding: 0; list-style: none; }
+  footer li { margin-bottom: 6px; }
+
+  @media (max-width: 900px) {
+    .pipe { grid-template-columns: 1fr; }
+    .stage:not(:last-child)::after {
+      right: auto; left: 50%; top: auto; bottom: -17px;
+      transform: translateX(-50%) rotate(135deg);
+    }
+    section { padding: 52px 0; }
+    .hero { padding-top: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .shot img { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top">Open<span>S100</span></a>
+    <nav aria-label="Sections">
+      <a href="#gallery">Gallery</a>
+      <a href="#how">How it works</a>
+      <a href="#support">Support</a>
+      <a href="#start">Quick start</a>
+      <a href="#modules">Modules</a>
+      <a href="https://github.com/S-100ExpertTeam/OpenS100">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Read and draw <em>S-100</em> charts from your own C++ code.</h1>
+    <p class="lead">
+      OpenS100 is an open-source library for IHO S-100 data. It reads datasets (ISO 8211, GML, HDF5),
+      loads feature and portrayal catalogues, and draws them with the S-100 Part 9 portrayal engine.
+      A reference Windows viewer is built on the same library.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#start">Quick start</a>
+      <a class="btn ghost" href="https://github.com/S-100ExpertTeam/OpenS100">View on GitHub</a>
+    </div>
+    <ul class="facts">
+      <li>S-100 Edition 5.2</li>
+      <li>S-98 ECDIS behaviour</li>
+      <li>C++20</li>
+      <li>vcpkg + CMake</li>
+      <li>Skia renderer</li>
+      <li>MPL 2.0</li>
+    </ul>
+    <figure>
+      <img src="img/s101-s111-haeundae.webp" width="1280" height="800"
+           alt="An S-101 electronic navigational chart of the coast off Busan, with depth areas, soundings, lights and buoys, and S-111 surface current arrows on top.">
+    </figure>
+  </div>
+</div>
+
+<section id="gallery">
+  <div class="wrap">
+    <p class="eyebrow">Gallery</p>
+    <h2>Drawn by the library, with no window</h2>
+    <p class="sub">
+      Every picture here was written to a file by the off-screen renderer of the test suite. The viewer
+      draws with the same code, and so does the <code>opens100-render</code> command line program.
+    </p>
+    <div class="gallery">
+      <figure class="shot">
+        <a href="img/s101-busan-harbour.webp"><img src="img/s101-busan-harbour.webp" width="1280" height="800" loading="lazy"
+           alt="S-101 chart of Busan harbour with soundings, fairways and aids to navigation."></a>
+        <figcaption><b>S-101 ENC</b>Busan harbour, Day palette, all display categories. The portrayal rules are the Lua scripts of the S-101 portrayal catalogue.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/s102-safety-contour.webp"><img src="img/s102-safety-contour.webp" width="1280" height="800" loading="lazy"
+           alt="A harbour chart where a dotted blue line follows the grid cells of an S-102 bathymetric surface."></a>
+        <figcaption><b>S-102 with the enhanced safety contour</b>An S-102 bathymetric surface over an S-101 cell: the safety contour of S-98 follows the grid.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/s124-over-s101.webp"><img src="img/s124-over-s101.webp" width="1280" height="800" loading="lazy"
+           alt="A chart with magenta dashed warning areas drawn over it."></a>
+        <figcaption><b>S-124 over S-101</b>Navigational warnings from a GML dataset, drawn by XSLT portrayal rules on top of the chart.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/s111-currents.webp"><img src="img/s111-currents.webp" width="1280" height="800" loading="lazy"
+           alt="A regular grid of small arrows showing surface current direction and speed."></a>
+        <figcaption><b>S-111 surface currents</b>A regular grid drawn as the arrows of the portrayal catalogue, thinned as the chart is zoomed out.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/polar-svalbard.webp"><img src="img/polar-svalbard.webp" width="1280" height="800" loading="lazy"
+           alt="A chart of Svalbard in a polar projection, its edges following meridians that converge toward the pole."></a>
+        <figcaption><b>Polar stereographic</b>Svalbard, in the projection for data that Mercator cannot show.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="img/s101-s111-haeundae.webp"><img src="img/s101-s111-haeundae.webp" width="1280" height="800" loading="lazy"
+           alt="A chart of the coast off Busan with current arrows over the water."></a>
+        <figcaption><b>Several products in one view</b>S-101 cells and S-111 currents chosen and layered by the S-98 dataset loading algorithm.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Catalogue-driven, from file to picture</h2>
+    <p class="sub">
+      A product specification is supported through its feature catalogue and portrayal catalogue, not
+      through product-specific code. Each stage is a separate CMake target under <code>opens100::</code>, so an application links
+      only as far down the line as it needs.
+    </p>
+    <div class="pipe">
+      <div class="stage">
+        <h3>Catalogues</h3>
+        <p>The feature catalogue says what a dataset contains; the portrayal catalogue says how it is drawn.</p>
+        <code>::featurecatalog</code>
+      </div>
+      <div class="stage">
+        <h3>Dataset</h3>
+        <p>ISO 8211 cells, GML datasets and HDF5 coverages become one model. No window or renderer is needed.</p>
+        <code>::dataset</code>
+      </div>
+      <div class="stage">
+        <h3>Portrayal</h3>
+        <p>Lua rules for S-101, XSLT rules for the other products. The result is a list of drawing instructions.</p>
+        <code>::portrayal</code>
+      </div>
+      <div class="stage">
+        <h3>Render</h3>
+        <p>The Skia backend draws the instructions on a canvas the application supplies.</p>
+        <code>::render-skia</code>
+      </div>
+      <div class="stage">
+        <h3>Output</h3>
+        <p>A PNG file, the MFC viewer, or your own window. The same picture on Windows and Linux.</p>
+        <code>opens100-render</code>
+      </div>
+    </div>
+    <p class="note">
+      Stop after stage 2 to read data without drawing it. Stop after stage 3 to take the drawing
+      instructions as JSON text and draw them with a renderer of your own.
+    </p>
+  </div>
+</section>
+
+<section id="support">
+  <div class="wrap">
+    <p class="eyebrow">Support</p>
+    <h2>What it supports</h2>
+    <p class="sub">
+      OpenS100 targets S-100 Edition 5.2 and the ECDIS behaviour described in S-98. Feature and portrayal
+      catalogues for 27 product specifications are included.
+    </p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Area</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>S-101 ENC (ISO 8211, Lua portrayal)</td><td class="ok">Supported</td></tr>
+          <tr><td>S-102 Bathymetric Surface (HDF5), with the S-98 enhanced safety contour</td><td class="ok">Supported</td></tr>
+          <tr><td>S-104 Water Level, with S-98 water level adjustment of S-102</td><td class="ok">Supported</td></tr>
+          <tr><td>S-111 Surface Currents (regular grids, at the system clock or a chosen record time)</td><td class="ok">Supported</td></tr>
+          <tr><td>GML products with XSLT portrayal (S-122 to S-131, S-201, S-4xx, ...)</td><td class="ok">Supported</td></tr>
+          <tr><td>Chart projection: Mercator, polar stereographic about the North or South Pole</td><td class="ok">Supported</td></tr>
+          <tr><td>S-100 Part 15 data protection (encrypted and signed exchange sets)</td><td class="ok">Supported</td></tr>
+          <tr><td>S-100 Part 17 exchange sets and the S-98 dataset loading algorithm</td><td class="ok">Supported</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="alt">
+  <div class="wrap">
+    <p class="eyebrow">Quick start</p>
+    <h2>Use it in your project</h2>
+    <p class="sub">
+      OpenS100 ships a vcpkg port and a CMake package. A complete, working consumer is in
+      <a href="https://github.com/S-100ExpertTeam/OpenS100/tree/main/examples/consumer">examples/consumer</a>.
+    </p>
+    <div class="steps">
+      <div class="step">
+        <h3>1. Point vcpkg at the port <small>vcpkg-configuration.json</small></h3>
+<pre><code>{ "overlay-ports": ["path/to/OpenS100/ports"] }</code></pre>
+      </div>
+      <div class="step">
+        <h3>2. Depend on it <small>vcpkg.json</small></h3>
+<pre><code>{ "dependencies": [{ "name": "opens100", "features": ["dataset"] }] }</code></pre>
+      </div>
+      <div class="step wide">
+        <h3>3. Link the modules you need <small>CMakeLists.txt</small></h3>
+<pre><code>find_package(opens100 CONFIG REQUIRED)
+target_link_libraries(app PRIVATE opens100::dataset)</code></pre>
+      </div>
+      <div class="step wide">
+        <h3>4. Read an S-101 ENC</h3>
+<pre><code>#include &lt;FeatureCatalog/FeatureCatalogue.h&gt;
+#include &lt;GISLibrary/S101Cell.h&gt;
+#include &lt;iostream&gt;
+
+int main()
+{
+    <span class="c">// The feature catalogue tells the reader what the dataset contains.</span>
+    FeatureCatalogue fc;
+    if (!fc.Read(std::string("ProgramData/FC/S-101_FC.xml")))
+        return 1;
+
+    <span class="c">// Open an ISO 8211 cell. No window or renderer is needed.</span>
+    S101Cell cell(&amp;fc);
+    if (!cell.Open(L"SampleData/101KR005X01NE.000"))
+        return 1;
+
+    std::cout &lt;&lt; cell.GetFeatureCount() &lt;&lt; " features, "
+              &lt;&lt; cell.GetCount_CurveRecord() &lt;&lt; " curves, "
+              &lt;&lt; cell.GetCount_SurfaceRecord() &lt;&lt; " surfaces\n";
+}</code></pre>
+      </div>
+    </div>
+    <p class="note">
+      To run the viewer instead: open <code>OpenS100.sln</code> in Visual Studio (x64, with the MFC
+      workload), build, and open a dataset from <code>SampleData</code>.
+      <a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/BUILD.md">BUILD.md</a> has the
+      detailed setup.
+    </p>
+  </div>
+</section>
+
+<section id="modules">
+  <div class="wrap">
+    <p class="eyebrow">Modules</p>
+    <h2>Pull in only what you use</h2>
+    <p class="sub">Each module is a CMake target and a vcpkg feature, with its own dependencies.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Target</th><th>What it does</th><th>Depends on</th></tr></thead>
+        <tbody>
+          <tr><td><code>opens100::latlon</code></td><td>Geodesy and coordinate utilities</td><td>GeographicLib</td></tr>
+          <tr><td><code>opens100::geometry</code></td><td>Geometry primitives, map scaler, display settings</td><td></td></tr>
+          <tr><td><code>opens100::featurecatalog</code></td><td>S-100 Part 5 feature catalogue model and reader</td><td>pugixml, utfcpp</td></tr>
+          <tr><td><code>opens100::portrayalcatalogue</code></td><td>S-100 Part 9 portrayal catalogue model and reader: rules, viewing groups, display modes, context parameters</td><td>pugixml</td></tr>
+          <tr><td><code>opens100::dataset</code></td><td>Dataset model and readers: S-101 ISO 8211 cells, GML and HDF5 datasets</td><td>HDF5, pugixml, polyclipping, Boost.Geometry</td></tr>
+          <tr><td><code>opens100::luascripting</code></td><td>Lua session of S-100 Part 9a portrayal (Lua 5.1 on LuaJIT)</td><td>LuaJIT</td></tr>
+          <tr><td><code>opens100::portrayal</code></td><td>Portrayal run over a dataset: the Lua host for S-101 rules, the XSLT engine, drawing instructions for a renderer or as JSON</td><td>libxslt, libxml2</td></tr>
+          <tr><td><code>opens100::render-skia</code></td><td>Skia backend: draws the instructions on a canvas; a CPU surface with PNG output is included</td><td>Skia</td></tr>
+          <tr><td><code>opens100::coverage</code></td><td>S-100 Part 10c HDF5 coverages, depth lines, water level adjustment</td><td>HDF5</td></tr>
+          <tr><td><code>opens100::sdb</code></td><td>Local store of installed datasets and catalogues, S-98 dataset selection, S-100 Part 15 data protection</td><td>SQLite, OpenSSL, zlib</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <p class="eyebrow">Project</p>
+    <h2>Open source, tested, and open to contributions</h2>
+    <p class="sub">
+      OpenS100 started as the KHOA S-100 Viewer and is being reshaped into a library that any
+      application can build on.
+    </p>
+    <div class="cards">
+      <div class="card">
+        <h3>Tests</h3>
+        <p>A GoogleTest suite of about 170 tests covers the dataset readers, catalogues, coverages, the system database, data protection and off-screen rendering.</p>
+      </div>
+      <div class="card">
+        <h3>License</h3>
+        <p>Released under the <a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/LICENSE.txt">Mozilla Public License 2.0</a>. Third-party licenses are listed in the OSS notice.</p>
+      </div>
+      <div class="card">
+        <h3>Contributing</h3>
+        <p>Issues and pull requests are welcome. Follow <a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/CONVENTIONS.md">CONVENTIONS.md</a> and add a test for what you change.</p>
+      </div>
+      <div class="card">
+        <h3>Command line</h3>
+        <p><a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/apps/render/README.md">opens100-render</a> draws datasets as a PNG from one JSON job file, the same on Windows and Linux.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div>
+      <h4>Project participants</h4>
+      <ul>
+        <li><a href="https://www.khoa.go.kr/eng/">Korea Hydrographic and Oceanographic Agency (KHOA)</a></li>
+        <li><a href="https://www.kriso.re.kr/eng/">Korea Research Institute of Ships and Ocean Engineering (KRISO)</a></li>
+        <li>THE PROST Inc. (until 2021)</li>
+        <li><a href="https://bluemap.kr">BLUEMAP Inc.</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Documentation</h4>
+      <ul>
+        <li><a href="https://github.com/S-100ExpertTeam/OpenS100#readme">README</a></li>
+        <li><a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/BUILD.md">Build setup</a></li>
+        <li><a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/CONVENTIONS.md">Coding conventions</a></li>
+        <li><a href="https://github.com/S-100ExpertTeam/OpenS100/blob/main/DOXYGEN.md">API reference (Doxygen)</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>References</h4>
+      <ul>
+        <li><a href="https://iho.int/en/s-100-universal-hydrographic-data-model">IHO S-100 Universal Hydrographic Data Model</a></li>
+        <li><a href="https://digitalincubator.maritimeconnectivity.net/framework/">Digital Incubator</a></li>
+        <li><a href="https://github.com/S-100ExpertTeam/OpenS100">github.com/S-100ExpertTeam/OpenS100</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
