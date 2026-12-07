@@ -5,6 +5,7 @@
 #include "TestPaths.h"
 #include "FeatureCatalogue.h"
 #include "S101Cell.h"
+#include "R_FeatureRecord.h"
 
 namespace
 {
@@ -142,6 +143,71 @@ TEST_F(S101CellKorTds, TruncatedFileDoesNotCrash)
 	S101Cell cell(&fc);
 	(void)cell.Open(corrupt.wstring());
 	SUCCEED();
+}
+
+// An attribute of the cell that the feature catalogue does not have is left out alone: the
+// attributes of the same record, and of the records after it, are still read.
+TEST_F(S101CellKorTds, AnAttributeNotInTheCatalogueIsLeftOutAlone)
+{
+	// The code of the first simple attribute of the cell, and how many attributes have it.
+	std::string code;
+	size_t all = 0;
+	size_t withTheCode = 0;
+	{
+		S101Cell cell(&fc);
+		ASSERT_TRUE(cell.Open(cellPath.wstring()));
+		for (int i = 0; i < cell.GetFeatureCount(); i++)
+		{
+			for (auto attribute : cell.GetFeatureRecordByIndex(i)->attributes)
+			{
+				if (code.empty() && fc.GetSimpleAttribute(pugi::as_wide(attribute->GetCode())))
+				{
+					code = attribute->GetCode();
+				}
+				all++;
+				if (attribute->GetCode() == code)
+				{
+					withTheCode++;
+				}
+			}
+		}
+	}
+	ASSERT_FALSE(code.empty());
+	ASSERT_GT(all, withTheCode);
+
+	// The feature catalogue without that attribute.
+	pugi::xml_document document;
+	ASSERT_TRUE(document.load_file((testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml").c_str()));
+	auto simpleAttributes = document.document_element().child("S100FC:S100_FC_SimpleAttributes");
+	bool removed = false;
+	for (auto node = simpleAttributes.first_child(); node; node = node.next_sibling())
+	{
+		if (code == node.child_value("S100FC:code"))
+		{
+			simpleAttributes.remove_child(node);
+			removed = true;
+			break;
+		}
+	}
+	ASSERT_TRUE(removed);
+	const auto reducedPath = testpaths::tempDir() / "S-101_FC_without_one_attribute.xml";
+	ASSERT_TRUE(document.save_file(reducedPath.c_str()));
+	FeatureCatalogue reduced;
+	ASSERT_TRUE(reduced.Read(reducedPath.string()));
+	ASSERT_EQ(reduced.GetSimpleAttribute(pugi::as_wide(code)), nullptr);
+
+	S101Cell cell(&reduced);
+	ASSERT_TRUE(cell.Open(cellPath.wstring()));
+	size_t left = 0;
+	for (int i = 0; i < cell.GetFeatureCount(); i++)
+	{
+		for (auto attribute : cell.GetFeatureRecordByIndex(i)->attributes)
+		{
+			EXPECT_NE(attribute->GetCode(), code);
+			left++;
+		}
+	}
+	EXPECT_EQ(left, all - withTheCode);
 }
 
 TEST(S101Cell, MissingFileReturnsFalse)

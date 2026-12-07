@@ -96,7 +96,8 @@ namespace
 		"      size         [width, height] in pixels                       default [1600, 1000]\n"
 		"      projection   mercator | polarNorth | polarSouth              default mercator\n"
 		"      center       { latitude, longitude } in degrees (WGS 84)\n"
-		"      scale        denominator of the scale, 25000 is 1:25 000 (a pixel is 1/38 cm)\n"
+		"      scale        denominator of the scale, 25000 is 1:25 000\n"
+		"      pixelsPerCm  pixels of the display in a centimetre                 default 38\n"
 		"      bbox         { west, south, east, north } in degrees; not with center or scale\n"
 		"      rotation     whole degrees the chart is turned clockwise          default 0\n"
 		"                   (north is that far clockwise from up; -30 and 330 are the same)\n"
@@ -163,6 +164,7 @@ namespace
 		MapProjection projection = MapProjection::Mercator;
 		std::optional<Position> center;
 		std::optional<int> scale;
+		std::optional<double> pixelsPerCm;
 		std::optional<Box> bbox;
 		int rotation = 0;
 
@@ -387,7 +389,7 @@ namespace
 
 		if (root.contains("view"))
 		{
-			const Json& view = Object(root["view"], "view", { "size", "projection", "center", "scale", "bbox", "rotation" });
+			const Json& view = Object(root["view"], "view", { "size", "projection", "center", "scale", "pixelsPerCm", "bbox", "rotation" });
 			if (view.contains("size"))
 			{
 				if (!view["size"].is_array() || view["size"].size() != 2)
@@ -430,6 +432,14 @@ namespace
 				if (*job.scale < 1)
 				{
 					throw JobError("view.scale must be 1 or more (25000 is 1:25 000)");
+				}
+			}
+			if (view.contains("pixelsPerCm"))
+			{
+				job.pixelsPerCm = Number(view["pixelsPerCm"], "view.pixelsPerCm");
+				if (!(*job.pixelsPerCm >= 1.0 && *job.pixelsPerCm <= 1000.0))
+				{
+					throw JobError("view.pixelsPerCm must be from 1 to 1000 (38 is about 96 dots an inch)");
 				}
 			}
 			if (view.contains("rotation"))
@@ -630,6 +640,8 @@ namespace
 
 		ApplyDisplay(job);
 		SetMapProjection(job.projection);
+		// The size of a pixel, which every scale of the picture is counted with.
+		if (job.pixelsPerCm) SetDotsPerCM(*job.pixelsPerCm);
 
 		CGISLibraryApp view;
 		for (const CataloguePair& pair : job.catalogues)

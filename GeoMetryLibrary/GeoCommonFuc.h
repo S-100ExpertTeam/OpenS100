@@ -13,7 +13,14 @@ static double ex = M_PI / 180.0;
 static double limit = -85.0;
 static double M_PI_D4 = M_PI / 4.0;
 static double EARTH_RADIUS = 6378.1;
-static unsigned DOTPERCM = 38;
+
+// The pixels of the display in a centimetre, which a scale is counted with: 38 (about 96 dots an
+// inch) until it is set. It is one for the process. A host that knows its display, or that draws
+// a picture for a display it knows, sets it before it sets or reads a scale; a view that is
+// already there counts its scale again at its next Scaler::UpdateScale().
+double GetDotsPerCM();
+// A value that is not above zero is not taken.
+void SetDotsPerCM(double value);
 
 // The projection of the chart. Everything that is drawn is kept in its world coordinates: a
 // position in degrees goes through projection() when a dataset is read, so the datasets are read

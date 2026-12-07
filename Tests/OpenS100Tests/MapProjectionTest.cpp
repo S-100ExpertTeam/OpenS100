@@ -205,6 +205,40 @@ TEST(MapProjection, TheScaleIsThatOfTheGroundAtTheCentreOfTheView)
 	}
 }
 
+TEST(MapProjection, TheScaleIsCountedWithThePixelsOfTheDisplay)
+{
+	// The size of a pixel is one for the process: the test leaves 38 behind.
+	struct DotsScope
+	{
+		~DotsScope() { SetDotsPerCM(38.0); }
+	} scope;
+
+	Scaler scaler;
+	scaler.SetScreen(0, 0, 999, 599);
+	double x = -1.31;
+	double y = 50.77;
+	projection(x, y);
+	scaler.SetMap(x - 0.0001, y - 0.0001, x + 0.0001, y + 0.0001);
+	EXPECT_EQ(GetDotsPerCM(), 38.0);
+	const double before = scaler.GetCurrentScale();
+
+	// The same view on a display of finer pixels is a smaller picture: a larger denominator.
+	SetDotsPerCM(49.7);
+	scaler.UpdateScale();
+	EXPECT_NEAR(scaler.GetCurrentScale() / before, 49.7 / 38.0, 0.001);
+
+	// The scale asked for is the scale given, whatever the pixels.
+	scaler.SetScale(10000);
+	EXPECT_NEAR(scaler.GetCurrentScale(), 10000, 2);
+	const double widthOnTheGround = (scaler.mxMax - scaler.mxMin) / ProjectionScaleFactor(x, y) * 6378.1 * 1000.0;
+	EXPECT_NEAR(widthOnTheGround, 1000.0 / 49.7 / 100.0 * 10000.0, 1.0);
+
+	// A value that is not above zero is not taken.
+	SetDotsPerCM(0.0);
+	SetDotsPerCM(-5.0);
+	EXPECT_EQ(GetDotsPerCM(), 49.7);
+}
+
 // A turned view (Scaler::SetRotationDegree): the picture is turned clockwise about the centre
 // of the screen, and the two directions of the transform undo each other.
 TEST(ScalerRotation, TurnsThePictureClockwiseAboutTheCentreOfTheScreen)

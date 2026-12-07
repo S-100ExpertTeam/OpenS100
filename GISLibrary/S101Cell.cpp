@@ -4901,6 +4901,15 @@ void S101Cell::UpdateATTRtoAttribute(std::int64_t key)
 	AddATTRtoAttribute(key);
 }
 
+// Whether an attribute is left out of the model because its parent was: the parent (PAIX, counted
+// from 1 in the list of the record) is not in the feature catalogue, or is not in the list. An
+// attribute that is left out keeps its place in the list as a null, for the PAIX of the attributes
+// after it counts it.
+static bool ParentIsLeftOut(const std::vector<GF::ThematicAttributeType*>& added, int paix)
+{
+	return paix > 0 && (static_cast<size_t>(paix) > added.size() || added[paix - 1] == nullptr);
+}
+
 bool S101Cell::FeatureAttrToAttribute()
 {
 	auto fc = GetFC();
@@ -4913,6 +4922,11 @@ bool S101Cell::FeatureAttrToAttribute()
 		auto ATTRs = fr->GetAllAttributes();
 		for (auto j = ATTRs.begin(); j != ATTRs.end(); j++) {
 			auto ATTR = (*j);
+			if (ParentIsLeftOut(addedAttributes, ATTR->m_paix))
+			{
+				addedAttributes.push_back(nullptr);
+				continue;
+			}
 			auto strCode = m_dsgir.GetAttributeCode(ATTR->m_natc);
 			auto code = pugi::as_utf8(strCode);
 			auto sa = fc->GetSimpleAttribute(std::wstring(strCode));
@@ -4953,7 +4967,9 @@ bool S101Cell::FeatureAttrToAttribute()
 				}
 				else
 				{
-					return false;
+					// An attribute the feature catalogue does not have is left out; the others of the
+					// record, and the records after it, are still read.
+					addedAttributes.push_back(nullptr);
 				}
 			}
 		}
@@ -4970,6 +4986,11 @@ bool S101Cell::FeatureAttrToAttribute(R_FeatureRecord* fr)
 	auto ATTRs = fr->GetAllAttributes();
 	for (auto j = ATTRs.begin(); j != ATTRs.end(); j++) {
 		auto ATTR = (*j);
+		if (ParentIsLeftOut(addedAttributes, ATTR->m_paix))
+		{
+			addedAttributes.push_back(nullptr);
+			continue;
+		}
 		auto strCode = m_dsgir.GetAttributeCode(ATTR->m_natc);
 		auto code = pugi::as_utf8(strCode);
 		auto sa = fc->GetSimpleAttribute(std::wstring(strCode));
@@ -5009,7 +5030,9 @@ bool S101Cell::FeatureAttrToAttribute(R_FeatureRecord* fr)
 			}
 			else
 			{
-				return false;
+				// An attribute the feature catalogue does not have is left out; the others of the
+				// record, and the records after it, are still read.
+				addedAttributes.push_back(nullptr);
 			}
 		}
 	}
@@ -5027,6 +5050,11 @@ bool S101Cell::InformationAttrToAttribute()
 		auto ATTRs = ir->GetAllAttributes();
 		for (auto j = ATTRs.begin(); j != ATTRs.end(); j++) {
 			auto ATTR = (*j);
+			if (ParentIsLeftOut(addedAttributes, ATTR->m_paix))
+			{
+				addedAttributes.push_back(nullptr);
+				continue;
+			}
 			auto strCode = m_dsgir.GetAttributeCode(ATTR->m_natc);
 			auto code = pugi::as_utf8(strCode);
 			auto sa = fc->GetSimpleAttribute(std::wstring(strCode));
@@ -5062,7 +5090,9 @@ bool S101Cell::InformationAttrToAttribute()
 				}
 				else
 				{
-					return false;
+					// An attribute the feature catalogue does not have is left out; the others of the
+					// record, and the records after it, are still read.
+					addedAttributes.push_back(nullptr);
 				}
 			}
 		}
@@ -5078,6 +5108,11 @@ bool S101Cell::InformationAttrToAttribute(R_InformationRecord* ir)
 	auto ATTRs = ir->GetAllAttributes();
 	for (auto j = ATTRs.begin(); j != ATTRs.end(); j++) {
 		auto ATTR = (*j);
+		if (ParentIsLeftOut(addedAttributes, ATTR->m_paix))
+		{
+			addedAttributes.push_back(nullptr);
+			continue;
+		}
 		auto strCode = m_dsgir.GetAttributeCode(ATTR->m_natc);
 		auto code = pugi::as_utf8(strCode);
 		auto sa = fc->GetSimpleAttribute(std::wstring(strCode));
@@ -5113,7 +5148,9 @@ bool S101Cell::InformationAttrToAttribute(R_InformationRecord* ir)
 			}
 			else
 			{
-				return false;
+				// An attribute the feature catalogue does not have is left out; the others of the
+				// record, and the records after it, are still read.
+				addedAttributes.push_back(nullptr);
 			}
 		}
 	}

@@ -216,7 +216,7 @@ void Scaler::UpdateScale()
 	double KMPerPixel = distance / (double)width;
 
 	// Calculate the scale.
-	currentScale = KMPerPixel * 1000 * 100 * DOTPERCM;
+	currentScale = KMPerPixel * 1000 * 100 * GetDotsPerCM();
 }
 
 #pragma warning(disable:4244)
@@ -647,7 +647,7 @@ MBR Scaler::GetMap()
 double Scaler::GetScreenWidthKM()
 {
 	int width = GetScreenWidth();
-	double widthCM = (double)width / (double)DOTPERCM;
+	double widthCM = (double)width / GetDotsPerCM();
 
 	return (double)widthCM * pow(10.0, -5);
 }

@@ -10,6 +10,9 @@ namespace
 {
 	MapProjection mapProjection = MapProjection::Mercator;
 
+	// About 96 dots an inch.
+	double dotsPerCM = 38.0;
+
 	constexpr double RadiansToDegrees = 180.0 / M_PI;
 	constexpr double MercatorLatitudeLimit = 85.0;
 
@@ -21,6 +24,19 @@ namespace
 
 	// A hemisphere: past the equator the other pole runs off to infinity.
 	const double polarRadiusLimit = polarRadius(0.0);
+}
+
+double GetDotsPerCM()
+{
+	return dotsPerCM;
+}
+
+void SetDotsPerCM(double value)
+{
+	if (value > 0.0)
+	{
+		dotsPerCM = value;
+	}
 }
 
 void SetMapProjection(MapProjection value)

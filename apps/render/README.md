@@ -95,6 +95,7 @@ answers.
 | `projection` | text | `mercator` | `mercator`, `polarNorth` or `polarSouth` (polar stereographic). |
 | `center` | `{ latitude, longitude }` | | Degrees, WGS 84, north and east positive. The middle of the picture. |
 | `scale` | whole number | | The denominator: `25000` is 1:25 000. |
+| `pixelsPerCm` | number | `38` | Pixels of the display in a centimetre, 1 to 1000. The scale of the picture, and the scale minimum of a feature, are counted with it. |
 | `bbox` | `{ west, south, east, north }` | | Degrees. The view holds this range; it is widened one way to the shape of the picture. Not together with `center` or `scale`. |
 | `rotation` | whole number | `0` | Degrees the chart is turned clockwise about the middle of the picture, -360 to 360: north is that far clockwise from up. For a ship heading 040 to point up, give `-40`. |
 
@@ -108,9 +109,10 @@ What the view shows:
 | `center` and `scale` | that centre at that scale |
 | `bbox` | that range |
 
-A pixel is taken to be 1/38 cm (about 96 dots an inch): at 1:25 000 a pixel is 6.58 m on the
-ground and a picture 1600 pixels wide shows 10.5 km. The scale is true at the centre of the
-view (Mercator enlarges the ground away from the equator).
+A pixel is taken to be 1/38 cm (about 96 dots an inch) unless `pixelsPerCm` says otherwise: at
+1:25 000 a pixel is then 6.58 m on the ground and a picture 1600 pixels wide shows 10.5 km. For
+a picture that is shown on a display of 127 dots an inch, give `50` (127 / 2.54). The scale is
+true at the centre of the view (Mercator enlarges the ground away from the equator).
 
 With `rotation` the chart is turned and what is read stays upright: texts, soundings and the
 symbols that are not directions. Symbols and lines that are directions from north (the sectors
