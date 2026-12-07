@@ -37,9 +37,10 @@ int SGeometricFuc::overlap(SCurve *objPoly, SSurface *comPoly)
 		}
 	}
 
+	// No segment crosses the boundary: the curve overlaps when one of its own points is inside.
 	if (ret <= 0)
 	{
-		for (j = 0; j < comPoly->getNumPoint() - 1 && ret <= 0; j++)
+		for (j = 0; j < objPoly->m_numPoints && ret <= 0; j++)
 		{
 			ret = inside(objPoly->m_pPoints[j].x, objPoly->m_pPoints[j].y, comPoly);
 		}
@@ -92,11 +93,19 @@ int SGeometricFuc::overlap(SSurface *objPoly, SSurface *comPoly)
 		}
 	}
 
+	// No segments cross: the surfaces overlap when one holds the other, either way round.
 	if (ret <= 0)
 	{
-		for (j = 0; j < comPoly->getNumPoint() - 1 && ret <= 0; j++)
+		for (i = 0; i < objPoly->getNumPoint() && ret <= 0; i++)
 		{
-			ret = inside(objPoly->m_pPoints[j].x, objPoly->m_pPoints[j].y, comPoly);
+			ret = inside(objPoly->m_pPoints[i].x, objPoly->m_pPoints[i].y, comPoly);
+		}
+	}
+	if (ret <= 0)
+	{
+		for (j = 0; j < comPoly->getNumPoint() && ret <= 0; j++)
+		{
+			ret = inside(comPoly->m_pPoints[j].x, comPoly->m_pPoints[j].y, objPoly);
 		}
 	}
 
@@ -189,21 +198,6 @@ int SGeometricFuc::inside(double x, double y, SSurface *poly)
 	int entryIc = -1;
 
 
-	//
-	int *icList = NULL;
-	static int ticList[100000];
-	if (poly->getNumPoint() > 100000)
-	{
-		int *_ticList = new int[poly->getNumPoint()];
-		icList = _ticList;
-	}
-	else
-	{
-		icList = ticList;
-	}
-
-
-	int listIndex = 0;
 	for (i = 0; i < poly->getNumPoint() - 1; i++)
 	{
 		if (poly->GetNumPart() > obj2PartIndex + 1)
@@ -218,7 +212,6 @@ int SGeometricFuc::inside(double x, double y, SSurface *poly)
 		double max_px = (std::max)((std::max)(poly->m_pPoints[i].x, poly->m_pPoints[i + 1].x) + 1, x + 1);
 
 		ic = GeometricFuc::intersect_ccw(x, y, max_px, y, poly->m_pPoints[i].x, poly->m_pPoints[i].y, poly->m_pPoints[i + 1].x, poly->m_pPoints[i + 1].y);
-		icList[listIndex++] = ic;
 
 		if (ic == -1)
 		{
