@@ -840,7 +840,8 @@ void COpenS100View::OnLButtonUp(UINT nFlags, CPoint point)
 		{
 			m_Icon = MOVE;
 			m_bZoomArea = false;
-			m_ptEndZoomArea = calc_point;
+			// Where the button was let go, as the rectangle was drawn: calc_point is a drag further on.
+			m_ptEndZoomArea = point;
 
 			if ((m_ptStartZoomArea.x != m_ptEndZoomArea.x) &&
 				(m_ptStartZoomArea.y != m_ptEndZoomArea.y))
