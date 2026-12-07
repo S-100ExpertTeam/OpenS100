@@ -399,7 +399,9 @@ void COpenS100View::Load100File()
 			std::wstring message = L"Failed to load the following files:\n";
 			for (auto file : failedFiles)
 			{
-				message += file + L"\n";
+				// An S-57 cell has the extension of an S-101 one, and is the chart most people have: say why.
+				const bool s57 = LayerManager::CheckFileType(file) == S100_FileType::FILE_S_57;
+				message += file + (s57 ? L" (an S-57 ENC: OpenS100 reads S-100 datasets, not S-57)\n" : L"\n");
 			}
 			AfxMessageBox(message.c_str());
 		}

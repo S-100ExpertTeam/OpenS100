@@ -6,6 +6,7 @@
 #include "FeatureCatalogue.h"
 #include "S101Cell.h"
 #include "R_FeatureRecord.h"
+#include "LayerManager.h"
 
 namespace
 {
@@ -208,6 +209,31 @@ TEST_F(S101CellKorTds, AnAttributeNotInTheCatalogueIsLeftOutAlone)
 		}
 	}
 	EXPECT_EQ(left, all - withTheCode);
+}
+
+// A file named .000 is an S-57 cell or an S-100 dataset: the second field of its first record
+// tells which ("0001" or "DSID"), so that the viewer can say why an S-57 cell is not opened.
+TEST(S101Cell, AnS57CellIsToldFromAnS100Dataset)
+{
+	const auto fileOf = [](const std::string& secondTag) {
+		// A leader of 24 bytes (field lengths of 3 digits, positions of 4), then the directory.
+		std::string text = "010243LE1 0900100 ! 3404";
+		text += "00000100000";
+		text += secondTag + "0200010";
+		std::vector<char> bytes(text.begin(), text.end());
+		bytes.resize(1024, ' ');
+		const auto path = testpaths::tempDir() / ("sniff_" + secondTag + ".000");
+		writeAll(path, bytes);
+		return path;
+	};
+
+	EXPECT_EQ(LayerManager::CheckFileType(fileOf("0001").wstring()), S100_FileType::FILE_S_57);
+	EXPECT_EQ(LayerManager::CheckFileType(fileOf("DSID").wstring()), S100_FileType::FILE_S_100_VECTOR);
+	EXPECT_EQ(LayerManager::CheckFileType(fileOf("XXXX").wstring()), S100_FileType::FILE_NONE);
+	if (std::filesystem::exists(testpaths::korS101Cell()))
+	{
+		EXPECT_EQ(LayerManager::CheckFileType(testpaths::korS101Cell().wstring()), S100_FileType::FILE_S_100_VECTOR);
+	}
 }
 
 TEST(S101Cell, MissingFileReturnsFalse)
