@@ -70,6 +70,7 @@
 #include <iomanip>
 #include <unordered_map>
 #include <vector>
+#include <algorithm>
 #include <string>
 
 S101Cell::S101Cell() : S100SpatialObject()
@@ -1192,75 +1193,91 @@ bool S101Cell::GetFullSpatialData(R_CurveRecord* r, SCurve* curve, int ORNT)
 	return false;
 }
 
+// The components of a composite curve in the order they are met when it is taken in the
+// orientation given, each with the orientation it is then taken in. Taken in reverse, the last
+// component comes first and each one is turned about: a ring whose composite curves are referred
+// to in reverse does not close otherwise.
+static std::vector<std::pair<CUCO*, int>> ComponentsInOrder(R_CompositeRecord* r, int ORNT)
+{
+	std::vector<std::pair<CUCO*, int>> components;
+	for (auto field : r->m_cuco)
+	{
+		for (auto cuco : field->m_arr)
+		{
+			components.emplace_back(cuco, cuco->m_ornt);
+		}
+	}
+
+	if (ORNT == 2)
+	{
+		std::reverse(components.begin(), components.end());
+		for (auto& component : components)
+		{
+			if (component.second == 1)
+			{
+				component.second = 2;
+			}
+			else if (component.second == 2)
+			{
+				component.second = 1;
+			}
+		}
+	}
+
+	return components;
+}
+
 bool S101Cell::GetFullSpatialData(R_CompositeRecord* r, SCompositeCurve* curve, int ORNT)
 {
+	for (const auto& [cuco, localORNT] : ComponentsInOrder(r, ORNT))
+	{
+		auto iKey = cuco->m_name.GetName();
 
-	for (auto i = r->m_cuco.begin(); i != r->m_cuco.end(); i++) {
-		auto f_cuco = *i;
-		for (auto j = f_cuco->m_arr.begin(); j != f_cuco->m_arr.end(); j++) {
-			auto cuco = *j;
+		if (cuco->m_name.RCNM == 120)
+		{
+			R_CurveRecord* cr = nullptr;
 
-			auto iKey = cuco->m_name.GetName();
-
-			if (cuco->m_name.RCNM == 120)
+			if (s100::Lookup(m_curMap, iKey, cr))
 			{
-				R_CurveRecord* cr = nullptr;
+				SCurve* scurve = new SCurve();
+				scurve->SetID(cuco->m_name.RCID);
 
-				if (s100::Lookup(m_curMap, iKey, cr))
+				if (GetFullSpatialData(cr, scurve, localORNT))
 				{
-					SCurve* scurve = new SCurve();
-					scurve->SetID(cuco->m_name.RCID);
-					int localORNT = cuco->m_ornt;
-
-					if (ORNT == 2)
-					{
-						if (cuco->m_ornt == 1)
-						{
-							localORNT = 2;
-						}
-						else if (cuco->m_ornt == 2)
-						{
-							localORNT = 1;
-						}
-					}
-
-					if (GetFullSpatialData(cr, scurve, localORNT))
-					{
-						curve->AddCurve(scurve);
-					}
-					else
-					{
-						return false;
-					}
+					curve->AddCurve(scurve);
 				}
 				else
 				{
-					// Failed to find curve record
-					return false;
-				}
-			}
-			else if (cuco->m_name.RCNM == 125)
-			{
-				R_CompositeRecord* ccr = nullptr;
-
-				if (s100::Lookup(m_comMap, iKey, ccr))
-				{
-					auto scc = new SCompositeCurve();
-					scc->SetID(cuco->m_name.RCID);
-					GetFullSpatialData(ccr, scc, cuco->m_ornt);
-					curve->AddCurve(scc);
-				}
-				else
-				{
-					// Failed to find composite curve record
 					return false;
 				}
 			}
 			else
 			{
-				// Invalid rcnm
+				// Failed to find curve record
 				return false;
 			}
+		}
+		else if (cuco->m_name.RCNM == 125)
+		{
+			R_CompositeRecord* ccr = nullptr;
+
+			if (s100::Lookup(m_comMap, iKey, ccr))
+			{
+				auto scc = new SCompositeCurve();
+				scc->SetID(cuco->m_name.RCID);
+				GetFullSpatialData(ccr, scc, localORNT);
+				curve->AddCurve(scc);
+			}
+			else
+			{
+				// Failed to find composite curve record
+				return false;
+			}
+		}
+		else
+		{
+			// Invalid rcnm
+			return false;
 		}
 	}
 
@@ -1280,35 +1297,29 @@ bool S101Cell::GetFullSpatialData(R_CompositeRecord* r, SCompositeCurve* curve, 
 	return true;
 }
 
-bool S101Cell::GetFullSpatialData(R_CompositeRecord* r, std::vector<LongPoint>& geoArr, int /*ORNT*/)
+bool S101Cell::GetFullSpatialData(R_CompositeRecord* r, std::vector<LongPoint>& geoArr, int ORNT)
 {
-	for (auto i = r->m_cuco.begin(); i != r->m_cuco.end(); i++)
+	for (const auto& [segCUCO, ornt] : ComponentsInOrder(r, ORNT))
 	{
-		auto CUCO = *i;
-		for (auto j = CUCO->m_arr.begin(); j != CUCO->m_arr.end(); j++)
+		if (segCUCO->m_name.RCNM == 120)
 		{
-			auto segCUCO = *j;
-
-			if (segCUCO->m_name.RCNM == 120)
+			auto curveRecord = GetCurveRecord(segCUCO->m_name.GetName());
+			if (nullptr != curveRecord)
 			{
-				auto curveRecord = GetCurveRecord(segCUCO->m_name.GetName());
-				if (nullptr != curveRecord)
-				{
-					GetFullSpatialData(curveRecord, geoArr, segCUCO->m_ornt);
-				}
+				GetFullSpatialData(curveRecord, geoArr, ornt);
 			}
-			else if (segCUCO->m_name.RCNM == 125)
+		}
+		else if (segCUCO->m_name.RCNM == 125)
+		{
+			auto compositeCurveRecord = GetCompositeCurveRecord(segCUCO->m_name.GetName());
+			if (nullptr != compositeCurveRecord)
 			{
-				auto compositeCurveRecord = GetCompositeCurveRecord(segCUCO->m_name.GetName());
-				if (nullptr != compositeCurveRecord)
-				{
-					GetFullSpatialData(compositeCurveRecord, geoArr, segCUCO->m_ornt);
-				}
+				GetFullSpatialData(compositeCurveRecord, geoArr, ornt);
 			}
-			else
-			{
-				return false;
-			}
+		}
+		else
+		{
+			return false;
 		}
 	}
 

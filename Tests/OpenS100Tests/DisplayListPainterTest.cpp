@@ -323,7 +323,7 @@ TEST(DisplayListPainter, SampleCellIsPaintedAsRecorded)
 	EXPECT_GT(lookups, 0);
 
 	const std::string hash = std::format("{:016x}", GISLibrary::JsonHash(renderer.text));
-	if (hash != "e1711f127ddd47d8")
+	if (hash != "17e4dfaa9be4a578")
 	{
 		const auto dump = testpaths::tempDir() / "10100AA_X01NE.strokes.txt";
 		std::ofstream(dump, std::ios::binary | std::ios::trunc) << renderer.text;
@@ -530,7 +530,7 @@ TEST(DrawingOrder, SampleCellFrameIsPaintedInOrder)
 	EXPECT_GT(renderer.texts, 0);
 
 	const std::string hash = std::format("{:016x}", GISLibrary::JsonHash(renderer.text));
-	if (hash != "09caae70ea586ed1")
+	if (hash != "e85f49e216769d49")
 	{
 		const auto dump = testpaths::tempDir() / "10100AA_X01NE.frame.txt";
 		std::ofstream(dump, std::ios::binary | std::ios::trunc) << renderer.text;

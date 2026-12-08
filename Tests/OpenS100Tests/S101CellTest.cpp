@@ -7,6 +7,17 @@
 #include "S101Cell.h"
 #include "R_FeatureRecord.h"
 #include "LayerManager.h"
+#include "SSurface.h"
+#include "R_PointRecord.h"
+#include "R_CurveRecord.h"
+#include "R_CompositeRecord.h"
+#include "F_C2IT.h"
+#include "F_C2IL.h"
+#include "F_PTAS.h"
+#include "F_CUCO.h"
+#include "RecordName.h"
+#include <algorithm>
+#include <tuple>
 
 namespace
 {
@@ -234,6 +245,108 @@ TEST(S101Cell, AnS57CellIsToldFromAnS100Dataset)
 	{
 		EXPECT_EQ(LayerManager::CheckFileType(testpaths::korS101Cell().wstring()), S100_FileType::FILE_S_100_VECTOR);
 	}
+}
+
+// A ring is often written as a composite curve of composite curves, some of them referred to in
+// reverse. Taken in reverse, a composite curve gives its last component first and each one turned
+// about: read forwards, the ring did not close, and the surface was filled short of its boundary.
+TEST(S101Cell, ACompositeCurveTakenInReverseGivesItsComponentsLastToFirst)
+{
+	S101Cell cell;
+
+	auto point = [&](int rcid, int x, int y) {
+		auto record = new R_PointRecord();
+		record->SetRCID(rcid);
+		record->m_c2it = new F_C2IT();
+		record->m_c2it->m_xcoo = x;
+		record->m_c2it->m_ycoo = y;
+		cell.InsertPointRecord(RecordName(110, rcid).GetName(), record);
+	};
+	auto curve = [&](int rcid, int from, int to, std::vector<std::pair<int, int>> between = {}) {
+		auto record = new R_CurveRecord();
+		record->SetRCID(rcid);
+		record->m_ptas = new F_PTAS();
+		record->m_ptas->Insert(110, from, 1);
+		record->m_ptas->Insert(110, to, 2);
+		auto c2il = new F_C2IL();
+		for (const auto& [x, y] : between) c2il->Insert(x, y);
+		record->m_c2il.push_back(c2il);
+		cell.InsertCurveRecord(RecordName(120, rcid).GetName(), record);
+	};
+	auto composite = [&](int rcid, std::vector<std::tuple<int, int, int>> components) {
+		auto record = new R_CompositeRecord();
+		record->SetRCID(rcid);
+		auto cuco = new F_CUCO();
+		for (const auto& [rcnm, id, ornt] : components) cuco->Insert(rcnm, id, ornt);
+		record->m_cuco.push_back(cuco);
+		cell.InsertCompositeCurveRecord(RecordName(125, rcid).GetName(), record);
+		return record;
+	};
+
+	// A square: 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10).
+	point(1, 0, 0);
+	point(2, 10, 0);
+	point(3, 10, 10);
+	point(4, 0, 10);
+	curve(1, 1, 2);
+	curve(2, 2, 3);
+	curve(3, 1, 4, { { 0, 5 } });
+	curve(4, 4, 3);
+	composite(1, { { 120, 1, 1 }, { 120, 2, 1 } });   // 1 -> 2 -> 3
+	composite(2, { { 120, 3, 1 }, { 120, 4, 1 } });   // 1 -> 4 -> 3, which the ring takes in reverse
+	auto ring = composite(3, { { 125, 1, 1 }, { 125, 2, 2 } });
+
+	auto pointsOf = [&](int ornt) {
+		std::vector<LongPoint> points;
+		EXPECT_TRUE(cell.GetFullSpatialData(ring, points, ornt));
+		std::vector<std::pair<long, long>> out;
+		for (const auto& p : points) out.emplace_back(p.x, p.y);
+		return out;
+	};
+
+	const auto forward = pointsOf(1);
+	const std::vector<std::pair<long, long>> expected = {
+		{ 0, 0 }, { 10, 0 }, { 10, 0 }, { 10, 10 }, { 10, 10 }, { 0, 10 }, { 0, 10 }, { 0, 5 }, { 0, 0 } };
+	EXPECT_EQ(forward, expected);
+
+	auto reversed = pointsOf(2);
+	std::reverse(reversed.begin(), reversed.end());
+	EXPECT_EQ(reversed, expected);
+}
+
+// The same with a dataset: every ring of every surface of the sample cell ends where it began.
+TEST(S101Cell, EveryRingOfTheSampleCellIsClosed)
+{
+	const auto cellPath = testpaths::repoRoot() / "SampleData" / "10100AA_X01NE.000";
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "sample cell not found: " << cellPath;
+	}
+	FeatureCatalogue fc;
+	ASSERT_TRUE(fc.Read((testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml").string()));
+	S101Cell cell(&fc);
+	ASSERT_TRUE(cell.Open(cellPath.wstring()));
+
+	int rings = 0;
+	int open = 0;
+	for (int i = 0; i < cell.GetFeatureCount(); i++)
+	{
+		auto fr = cell.GetFeatureRecordByIndex(i);
+		if (!fr->geometry || fr->geometry->GetType() != SGeometryType::Surface) continue;
+		auto* surface = static_cast<SSurface*>(fr->geometry);
+		for (int part = 0; part < surface->GetNumPart(); part++)
+		{
+			const int begin = surface->getPart(part);
+			const int end = part + 1 < surface->GetNumPart() ? surface->getPart(part + 1) : surface->getNumPoint();
+			if (end <= begin) continue;
+			rings++;
+			const auto& first = surface->m_pPoints[begin];
+			const auto& last = surface->m_pPoints[end - 1];
+			open += (first.x != last.x || first.y != last.y) ? 1 : 0;
+		}
+	}
+	EXPECT_GT(rings, 0);
+	EXPECT_EQ(open, 0);
 }
 
 TEST(S101Cell, MissingFileReturnsFalse)
