@@ -11,6 +11,10 @@ public:
 
 	static bool	FULL_SECTORS;
 
+	// Whether the coverage of every installed dataset is outlined on the chart, at any scale, so
+	// that it is seen where the datasets are (SystemDatabaseChart).
+	static bool SHOW_DATASET_COVERAGE;
+
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;
 

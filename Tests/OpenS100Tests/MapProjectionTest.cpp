@@ -3,8 +3,10 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <filesystem>
 #include <utility>
 
+#include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 #include "../GeoMetryLibrary/MBR.h"
 #include "../GeoMetryLibrary/Scaler.h"
@@ -237,6 +239,24 @@ TEST(MapProjection, TheScaleIsCountedWithThePixelsOfTheDisplay)
 	SetDotsPerCM(0.0);
 	SetDotsPerCM(-5.0);
 	EXPECT_EQ(GetDotsPerCM(), 49.7);
+}
+
+// The viewer keeps the pixels of its display with its other settings.
+TEST(MapProjection, ThePixelsOfTheDisplayAreKeptWithTheSettings)
+{
+	struct DotsScope
+	{
+		~DotsScope() { SetDotsPerCM(38.0); }
+	} scope;
+
+	const auto path = std::filesystem::temp_directory_path() / "OpenS100Tests" / "settings_dots.txt";
+	std::filesystem::create_directories(path.parent_path());
+
+	SetDotsPerCM(49.7);
+	ASSERT_TRUE(ENCCommon::Save(path.wstring()));
+	SetDotsPerCM(38.0);
+	ASSERT_TRUE(ENCCommon::Open(path.wstring()));
+	EXPECT_NEAR(GetDotsPerCM(), 49.7, 1e-6);
 }
 
 // A turned view (Scaler::SetRotationDegree): the picture is turned clockwise about the centre

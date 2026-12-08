@@ -418,6 +418,12 @@ BEGIN
     GROUPBOX        "Static",IDC_STATIC,203,10,144,125
     GROUPBOX        "Chart projection",IDC_STATIC,203,140,279,36
     COMBOBOX        IDC_MAP_PROJECTION,211,154,200,60,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "Display",IDC_STATIC,203,181,279,54
+    LTEXT           "Pixels per cm:",IDC_STATIC,211,197,48,8
+    EDITTEXT        IDC_EDIT_PIXELS_PER_CM,262,194,50,14,ES_AUTOHSCROLL
+    LTEXT           "38 is about 96 dots an inch; the scale is counted with it",IDC_STATIC,318,197,160,8
+    CONTROL         "Outline the installed datasets on the chart",IDC_CHECK_SHOW_DATASET_COVERAGE,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,211,217,200,10
 END
 
 IDD_DIALOG_CONFIG_4 DIALOGEX 0, 0, 493, 287
@@ -820,6 +826,7 @@ BEGIN
         MENUITEM "Load Files...",               ID_FILE_LOAD
         MENUITEM "Load Folder...",              ID_FILE_LOADFOLDER
         MENUITEM "Load Protected Data...",      ID_FILE_LOADPROTECTED
+        MENUITEM "Show on Chart",               ID_FILE_SHOWONCHART
         MENUITEM "Open Folder",                 ID_FILE_OPENFOLDER
         MENUITEM SEPARATOR
         MENUITEM "Delete",                      ID_FILE_DELETE32778

@@ -36,6 +36,10 @@ public:
 	CEdit	m_veryDeepWaterLevel;
 	// The chart projection, in the order of MapProjection.
 	CComboBox m_projection;
+	// The pixels of the display in a centimetre (GetDotsPerCM), which the scale is counted with.
+	CEdit m_pixelsPerCm;
+	// Whether the installed datasets are outlined on the chart (ENCCommon::SHOW_DATASET_COVERAGE).
+	CButton checkBoxDatasetCoverage;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

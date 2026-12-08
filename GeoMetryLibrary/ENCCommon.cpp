@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "ENCCommon.h"
+#include "GeoCommonFuc.h"
 
 #include "TextCodec.h"
 #include "StringTokenizer.h"
@@ -29,6 +30,7 @@ double ENCCommon::SHALLOW_CONTOUR = 10;
 double ENCCommon::DEEP_CONTOUR = 30;
 
 bool ENCCommon::FULL_SECTORS = false;
+bool ENCCommon::SHOW_DATASET_COVERAGE = false;
 
 bool ENCCommon::Show_INFORM01 = true;
 
@@ -130,6 +132,17 @@ bool ENCCommon::Save(std::string filePath)
 
 	t = "DISPLAY_FONT_SIZE\t";
 	t.append(std::to_string(ENCCommon::DISPLAY_FONT_SIZE));
+	t.append("\n");
+	ofs.write(t.c_str(), t.size());
+
+	// The pixels of the display in a centimetre (GetDotsPerCM), which the scale is counted with.
+	t = "DISPLAY_DOTS_PER_CM\t";
+	t.append(std::to_string(GetDotsPerCM()));
+	t.append("\n");
+	ofs.write(t.c_str(), t.size());
+
+	t = "SHOW_DATASET_COVERAGE\t";
+	ENCCommon::SHOW_DATASET_COVERAGE ? t.append(strTrue) : t.append(strFalse);
 	t.append("\n");
 	ofs.write(t.c_str(), t.size());
 
@@ -254,6 +267,30 @@ bool ENCCommon::Open(std::string filePath)
 				{
 					token = tokenizer.nextToken();
 					ENCCommon::DISPLAY_FONT_SIZE = atoi(token.c_str());
+				}
+			}
+			else if (token.compare("DISPLAY_DOTS_PER_CM") == 0)
+			{
+				if (tokenizer.hasMoreTokens())
+				{
+					token = tokenizer.nextToken();
+					// A value that is not above zero is not taken.
+					SetDotsPerCM(atof(token.c_str()));
+				}
+			}
+			else if (token.compare("SHOW_DATASET_COVERAGE") == 0)
+			{
+				if (tokenizer.hasMoreTokens())
+				{
+					token = tokenizer.nextToken();
+					if (token.compare(strTrue) == 0)
+					{
+						ENCCommon::SHOW_DATASET_COVERAGE = true;
+					}
+					else if (token.compare(strFalse) == 0)
+					{
+						ENCCommon::SHOW_DATASET_COVERAGE = false;
+					}
 				}
 			}
 			else if (token.compare("SHALLOW_CONTOUR") == 0)

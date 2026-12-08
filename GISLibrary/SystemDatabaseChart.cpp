@@ -3,15 +3,20 @@
 
 #include "CatalogManager.h"
 #include "DatasetOpening.h"
+#include "IRenderer.h"
 #include "Layer.h"
 #include "LayerManager.h"
+#include "ViewFrame.h"
 #include "ViewSelection.h"
 
+#include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/Scaler.h"
 #include "../SystemDatabase/CatalogueResolution.h"
 #include "../SystemDatabase/ResourceStore.h"
 #include "../SystemDatabase/SystemDatabase.h"
 
+#include <algorithm>
 #include <charconv>
 #include <unordered_set>
 
@@ -62,8 +67,13 @@ namespace GISLibrary
 			scaled.insert(coverage.dataset);
 		}
 		unscaled_.clear();
+		names_.clear();
 		for (const auto& dataset : database_->datasets().all())
 		{
+			if (dataset.status == s100::sdb::DatasetStatus::Active)
+			{
+				names_.emplace(dataset.id, dataset.name);
+			}
 			if (dataset.status == s100::sdb::DatasetStatus::Active && dataset.bounds && !scaled.contains(dataset.id))
 			{
 				// Grids fill areas and go under the charts (S-102 shows where the S-101 depth features
@@ -168,6 +178,135 @@ namespace GISLibrary
 			}
 		}
 		drawer_->Draw(frame, static_cast<int>(offset));
+
+		// Over the charts: where the installed datasets are.
+		if (ENCCommon::SHOW_DATASET_COVERAGE && frame.Begin(*scaler))
+		{
+			if (auto* renderer = frame.Renderer(nullptr))
+			{
+				DrawCoverage(*renderer, *scaler, view->ground);
+			}
+			frame.End();
+		}
+	}
+
+	void SystemDatabaseChart::DrawCoverage(s100::render::IRenderer& renderer, Scaler& scaler,
+		const std::optional<s100::sdb::BoundingBox>& ground)
+	{
+		// Magenta, as chart boundaries are, dimmed with the palette.
+		s100::render::ColorF colour{ 0.77f, 0.27f, 0.76f, 1.0f };
+		if (ENCCommon::m_eColorTable == GeoMetryLibrary::ColorTable::Dusk)
+		{
+			colour = { 0.58f, 0.20f, 0.57f, 1.0f };
+		}
+		else if (ENCCommon::m_eColorTable == GeoMetryLibrary::ColorTable::Night)
+		{
+			colour = { 0.36f, 0.12f, 0.35f, 1.0f };
+		}
+		s100::render::Stroke stroke;
+		stroke.width = 1.0f;
+		stroke.dashes = { 6.0f, 4.0f };
+		s100::render::Stroke solid;
+		solid.width = 1.0f;
+		s100::render::TextFont font;
+		font.size = 11.0f;
+		renderer.SetTransform({});
+
+		const auto onScreen = [&scaler](double lon, double lat) {
+			projection(lon, lat);
+			s100::render::PointF point;
+			scaler.WorldToDevice_F(lon, lat, &point.x, &point.y);
+			return point;
+		};
+		const float screenWidth = static_cast<float>(scaler.GetScreenWidth());
+		const float screenHeight = static_cast<float>(scaler.GetScreenHeight());
+
+		// One dataset: its rings (its box when it has none), or a mark when it is too small to be
+		// seen as an outline.
+		const auto outline = [&](s100::sdb::RecordId dataset, const s100::sdb::BoundingBox& bounds, const s100::sdb::PolygonRings* rings) {
+			if (ground && (bounds.minX > ground->maxX || bounds.maxX < ground->minX || bounds.minY > ground->maxY || bounds.maxY < ground->minY))
+			{
+				return;
+			}
+			const s100::render::PointF corners[] = { onScreen(bounds.minX, bounds.minY), onScreen(bounds.maxX, bounds.minY),
+				onScreen(bounds.maxX, bounds.maxY), onScreen(bounds.minX, bounds.maxY) };
+			float left = corners[0].x, right = corners[0].x, top = corners[0].y, bottom = corners[0].y;
+			for (const auto& corner : corners)
+			{
+				left = (std::min)(left, corner.x);
+				right = (std::max)(right, corner.x);
+				top = (std::min)(top, corner.y);
+				bottom = (std::max)(bottom, corner.y);
+			}
+			if (right < 0.0f || bottom < 0.0f || left > screenWidth || top > screenHeight)
+			{
+				return;
+			}
+
+			s100::render::Path path;
+			if (right - left < 5.0f && bottom - top < 5.0f)
+			{
+				// A square of five pixels about the middle.
+				const float x = (left + right) / 2.0f;
+				const float y = (top + bottom) / 2.0f;
+				s100::render::PathFigure mark;
+				mark.start = { x - 2.5f, y - 2.5f };
+				mark.lines = { { x + 2.5f, y - 2.5f }, { x + 2.5f, y + 2.5f }, { x - 2.5f, y + 2.5f } };
+				mark.closed = true;
+				path.figures.push_back(std::move(mark));
+				renderer.StrokePath(path, colour, solid);
+				return;
+			}
+			if (rings && !rings->empty())
+			{
+				for (const auto& ring : *rings)
+				{
+					if (ring.size() < 2)
+					{
+						continue;
+					}
+					s100::render::PathFigure figure;
+					figure.start = onScreen(ring.front().lon, ring.front().lat);
+					figure.lines.reserve(ring.size() - 1);
+					for (std::size_t i = 1; i < ring.size(); i++)
+					{
+						figure.lines.push_back(onScreen(ring[i].lon, ring[i].lat));
+					}
+					figure.closed = true;
+					path.figures.push_back(std::move(figure));
+				}
+			}
+			else
+			{
+				s100::render::PathFigure box;
+				box.start = corners[0];
+				box.lines = { corners[1], corners[2], corners[3] };
+				box.closed = true;
+				path.figures.push_back(std::move(box));
+			}
+			renderer.StrokePath(path, colour, stroke);
+
+			// The name inside the top left corner, when the outline is wide and high enough for it.
+			const auto name = names_.find(dataset);
+			if (name == names_.end() || bottom - top < font.size + 6.0f || right - left < 40.0f)
+			{
+				return;
+			}
+			const s100::render::SizeF size = renderer.MeasureText(name->second, font);
+			if (size.width + 6.0f <= right - left)
+			{
+				renderer.FillText(name->second, { (std::max)(left, 0.0f) + 3.0f, (std::max)(top, 0.0f) + 3.0f }, font, colour);
+			}
+		};
+
+		for (const auto& coverage : selector_.coverages())
+		{
+			outline(coverage.dataset, coverage.bounds, &coverage.rings);
+		}
+		for (const auto& dataset : unscaled_)
+		{
+			outline(dataset.id, dataset.bounds, nullptr);
+		}
 	}
 
 	void SystemDatabaseChart::Reload()

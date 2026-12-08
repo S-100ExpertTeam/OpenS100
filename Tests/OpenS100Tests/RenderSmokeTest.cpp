@@ -902,6 +902,7 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 			<< chart->GetLayerSet().shownCount() << ", cached " << chart->GetLayerSet().cachedCount() << ", opened so far "
 			<< chart->GetLayerSet().openCount() << ", " << png.string() << std::endl;
 		EXPECT_GT(nonWhite, static_cast<std::size_t>(kWidth) * kHeight / 50) << name << ": the chart is (almost) blank";
+		return nonWhite;
 	};
 
 	drawAt(129.00, 35.05, 129.10, 35.11, "busan-harbour");
@@ -916,6 +917,17 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 	const std::size_t opened = chart->GetLayerSet().openCount();
 	drawAt(129.00, 35.05, 129.10, 35.11, "busan-harbour-again");
 	EXPECT_EQ(chart->GetLayerSet().openCount(), opened) << "coming back parses nothing again";
+
+	// Where the installed datasets are: their outlines are drawn over the chart when asked for,
+	// also those of the cells the view is too far away to draw.
+	struct CoverageScope
+	{
+		~CoverageScope() { ENCCommon::SHOW_DATASET_COVERAGE = false; }
+	} coverageScope;
+	const std::size_t plain = drawAt(124.0, 32.0, 132.0, 39.0, "korea");
+	ENCCommon::SHOW_DATASET_COVERAGE = true;
+	const std::size_t outlined = drawAt(124.0, 32.0, 132.0, 39.0, "korea-coverage");
+	EXPECT_GT(outlined, plain);
 
 	session.detach();
 	EXPECT_TRUE(gis.GetLayerManager()->layers.empty());

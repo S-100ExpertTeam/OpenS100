@@ -143,6 +143,9 @@ BOOL COpenS100App::InitInstance()
 	CMainFrame* pMain = (CMainFrame*)AfxGetMainWnd();
 	COpenS100View* pView = (COpenS100View*)pMain->GetActiveView();
 
+	// The viewer outlines the installed datasets until the settings say otherwise: they are
+	// drawn only where the view is, so it would not be seen where they are.
+	ENCCommon::SHOW_DATASET_COVERAGE = true;
 	LoadSettings();
 
 	pView->OpenWorldMap();

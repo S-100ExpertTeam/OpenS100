@@ -2,6 +2,8 @@
 #include "../GISLibrary/SystemDatabaseSession.h"
 #include "../SystemDatabase/CatalogueResolution.h"
 #include "../SystemDatabase/Utf8Path.h"
+#include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/MBR.h"
 #include "OpenS100.h"
 #include "afxdialogex.h"
 #include "DATASET_SUPPORTdlg.h"
@@ -86,6 +88,8 @@ BEGIN_MESSAGE_MAP(DATASET_SUPPORTdlg, CDialogEx)
 	ON_COMMAND(ID_FILE_LOADPROTECTED, &DATASET_SUPPORTdlg::OnMenuLoadProtected)
 	ON_UPDATE_COMMAND_UI(ID_FILE_DELETE32778, &DATASET_SUPPORTdlg::OnMenuDelete)
 	ON_UPDATE_COMMAND_UI(ID_FILE_OPENFOLDER, &DATASET_SUPPORTdlg::OnMenuOpenFolder)
+	ON_COMMAND(ID_FILE_SHOWONCHART, &DATASET_SUPPORTdlg::OnMenuShowOnChart)
+	ON_NOTIFY(NM_DBLCLK, IDC_LIST1, &DATASET_SUPPORTdlg::OnNMDblclkList1)
 	ON_WM_DROPFILES()
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_LIST1, &DATASET_SUPPORTdlg::OnNMCustomdrawList1)
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_LIST2, &DATASET_SUPPORTdlg::OnNMCustomdrawList2)
@@ -450,6 +454,52 @@ void DATASET_SUPPORTdlg::OnMenuDelete(CCmdUI* /*pCmdUI*/)
 	session->refreshDatasets();
 	SetRefreshItem();
 	theApp.MapRefresh();
+}
+
+void DATASET_SUPPORTdlg::OnMenuShowOnChart()
+{
+	bool datasets = true;
+	const auto rows = SelectedRows(datasets);
+	if (!datasets || rows.empty() || !theApp.gisLib)
+	{
+		return;
+	}
+
+	// The extent of the selected datasets, in the projection of the chart.
+	MBR extent;
+	bool any = false;
+	for (const std::size_t row : rows)
+	{
+		if (const auto& bounds = m_vecDS[row].bounds)
+		{
+			MBR box(bounds->minX, bounds->minY, bounds->maxX, bounds->maxY);
+			projection(box);
+			extent.CalcMBR(box);
+			any = true;
+		}
+	}
+	if (!any)
+	{
+		AfxMessageBox(L"No extent is recorded for the selected dataset.");
+		return;
+	}
+	if (extent.IsEmpty())
+	{
+		extent.Extent(0.001);   // a single point: a little room about it
+	}
+
+	theApp.gisLib->SetMap(extent);
+	if (theApp.gisLib2)
+	{
+		theApp.gisLib2->SetMap(extent);
+	}
+	theApp.MapRefresh();
+}
+
+void DATASET_SUPPORTdlg::OnNMDblclkList1(NMHDR* /*pNMHDR*/, LRESULT* pResult)
+{
+	OnMenuShowOnChart();
+	*pResult = 0;
 }
 
 void DATASET_SUPPORTdlg::OnMenuOpenFolder(CCmdUI* /*pCmdUI*/)

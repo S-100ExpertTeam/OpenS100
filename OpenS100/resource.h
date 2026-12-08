@@ -197,6 +197,7 @@
 #define IDC_EDIT_P15_USERPERMIT         1018
 #define IDC_STATIC_P15_HINT             1019
 #define ID_FILE_LOADPROTECTED           32781
+#define ID_FILE_SHOWONCHART             32782
 #define IDD_DIALOG_CONFIG_DEPTH         372
 #define IDC_DEPTH_ESC                   1020
 #define IDC_DEPTH_UNCERTAINTY           1021
@@ -214,13 +215,15 @@
 #define IDC_CURRENT_SPAN                1033
 #define IDC_CURRENT_THINNING            1034
 #define IDC_MAP_PROJECTION               1035
+#define IDC_EDIT_PIXELS_PER_CM           1385
+#define IDC_CHECK_SHOW_DATASET_COVERAGE  1386
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        373
-#define _APS_NEXT_COMMAND_VALUE         32782
+#define _APS_NEXT_COMMAND_VALUE         32783
 #define _APS_NEXT_CONTROL_VALUE         1036
 #define _APS_NEXT_SYMED_VALUE           316
 #endif

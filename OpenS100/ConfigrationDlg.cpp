@@ -205,6 +205,38 @@ void CConfigrationDlg::OnBnClickedApply()
 		bMapRefresh = true;
 	}
 
+	// The pixels of the display in a centimetre: the view stays where it is and its scale is
+	// counted again, so what a scale minimum hides changes with it.
+	CString pixelsPerCmText;
+	mainTab.m_pixelsPerCm.GetWindowText(pixelsPerCmText);
+	const double pixelsPerCm = _wtof(pixelsPerCmText);
+	if (pixelsPerCm >= 1.0 && pixelsPerCm <= 1000.0)
+	{
+		if (pixelsPerCm != GetDotsPerCM())
+		{
+			SetDotsPerCM(pixelsPerCm);
+			theApp.gisLib->UpdateScale();
+			if (theApp.gisLib2)
+			{
+				theApp.gisLib2->UpdateScale();
+			}
+			bMapRefresh = true;
+		}
+	}
+	else
+	{
+		AfxMessageBox(L"Pixels per cm must be from 1 to 1000 (38 is about 96 dots an inch). It was not changed.");
+		pixelsPerCmText.Format(L"%g", GetDotsPerCM());
+		mainTab.m_pixelsPerCm.SetWindowText(pixelsPerCmText);
+	}
+
+	const bool datasetCoverage = mainTab.checkBoxDatasetCoverage.GetCheck() ? true : false;
+	if (ENCCommon::SHOW_DATASET_COVERAGE != datasetCoverage)
+	{
+		ENCCommon::SHOW_DATASET_COVERAGE = datasetCoverage;
+		bMapRefresh = true;
+	}
+
 	// S-102 / S-104: the depths are adjusted again and redrawn.
 	if (depthTab.Apply())
 	{

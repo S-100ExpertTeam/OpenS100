@@ -64,6 +64,8 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 
 	DDX_Control(pDX, IDC_CHECK_SHOW_INFORM01, showinform01);
 	DDX_Control(pDX, IDC_MAP_PROJECTION, m_projection);
+	DDX_Control(pDX, IDC_EDIT_PIXELS_PER_CM, m_pixelsPerCm);
+	DDX_Control(pDX, IDC_CHECK_SHOW_DATASET_COVERAGE, checkBoxDatasetCoverage);
 }
 
 
@@ -93,6 +95,11 @@ BOOL CConfiguration_1::OnInitDialog()
 	m_projection.AddString(L"Polar stereographic: Arctic (North Pole)");
 	m_projection.AddString(L"Polar stereographic: Antarctic (South Pole)");
 	m_projection.SetCurSel(static_cast<int>(GetMapProjection()));
+
+	CString pixelsPerCm;
+	pixelsPerCm.Format(L"%g", GetDotsPerCM());
+	m_pixelsPerCm.SetWindowText(pixelsPerCm);
+	checkBoxDatasetCoverage.SetCheck(ENCCommon::SHOW_DATASET_COVERAGE);
 
 	UpdateData(FALSE);
 

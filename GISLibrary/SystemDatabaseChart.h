@@ -8,6 +8,9 @@
 #include "../SystemDatabase/DatasetSelection.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 class Layer;
@@ -17,6 +20,11 @@ namespace s100::sdb
 {
 	class ResourceStore;
 	class SystemDatabase;
+}
+
+namespace s100::render
+{
+	class IRenderer;
 }
 
 namespace GISLibrary
@@ -76,12 +84,16 @@ namespace GISLibrary
 		[[nodiscard]] DatasetLayerSet::Job PlanDataset(s100::sdb::RecordId dataset);
 		void UpdateExtent();
 		void LoadSelection();
+		// The outline of every installed dataset that meets the view, whatever the scale, with its
+		// name where there is room: where the datasets are (ENCCommon::SHOW_DATASET_COVERAGE).
+		void DrawCoverage(s100::render::IRenderer& renderer, Scaler& scaler, const std::optional<s100::sdb::BoundingBox>& ground);
 
 		s100::sdb::SystemDatabase* database_;
 		const s100::sdb::ResourceStore* store_;
 		std::unique_ptr<LayerManager> drawer_;
 		s100::sdb::DatasetSelector selector_;
 		std::vector<UnscaledDataset> unscaled_;
+		std::unordered_map<s100::sdb::RecordId, std::string> names_;   // of the active datasets
 		std::unique_ptr<DatasetLayerSet> layers_;
 	};
 }

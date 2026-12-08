@@ -54,6 +54,10 @@ public:
 	afx_msg void OnMenuLoadProtected();
 	void OnMenuDelete(CCmdUI* pCmdUI);
 	void OnMenuOpenFolder(CCmdUI* pCmdUI);
+	// Moves the view to hold the selected datasets: where they are is not seen until the view
+	// is over them.
+	afx_msg void OnMenuShowOnChart();
+	afx_msg void OnNMDblclkList1(NMHDR* pNMHDR, LRESULT* pResult);
 
 	afx_msg void OnNMRClickList1(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnNMRClickList2(NMHDR* pNMHDR, LRESULT* pResult);
