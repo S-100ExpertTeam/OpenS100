@@ -27,6 +27,7 @@ SCurve::SCurve(const SCurve& other) : SAbstractCurve(other)
 {
 	m_masking = other.m_masking;
 	suppress = other.suppress;
+	m_sharedID = other.m_sharedID;
 	m_firstPointID = other.m_firstPointID;
 	m_lastPointID = other.m_lastPointID;
 
@@ -80,6 +81,7 @@ SCurve SCurve::operator=(const SCurve& other)
 
 	m_masking = other.m_masking;
 	suppress = other.suppress;
+	m_sharedID = other.m_sharedID;
 	m_firstPointID = other.m_firstPointID;
 	m_lastPointID = other.m_lastPointID;
 	m_firstPoint.reset();
@@ -315,6 +317,16 @@ void SCurve::SetMultiplicationFactor(int comfX, int comfY)
 void SCurve::SetRCID(int value)
 {
 	SetID(value);
+}
+
+void SCurve::SetSharedID(int value)
+{
+	m_sharedID = value;
+}
+
+int SCurve::GetSharedID()
+{
+	return m_sharedID != 0 ? m_sharedID : GetRCID();
 }
 
 bool SCurve::IsClosed()

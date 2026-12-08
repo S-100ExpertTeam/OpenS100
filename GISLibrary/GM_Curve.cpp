@@ -13,6 +13,7 @@ namespace GM
 		segment.push_back(CurveSegment());
 		this->boundary = item.boundary;
 		this->segment = item.segment;
+		this->sourceID = item.sourceID;
 	}
 
 	Curve::~Curve()

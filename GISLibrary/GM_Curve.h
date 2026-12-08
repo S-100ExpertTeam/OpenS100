@@ -4,6 +4,7 @@
 #include "GM_CurveBoundary.h"
 #include "GM_CurveSegment.h"
 
+#include <string>
 #include <vector>
 
 namespace GM
@@ -18,6 +19,11 @@ namespace GM
 	public:
 		CurveBoundary boundary;
 		std::vector<CurveSegment> segment;
+
+		// The gml:id of the Curve element the positions were read from, kept by every copy of
+		// it (an orientable curve, a member of a ring): the curves that have the same one are
+		// one curve of the dataset. Empty when the element had none.
+		std::string sourceID;
 
 	public:
 		GeometryType GetType() override;

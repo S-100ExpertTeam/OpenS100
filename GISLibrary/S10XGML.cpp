@@ -616,6 +616,7 @@ GM::Curve* S10XGML::ReadCurve(pugi::xml_node& node, std::string id, std::string 
 	auto object = new GM::Curve();
 	object->setParentIdSrsName(id, srsName);
 	object->readIdSRSName(node);
+	object->sourceID = node.attribute((s100namespace.namespace_gml + ":id").c_str()).value();
 
 	int latIndex = 1;
 	int lonIndex = 0;
@@ -1228,6 +1229,12 @@ GM::Object* S10XGML::AddGeometry(GM::Object* geometry)
 		auto find = GetGeometry(geometryID);
 		if (find) 
 		{
+			// Another geometry has the identifier already: which of the two a reference means
+			// is not known, so this curve is not taken for one that is shared.
+			if (geometry->GetType() == GM::GeometryType::Curve)
+			{
+				static_cast<GM::Curve*>(geometry)->sourceID.clear();
+			}
 			geometry->SetID(LatLonUtility::generate_uuid());
 			geometries.push_back(geometry);
 			return geometry;
@@ -1648,6 +1655,13 @@ SCurve* S10XGML::CurveToSCurve(GM::Curve* curve)
 		projection(x, y);
 
 		result->Set(i, x, y);
+	}
+
+	// The features that refer to the same Curve element get curves with the same number.
+	if (!curve->sourceID.empty())
+	{
+		const auto found = sharedCurveIDs.emplace(curve->sourceID, static_cast<int>(sharedCurveIDs.size()) + 1).first;
+		result->SetSharedID(found->second);
 	}
 
 	result->SetMBR();

@@ -32,6 +32,10 @@ private:
 	int m_rcid = 0;
 	bool m_rcidRead = false;
 
+	// What tells the curve of the dataset this one was made of from the others, when it is not
+	// the record identifier: 0 when there is none (GetSharedID).
+	int m_sharedID = 0;
+
 	// The record identifiers of the points the curve begins and ends at, when it has them.
 	static constexpr int noPointID = -1;
 	int m_firstPointID = noPointID;
@@ -69,6 +73,12 @@ public:
 	void Projection();
 	void SetMultiplicationFactor(int comfX, int comfY);
 	void SetRCID(int value);
+
+	// The same number in two curves says they are one curve of the dataset, which two features
+	// share: the record identifier of an ISO 8211 curve, or a number the dataset gave the
+	// gml:id of a GML curve. 0: the curve cannot be told from the others, and is shared with none.
+	void SetSharedID(int value);
+	int GetSharedID();
 
 	bool IsClosed();
 

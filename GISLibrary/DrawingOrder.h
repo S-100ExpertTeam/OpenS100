@@ -30,9 +30,11 @@ namespace s100::render
 	void CollectInstructions(SENC_DisplayList& displayList, int scale, Scaler& scaler, const FeatureFilter& shown,
 		DrawingSet& drawingSet, std::set<int>& priorities);
 
-	// Marks the curves that are drawn by more than one line instruction of the set, so that
-	// only the first one to come, from the highest priority down, draws them (S-101: the edge
-	// two areas share is one line). A masked curve is left alone.
+	// Marks the curves that are drawn by the line instructions of more than one feature of the
+	// set, so that only the first feature to come, from the highest priority down, draws them
+	// (the edge two areas share is one line). Two curves are the same one when the dataset says
+	// so (SCurve::GetSharedID): a curve it gave no identifier is shared with none. A masked curve
+	// is left alone.
 	void SuppressSharedCurves(const std::set<int>& priorities, DrawingSet& drawingSet);
 
 	// What a display does around the groups of one drawing priority: a transform the backend

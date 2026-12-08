@@ -704,10 +704,9 @@ void LayerManager::SetDrawingInstruction(S100Layer* layer)
 
 	CollectInstructions(layer);
 
-	// Line Suppression
-	if (101 == layer->GetProductNumber()) {
-		s100::render::SuppressSharedCurves(layer->drawingPriority, layer->drawingSet);
-	}
+	// Line suppression, of every product: only the curves the dataset says are one curve are
+	// taken for shared (SCurve::GetSharedID).
+	s100::render::SuppressSharedCurves(layer->drawingPriority, layer->drawingSet);
 }
 
 void LayerManager::DrawS100Layer(GISLibrary::ViewFrame& frame, int /*offset*/, S100Layer* layer, int minPriority, int maxPriority)

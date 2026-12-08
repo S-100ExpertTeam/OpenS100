@@ -14,7 +14,7 @@
 #include "SSurface.h"
 
 #include <list>
-#include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 namespace
@@ -132,13 +132,31 @@ namespace s100::render
 
 	void SuppressSharedCurves(const std::set<int>& priorities, DrawingSet& drawingSet)
 	{
-		std::unordered_set<int> drawn;   // the record identifiers of the curves that have an instruction
+		std::list<SCurve*> curves;
+
+		// What an earlier frame marked is taken back: the instruction that drew a shared curve
+		// then may not be in this one.
+		for (const int priority : priorities)
+		{
+			for (SENC_Instruction* instruction : *drawingSet.GetLineList(priority))
+			{
+				curves.clear();
+				CurvesOf((SENC_LineInstruction*)instruction, curves);
+				for (SCurve* curve : curves)
+				{
+					curve->SetSuppress(false);
+				}
+			}
+		}
+
+		// The curve of each feature that draws a curve of the dataset, by what tells that curve
+		// from the others (SCurve::GetSharedID).
+		std::unordered_map<int, SCurve*> drawn;
 		drawn.reserve(4096);
 
 		// From the highest priority down.
 		for (auto priority = priorities.rbegin(); priority != priorities.rend(); priority++)
 		{
-			std::list<SCurve*> curves;
 			for (SENC_Instruction* instruction : *drawingSet.GetLineList(*priority))
 			{
 				curves.clear();
@@ -146,12 +164,24 @@ namespace s100::render
 
 				for (SCurve* curve : curves)
 				{
-					if (false == curve->GetMasking())
+					if (curve->GetMasking())
 					{
-						if (!drawn.insert(curve->GetRCID()).second)
-						{
-							curve->SetSuppress(true);
-						}
+						continue;
+					}
+
+					// A curve that cannot be told from the others is shared with none.
+					const int shared = curve->GetSharedID();
+					if (shared == 0)
+					{
+						continue;
+					}
+
+					// The same object again is another instruction of the same feature, which
+					// draws over its own line: it is another feature's curve that is suppressed.
+					const auto [first, added] = drawn.emplace(shared, curve);
+					if (!added && first->second != curve)
+					{
+						curve->SetSuppress(true);
 					}
 				}
 			}

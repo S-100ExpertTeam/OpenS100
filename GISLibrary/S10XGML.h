@@ -38,6 +38,9 @@ public:
 
     std::vector<GM::Object*> geometries;
 
+    // A number for the gml:id of each Curve element a feature is drawn with (SCurve::GetSharedID).
+    std::unordered_map<std::string, int> sharedCurveIDs;
+
     S100GML_NameSpace s100namespace;
 
     // The order of the two horizontal axes of every position in the dataset, when its numbers
