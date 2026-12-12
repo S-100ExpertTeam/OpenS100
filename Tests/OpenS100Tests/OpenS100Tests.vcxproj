@@ -106,6 +106,7 @@
     <ClCompile Include="ExchangeCatalogueTest.cpp" />
     <ClCompile Include="RenderSmokeTest.cpp" />
     <ClCompile Include="GeodesyTest.cpp" />
+    <ClCompile Include="LuaSessionTest.cpp" />
     <ClCompile Include="MapProjectionTest.cpp" />
     <ClCompile Include="SystemDatabaseTest.cpp" />
   </ItemGroup>
@@ -124,6 +125,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\GeoMetryLibrary\GeoMetryLibrary.vcxproj">
       <Project>{a95f413a-d144-4140-8e51-05d2e2ba5770}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\LuaScriptingReference\LuaScriptingReference.vcxproj">
+      <Project>{33943243-a35e-42c3-ad7e-b6be65f4bc47}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
