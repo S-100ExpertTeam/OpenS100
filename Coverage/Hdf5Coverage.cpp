@@ -555,8 +555,27 @@ namespace s100::coverage
             return text.ends_with("dir") || text.ends_with("direction");
         }
 
+        // Whether a values dataset has the shape of the grid: rows by columns, and by depth levels
+        // that hold the one wanted when there is one. The grid is as the values of the first time
+        // group are; those of another group are whatever the file says.
+        bool hasShapeOf(hid_t data, const RegularGrid& grid, const std::optional<hsize_t>& depthIndex)
+        {
+            const std::vector<hsize_t> shape = shapeOf(data);
+            if (shape.size() != (depthIndex ? 3u : 2u) || grid.rows <= 0 || grid.cols <= 0)
+            {
+                return false;
+            }
+            if (shape[0] != static_cast<hsize_t>(grid.rows) || shape[1] != static_cast<hsize_t>(grid.cols))
+            {
+                return false;
+            }
+            return !depthIndex || *depthIndex < shape[2];
+        }
+
         // Reads `member` (or the whole value, when empty) of a values dataset as float32, all
-        // rows, or the given depth level of a three-dimensional one.
+        // rows, or the given depth level of a three-dimensional one. The dataset holds `cells`
+        // values for each depth level (hasShapeOf): H5S_ALL reads all that the file has, whatever
+        // the buffer holds.
         std::vector<float> readChannel(hid_t data, const std::string& member, std::size_t cells, const std::optional<hsize_t>& depthIndex)
         {
             std::vector<float> values(cells, std::numeric_limits<float>::quiet_NaN());
@@ -871,9 +890,14 @@ namespace s100::coverage
                     std::vector<double> levels;
                     if (const Handle levelData = openDataset(instanceGroup.get(), timeGroupNames.front() + "/depthLevels"))
                     {
-                        const hsize_t count = shapeOf(levelData.get()).empty() ? 0 : shapeOf(levelData.get())[0];
-                        levels.resize(static_cast<std::size_t>(count));
-                        if (H5Dread(levelData.get(), H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, levels.data()) < 0) levels.clear();
+                        // Read only when it holds a level for each of the values: all of it is read.
+                        const Handle levelSpace = dataspace(H5Dget_space(levelData.get()));
+                        const hssize_t count = H5Sget_simple_extent_npoints(levelSpace.get());
+                        if (count > 0 && static_cast<hsize_t>(count) == shape[2])
+                        {
+                            levels.resize(static_cast<std::size_t>(count));
+                            if (H5Dread(levelData.get(), H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, levels.data()) < 0) levels.clear();
+                        }
                     }
                     if (levels.empty())
                     {
@@ -970,6 +994,10 @@ namespace s100::coverage
         }
         const std::size_t cells = feature->grid.nodeCount();
         const std::optional<hsize_t> depth = feature->depthLevels ? std::optional<hsize_t>(depthIndex) : std::nullopt;
+        if (!hasShapeOf(data.get(), feature->grid, depth))
+        {
+            return nullptr;
+        }
         // A compound read decodes every member anyway: keep them all (direction and speed, depth
         // and uncertainty are wanted together).
         Values result;
