@@ -1541,6 +1541,8 @@ void S10XGML::SetGeometry()
 		auto feature = (*i);
 		auto geometryID = feature->GetGeometryID();
 		auto geometry = GetGeometry(geometryID);
+		// What the feature had before: it is the feature's own, so it goes when another takes its place.
+		auto previous = feature->GetGeometry();
 		if (geometry) {
 			if (geometry->GetType() == GM::GeometryType::Point) {
 				auto sPoint = PointToSPoint((GM::Point*)geometry);
@@ -1588,6 +1590,11 @@ void S10XGML::SetGeometry()
 					}
 				}
 			}
+		}
+
+		if (previous && feature->GetGeometry() != previous) {
+			previous->Release();
+			delete previous;
 		}
 	}
 }
