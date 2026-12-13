@@ -11,6 +11,7 @@
 
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../SystemDatabase/CatalogueResolution.h"
 #include "../SystemDatabase/ResourceStore.h"
@@ -125,8 +126,9 @@ namespace GISLibrary
 		if (bounds.empty())
 		{
 			// Nothing installed yet: the same world view a layer manager without layers shows.
-			extent = IsPolarProjection() ? ProjectionLimits() : MBR(-170.0, -30.0, 170.0, 30.0);
-			if (!IsPolarProjection())
+			const bool goesRound = CurrentProjection().WrapPeriod() != 0;
+			extent = goesRound ? MBR(-170.0, -30.0, 170.0, 30.0) : ProjectionLimits();
+			if (goesRound)
 			{
 				projection(extent);
 			}

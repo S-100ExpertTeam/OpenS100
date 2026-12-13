@@ -3,6 +3,7 @@
 #include "BinaryFile.h"
 #include "GeometryPainter.h"
 #include "ViewFrame.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 
 SHPFile::SHPFile(void) : SpatialObject()
 {
@@ -258,9 +259,9 @@ bool SHPFile::OpenMetadata(const std::wstring& /*_filepath*/)
 
 void SHPFile::Draw(GISLibrary::ViewFrame& frame, Scaler *scaler, double offset)
 {
-	// The world a turn of longitude away (degrees): Mercator's x is the longitude in radians.
-	// About a pole there is no such copy.
-	if (IsPolarProjection() && offset != 0)
+	// The world a turn of longitude away (degrees): where the world goes round, x is the
+	// longitude in radians. Elsewhere there is no such copy.
+	if (CurrentProjection().WrapPeriod() == 0 && offset != 0)
 	{
 		return;
 	}

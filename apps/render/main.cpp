@@ -13,7 +13,9 @@
 #include <GISLibrary/GISLibrary.h>
 #include <GISLibrary/SkiaViewFrame.h>
 #include <GeoMetryLibrary/ENCCommon.h>
+#include <GeoMetryLibrary/ChartProjection.h>
 #include <GeoMetryLibrary/GeoCommonFuc.h>
+#include <GeoMetryLibrary/MBR.h>
 #include <PortrayalCatalogue/Context.h>
 #include <PortrayalCatalogue/ContextParameter.h>
 #include <PortrayalCatalogue/PortrayalCatalogue.h>
@@ -94,7 +96,9 @@ namespace
 		"  fonts        list of font files, the display font first (needed off Windows)\n"
 		"  view\n"
 		"      size         [width, height] in pixels                       default [1600, 1000]\n"
-		"      projection   mercator | polarNorth | polarSouth              default mercator\n"
+		"      projection   mercator | polarNorth | polarSouth |\n"
+		"                   equirectangular | transverseMercator            default mercator\n"
+		"      centralMeridian  degrees, of a transverse Mercator     default: the UTM zone of the view\n"
 		"      center       { latitude, longitude } in degrees (WGS 84)\n"
 		"      scale        denominator of the scale, 25000 is 1:25 000\n"
 		"      pixelsPerCm  pixels of the display in a centimetre                 default 38\n"
@@ -162,6 +166,7 @@ namespace
 		int width = 1600;
 		int height = 1000;
 		MapProjection projection = MapProjection::Mercator;
+		std::optional<double> centralMeridian;
 		std::optional<Position> center;
 		std::optional<int> scale;
 		std::optional<double> pixelsPerCm;
@@ -389,7 +394,7 @@ namespace
 
 		if (root.contains("view"))
 		{
-			const Json& view = Object(root["view"], "view", { "size", "projection", "center", "scale", "pixelsPerCm", "bbox", "rotation" });
+			const Json& view = Object(root["view"], "view", { "size", "projection", "centralMeridian", "center", "scale", "pixelsPerCm", "bbox", "rotation" });
 			if (view.contains("size"))
 			{
 				if (!view["size"].is_array() || view["size"].size() != 2)
@@ -408,7 +413,17 @@ namespace
 				job.projection = OneOf<MapProjection>(view["projection"], "view.projection", {
 					{ "mercator", MapProjection::Mercator },
 					{ "polarNorth", MapProjection::PolarStereographicNorth },
-					{ "polarSouth", MapProjection::PolarStereographicSouth } });
+					{ "polarSouth", MapProjection::PolarStereographicSouth },
+					{ "equirectangular", MapProjection::Equirectangular },
+					{ "transverseMercator", MapProjection::TransverseMercator } });
+			}
+			if (view.contains("centralMeridian"))
+			{
+				job.centralMeridian = Number(view["centralMeridian"], "view.centralMeridian");
+				if (std::abs(*job.centralMeridian) > 180)
+				{
+					throw JobError("view.centralMeridian must be within 180 degrees of longitude");
+				}
 			}
 			if (view.contains("center"))
 			{
@@ -639,7 +654,16 @@ namespace
 		};
 
 		ApplyDisplay(job);
-		SetMapProjection(job.projection);
+		if (job.projection == MapProjection::TransverseMercator)
+		{
+			// About the meridian given, or that of the UTM zone the view looks at.
+			const double longitude = job.center ? job.center->longitude : job.bbox ? (job.bbox->west + job.bbox->east) / 2 : 0.0;
+			SetMapProjection(job.centralMeridian ? MakeTransverseMercatorProjection(*job.centralMeridian) : MakeUtmProjection(longitude));
+		}
+		else
+		{
+			SetMapProjection(job.projection);
+		}
 		// The size of a pixel, which every scale of the picture is counted with.
 		if (job.pixelsPerCm) SetDotsPerCM(*job.pixelsPerCm);
 
@@ -689,10 +713,10 @@ namespace
 		// Where the view looks. The layers left the map range that holds them all.
 		if (job.bbox)
 		{
-			double west = job.bbox->west, south = job.bbox->south, east = job.bbox->east, north = job.bbox->north;
-			projection(west, south);
-			projection(east, north);
-			view.SetMap(std::min(west, east), std::min(south, north), std::max(west, east), std::max(south, north));
+			// The box of the world that holds the range, which is not its corners in every projection.
+			MBR range(job.bbox->west, job.bbox->south, job.bbox->east, job.bbox->north);
+			projection(range);
+			view.SetMap(range.xmin, range.ymin, range.xmax, range.ymax);
 		}
 		// The map range is given the shape of the picture.
 		view.SetViewMBR(screen);
@@ -736,8 +760,22 @@ namespace
 		view.GetMap(&range);
 		double west = range.xmin, south = range.ymin, east = range.xmax, north = range.ymax;
 		double centerX = (range.xmin + range.xmax) / 2, centerY = (range.ymin + range.ymax) / 2;
-		inverseProjection(west, south);
-		inverseProjection(east, north);
+		if (CurrentProjection().HasStraightGraticule())
+		{
+			inverseProjection(west, south);
+			inverseProjection(east, north);
+		}
+		else
+		{
+			// The meridians and parallels are not the picture's columns and rows: the range of
+			// longitudes and latitudes that holds the picture.
+			MBR ground = range;
+			inverseProjection(ground);
+			west = ground.xmin;
+			south = ground.ymin;
+			east = ground.xmax;
+			north = ground.ymax;
+		}
 		inverseProjection(centerX, centerY);
 
 		report["scale"] = view.GetCurrentScale();

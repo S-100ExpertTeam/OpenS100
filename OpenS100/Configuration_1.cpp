@@ -94,6 +94,8 @@ BOOL CConfiguration_1::OnInitDialog()
 	m_projection.AddString(L"Mercator");
 	m_projection.AddString(L"Polar stereographic: Arctic (North Pole)");
 	m_projection.AddString(L"Polar stereographic: Antarctic (South Pole)");
+	m_projection.AddString(L"Equirectangular (plate carree)");
+	m_projection.AddString(L"Transverse Mercator (UTM zone of the view)");
 	m_projection.SetCurSel(static_cast<int>(GetMapProjection()));
 
 	CString pixelsPerCm;

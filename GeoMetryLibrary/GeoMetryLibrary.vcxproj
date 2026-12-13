@@ -354,6 +354,7 @@
   <ItemGroup>
     <ClCompile Include="ENCCommon.cpp" />
     <ClCompile Include="ENCConfiguration.cpp" />
+    <ClCompile Include="ChartProjection.cpp" />
     <ClCompile Include="GeoCommonFuc.cpp" />
     <ClCompile Include="GeometricFuc.cpp" />
     <ClCompile Include="Geometry.cpp" />
@@ -381,6 +382,7 @@
     <ClInclude Include="Enum_ColorTable.h" />
     <ClInclude Include="Enum_DisplayModeTable.h" />
     <ClInclude Include="Enum_WKBGeometryType.h" />
+    <ClInclude Include="ChartProjection.h" />
     <ClInclude Include="GeoCommonFuc.h" />
     <ClInclude Include="GeometricFuc.h" />
     <ClInclude Include="Geometry.h" />

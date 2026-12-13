@@ -1,11 +1,13 @@
-// The chart projections (GeoMetryLibrary/GeoCommonFuc.h): Mercator and the stereographic
-// projections about the poles.
+// The chart projections (GeoMetryLibrary/GeoCommonFuc.h, ChartProjection.h): Mercator and the
+// stereographic projections about the poles, and below them the others.
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <filesystem>
+#include <memory>
 #include <utility>
 
+#include "../GeoMetryLibrary/ChartProjection.h"
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 #include "../GeoMetryLibrary/MBR.h"
@@ -354,4 +356,380 @@ TEST(ScalerRotation, ScreenToMapUndoesMapToScreen)
 	scaler.WorldToDevice_F(middleX, middleY, &sx, &sy);
 	EXPECT_NEAR(sx, 500, 0.5);
 	EXPECT_NEAR(sy, 300, 0.5);
+}
+
+// The projections added to those three (GeoMetryLibrary/ChartProjection.h): what each tells the
+// code that draws, and the equirectangular and transverse Mercator projections.
+
+TEST(ChartProjection, EachSaysWhatTheDrawingCodeAsksOfIt)
+{
+	const auto mercator = MakeProjection(MapProjection::Mercator);
+	EXPECT_TRUE(mercator->IsConformal());
+	EXPECT_TRUE(mercator->DrawsRhumbLinesStraight());
+	EXPECT_TRUE(mercator->HasStraightGraticule());
+	EXPECT_NEAR(mercator->WrapPeriod(), 2 * Pi, 1e-15);
+	EXPECT_FALSE(mercator->IsPolar());
+
+	for (const auto kind : { MapProjection::PolarStereographicNorth, MapProjection::PolarStereographicSouth })
+	{
+		const auto polar = MakeProjection(kind);
+		EXPECT_EQ(polar->Kind(), kind);
+		EXPECT_TRUE(polar->IsConformal());
+		EXPECT_FALSE(polar->DrawsRhumbLinesStraight());
+		EXPECT_FALSE(polar->HasStraightGraticule());
+		EXPECT_EQ(polar->WrapPeriod(), 0);
+		EXPECT_TRUE(polar->IsPolar());
+	}
+
+	const auto equirectangular = MakeProjection(MapProjection::Equirectangular);
+	EXPECT_FALSE(equirectangular->IsConformal());
+	EXPECT_FALSE(equirectangular->DrawsRhumbLinesStraight());
+	EXPECT_TRUE(equirectangular->HasStraightGraticule());
+	EXPECT_NEAR(equirectangular->WrapPeriod(), 2 * Pi, 1e-15);
+	EXPECT_FALSE(equirectangular->IsPolar());
+
+	const auto transverse = MakeProjection(MapProjection::TransverseMercator);
+	EXPECT_TRUE(transverse->IsConformal());
+	EXPECT_FALSE(transverse->DrawsRhumbLinesStraight());
+	EXPECT_FALSE(transverse->HasStraightGraticule());
+	EXPECT_EQ(transverse->WrapPeriod(), 0);
+	EXPECT_FALSE(transverse->IsPolar());
+}
+
+TEST(ChartProjection, OnlyAProjectionAboutAPoleIsPolar)
+{
+	{
+		ProjectionScope scope(MapProjection::Equirectangular);
+		EXPECT_EQ(GetMapProjection(), MapProjection::Equirectangular);
+		EXPECT_FALSE(IsPolarProjection());
+	}
+	{
+		ProjectionScope scope(MapProjection::TransverseMercator);
+		EXPECT_FALSE(IsPolarProjection());
+	}
+	EXPECT_EQ(GetMapProjection(), MapProjection::Mercator);
+}
+
+TEST(ChartProjection, EquirectangularIsLinearInLongitudeAndLatitude)
+{
+	ProjectionScope scope(MapProjection::Equirectangular);
+
+	// A degree is as wide as it is tall, everywhere: the picture of EPSG:4326.
+	for (double latitude = -90; latitude <= 90; latitude += 7.5)
+	{
+		for (double longitude = -180; longitude <= 180; longitude += 11.25)
+		{
+			double x = longitude;
+			double y = latitude;
+			projection(x, y);
+			EXPECT_NEAR(x, longitude * Pi / 180.0, 1e-15);
+			EXPECT_NEAR(y, latitude * Pi / 180.0, 1e-15);
+			inverseProjection(x, y);
+			EXPECT_NEAR(x, longitude, 1e-12);
+			EXPECT_NEAR(y, latitude, 1e-12);
+		}
+	}
+
+	// The whole world, to the poles.
+	const MBR limits = ProjectionLimits();
+	EXPECT_NEAR(limits.xmin, -Pi, 1e-15);
+	EXPECT_NEAR(limits.xmax, Pi, 1e-15);
+	EXPECT_NEAR(limits.ymin, -Pi / 2, 1e-15);
+	EXPECT_NEAR(limits.ymax, Pi / 2, 1e-15);
+
+	// A box of longitudes and latitudes is its corners, and back.
+	MBR box(120.0, 30.0, 135.0, 40.0);
+	projection(box);
+	EXPECT_NEAR(box.xmin, 120.0 * Pi / 180.0, 1e-15);
+	EXPECT_NEAR(box.ymax, 40.0 * Pi / 180.0, 1e-15);
+	inverseProjection(box);
+	EXPECT_NEAR(box.xmin, 120.0, 1e-12);
+	EXPECT_NEAR(box.ymin, 30.0, 1e-12);
+	EXPECT_NEAR(box.xmax, 135.0, 1e-12);
+	EXPECT_NEAR(box.ymax, 40.0, 1e-12);
+}
+
+TEST(ChartProjection, EquirectangularEnlargesTheGroundToTheEastOnly)
+{
+	ProjectionScope scope(MapProjection::Equirectangular);
+	const ChartProjection& chart = CurrentProjection();
+
+	double x = 129.0;
+	double y = 60.0;
+	projection(x, y);
+
+	// North is up everywhere.
+	EXPECT_EQ(NorthAngle(x, y), 0);
+
+	// At 60 degrees a degree of longitude is half as long on the ground as one of latitude.
+	const ProjectionFrame frame = chart.Frame(x, y);
+	EXPECT_NEAR(frame.eastX, 2.0, 1e-12);
+	EXPECT_NEAR(frame.eastY, 0.0, 1e-12);
+	EXPECT_NEAR(frame.northX, 0.0, 1e-12);
+	EXPECT_NEAR(frame.northY, 1.0, 1e-12);
+	EXPECT_NEAR(chart.ScaleFactorAlong(x, y, 1, 0), 2.0, 1e-12);
+	EXPECT_NEAR(chart.ScaleFactorAlong(x, y, 0, 1), 1.0, 1e-12);
+	EXPECT_NEAR(chart.ScaleFactorAlong(x, y, 0, -5), 1.0, 1e-12);
+	// The one factor there is to ask for is that along the chart's x.
+	EXPECT_NEAR(ProjectionScaleFactor(x, y), 2.0, 1e-12);
+
+	// The four cardinal bearings are where they are on the ground; one between them is not.
+	EXPECT_NEAR(chart.BearingAngle(x, y, 0), 0, 1e-12);
+	EXPECT_NEAR(chart.BearingAngle(x, y, 90), 90, 1e-12);
+	EXPECT_NEAR(chart.BearingAngle(x, y, 180), 180, 1e-12);
+	EXPECT_NEAR(chart.BearingAngle(x, y, 270), 270, 1e-12);
+	EXPECT_NEAR(chart.BearingAngle(x, y, 45), std::atan2(2.0, 1.0) * 180.0 / Pi, 1e-12);
+	// A greater bearing is a greater angle, round the turn and past it.
+	double before = chart.BearingAngle(x, y, -30);
+	for (double bearing = -29; bearing <= 400; bearing += 1)
+	{
+		const double angle = chart.BearingAngle(x, y, bearing);
+		EXPECT_GT(angle, before);
+		EXPECT_LT(std::fabs(angle - bearing), 90);
+		before = angle;
+	}
+
+	// On the equator the projection is conformal at the point.
+	EXPECT_NEAR(chart.BearingAngle(0, 0, 45), 45, 1e-12);
+	EXPECT_NEAR(chart.ScaleFactorAlong(0, 0, 1, 1), 1.0, 1e-12);
+}
+
+TEST(ChartProjection, TransverseMercatorIsTrueAlongItsCentralMeridian)
+{
+	const auto chart = MakeTransverseMercatorProjection(129.0);
+
+	// On the central meridian: x is 0, the scale is that of UTM, and north is up.
+	double x = 129.0;
+	double y = 45.0;
+	chart->Forward(x, y);
+	EXPECT_NEAR(x, 0, 1e-12);
+	// The meridian of the WGS 84 ellipsoid from the equator to 45 degrees is 4 984 944.38 m.
+	EXPECT_NEAR(y * 6378100.0, 4984944.38 * 0.9996, 0.01);
+	EXPECT_NEAR(chart->ScaleFactor(x, y), 0.9996, 1e-12);
+	EXPECT_NEAR(chart->NorthAngle(x, y), 0, 1e-9);
+
+	// East of it in the northern hemisphere the meridians lean towards it: north is to the left
+	// of up, and the ground is enlarged more.
+	x = 132.0;
+	y = 45.0;
+	chart->Forward(x, y);
+	EXPECT_GT(x, 0);
+	EXPECT_LT(chart->NorthAngle(x, y), -1.0);
+	EXPECT_GT(chart->NorthAngle(x, y), -3.0);
+	EXPECT_GT(chart->ScaleFactor(x, y), 0.9996);
+
+	// There and back, to 30 degrees either side.
+	for (double latitude = -89; latitude <= 89; latitude += 8.9)
+	{
+		for (double longitude = 99.5; longitude <= 158.5; longitude += 5.9)
+		{
+			double wx = longitude;
+			double wy = latitude;
+			chart->Forward(wx, wy);
+			const MBR limits = chart->Limits();
+			EXPECT_GE(wx, limits.xmin - 1e-12);
+			EXPECT_LE(wx, limits.xmax + 1e-12);
+			EXPECT_GE(wy, limits.ymin - 1e-12);
+			EXPECT_LE(wy, limits.ymax + 1e-12);
+			chart->Inverse(wx, wy);
+			EXPECT_NEAR(wx, longitude, 1e-8);
+			EXPECT_NEAR(wy, latitude, 1e-9);
+		}
+	}
+
+	// A position further off is brought to the edge.
+	double far = 129.0 + 75.0;
+	double edge = 129.0 + 30.0;
+	double farY = 10.0;
+	double edgeY = 10.0;
+	chart->Forward(far, farY);
+	chart->Forward(edge, edgeY);
+	EXPECT_NEAR(far, edge, 1e-12);
+
+	// The zone of a longitude: 52 is from 126 to 132 degrees east, about 129.
+	const auto zone = MakeUtmProjection(127.3);
+	x = 129.0;
+	y = 35.0;
+	zone->Forward(x, y);
+	EXPECT_NEAR(x, 0, 1e-12);
+	// A zone over the meridian of 180 degrees gives longitudes counted on from its middle.
+	const auto last = MakeUtmProjection(179.0);
+	x = -179.5;
+	y = 10.0;
+	last->Forward(x, y);
+	last->Inverse(x, y);
+	EXPECT_NEAR(x, 180.5, 1e-8);
+}
+
+TEST(ChartProjection, ABoxInTransverseMercatorIsNotItsCorners)
+{
+	const auto chart = MakeTransverseMercatorProjection(129.0);
+
+	// The parallels bow away from the equator off the central meridian, and the meridians are
+	// widest apart at the box's side nearest the equator.
+	MBR box(124.0, 30.0, 134.0, 40.0);
+	chart->ForwardBox(box);
+	for (double latitude = 30; latitude <= 40; latitude += 0.5)
+	{
+		for (double longitude = 124; longitude <= 134; longitude += 0.5)
+		{
+			double x = longitude;
+			double y = latitude;
+			chart->Forward(x, y);
+			EXPECT_TRUE(box.PtInMBR(x, y)) << longitude << ", " << latitude;
+		}
+	}
+	double cornerX = 134.0;
+	double cornerY = 40.0;
+	chart->Forward(cornerX, cornerY);
+	EXPECT_GT(box.xmax, cornerX);
+
+	// Back: the box of longitudes and latitudes holds the one it came from.
+	chart->InverseBox(box);
+	EXPECT_LE(box.xmin, 124.0);
+	EXPECT_GE(box.xmax, 134.0);
+	EXPECT_LE(box.ymin, 30.0);
+	EXPECT_GE(box.ymax, 40.0);
+
+	// A box of the world over the pole holds the pole and every longitude.
+	double poleX = 129.0;
+	double poleY = 90.0;
+	chart->Forward(poleX, poleY);
+	MBR overPole(poleX - 0.01, poleY - 0.01, poleX + 0.01, poleY + 0.01);
+	chart->InverseBox(overPole);
+	EXPECT_EQ(overPole.ymax, 90.0);
+	EXPECT_NEAR(overPole.xmax - overPole.xmin, 360.0, 1e-9);
+}
+
+TEST(ChartProjection, TheFrameCountedFromTheProjectionIsTheOneItGives)
+{
+	// What a projection that says nothing of its frame gets, against what these five say.
+	const std::shared_ptr<const ChartProjection> charts[] = {
+		MakeMercatorProjection(),
+		MakePolarStereographicProjection(true),
+		MakePolarStereographicProjection(false),
+		MakeEquirectangularProjection(),
+		MakeTransverseMercatorProjection(129.0) };
+	const double positions[][2] = { { 127.0, 35.0 }, { 140.0, 62.0 }, { 115.0, -41.0 }, { 133.5, 5.0 } };
+	for (const auto& chart : charts)
+	{
+		for (const auto& position : positions)
+		{
+			if (chart->IsPolar() && (chart->Kind() == MapProjection::PolarStereographicNorth) != (position[1] > 0))
+			{
+				continue;
+			}
+			double x = position[0];
+			double y = position[1];
+			chart->Forward(x, y);
+			const ProjectionFrame given = chart->Frame(x, y);
+			const ProjectionFrame counted = chart->ChartProjection::Frame(x, y);
+			// The frame is counted on a sphere of the earth's radius; the transverse Mercator
+			// is on the ellipsoid, where a degree is up to seven thousandths shorter.
+			const double near = chart->Kind() == MapProjection::TransverseMercator ? 8e-3 : 1e-6;
+			EXPECT_NEAR(given.eastX, counted.eastX, near) << static_cast<int>(chart->Kind());
+			EXPECT_NEAR(given.eastY, counted.eastY, near) << static_cast<int>(chart->Kind());
+			EXPECT_NEAR(given.northX, counted.northX, near) << static_cast<int>(chart->Kind());
+			EXPECT_NEAR(given.northY, counted.northY, near) << static_cast<int>(chart->Kind());
+			// And the angle of north and the scale factor that come of it.
+			EXPECT_NEAR(chart->NorthAngle(x, y), chart->ChartProjection::NorthAngle(x, y), 1e-6) << static_cast<int>(chart->Kind());
+			if (chart->IsConformal())
+			{
+				EXPECT_NEAR(chart->ScaleFactor(x, y), std::hypot(counted.northX, counted.northY), near) << static_cast<int>(chart->Kind());
+				EXPECT_NEAR(chart->BearingAngle(x, y, 77.0), 77.0 + chart->NorthAngle(x, y), 1e-12);
+			}
+		}
+	}
+}
+
+TEST(ChartProjection, ALongRhumbLineGetsPointsWhereItIsNotStraight)
+{
+	{
+		ProjectionScope scope(MapProjection::Mercator);
+		EXPECT_TRUE(RhumbLinePointsBetween(120, 10, 150, 50).empty());
+	}
+	ProjectionScope scope(MapProjection::Equirectangular);
+	// Short, or over the meridian of 180 degrees the short way: none.
+	EXPECT_TRUE(RhumbLinePointsBetween(120, 10, 121, 11).empty());
+	EXPECT_TRUE(RhumbLinePointsBetween(170, 10, -170, 20).empty());
+	// Long in latitude alone as well as in longitude.
+	EXPECT_FALSE(RhumbLinePointsBetween(120, 10, 121, 50).empty());
+	const auto points = RhumbLinePointsBetween(120, 10, 150, 50);
+	ASSERT_EQ(points.size(), 19u);
+	// On the rhumb line: straight in Mercator's northing, and so not in latitude.
+	const auto northing = [](double latitude) { return std::log(std::tan(Pi / 4 + latitude * Pi / 360.0)); };
+	for (const auto& point : points)
+	{
+		const double t = (point.first - 120) / 30;
+		EXPECT_NEAR(northing(point.second), northing(10) + (northing(50) - northing(10)) * t, 1e-12);
+	}
+	// Half way along it is past the middle latitude: the northing grows faster towards the pole.
+	EXPECT_GT(points[9].second, 31.0);
+}
+
+TEST(ChartProjection, TheScaleOfAnEquirectangularViewIsThatFromEastToWest)
+{
+	ProjectionScope scope(MapProjection::Equirectangular);
+
+	Scaler scaler;
+	scaler.SetScreen(0, 0, 1000, 600);
+	double x = 129.0;
+	double y = 60.0;
+	projection(x, y);
+	scaler.SetMap(x, y, x, y);
+	scaler.SetScale(100000);
+	EXPECT_NEAR(scaler.GetCurrentScale(), 100000, 1);
+
+	// The width of the view on the ground, at 60 degrees: half its width in longitude.
+	const double widthOnTheGround = (scaler.mxMax - scaler.mxMin) * 0.5 * 6378.1 * 1000;
+	const double widthOfTheScreen = scaler.GetScreenWidth() / GetDotsPerCM() / 100.0;
+	EXPECT_NEAR(widthOnTheGround / widthOfTheScreen, 100000, 2);
+
+	// A pixel is as many degrees of latitude as of longitude: nothing is stretched.
+	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+	scaler.DeviceToWorld(100, 100, &x0, &y0);
+	scaler.DeviceToWorld(300, 300, &x1, &y1);
+	inverseProjection(x0, y0);
+	inverseProjection(x1, y1);
+	EXPECT_NEAR(x1 - x0, y0 - y1, 1e-12);
+
+	// A bearing on the screen: the chart's angle, turned with the view.
+	EXPECT_NEAR(scaler.BearingOnScreen(x, y, 45), std::atan2(2.0, 1.0) * 180.0 / Pi, 1e-12);
+	scaler.SetRotationDegree(90);
+	EXPECT_NEAR(scaler.BearingOnScreen(x, y, 45), std::atan2(2.0, 1.0) * 180.0 / Pi + 90, 1e-12);
+	// The scale is that from east to west however the view is turned.
+	scaler.UpdateScale();
+	EXPECT_NEAR(scaler.GetCurrentScale(), 100000, 1);
+	scaler.SetRotationDegree(0);
+
+	// On a conformal projection a bearing is turned by where north is.
+	SetMapProjection(MapProjection::PolarStereographicNorth);
+	x = 90.0;
+	y = 80.0;
+	projection(x, y);
+	EXPECT_NEAR(scaler.BearingOnScreen(x, y, 30), 30 + scaler.NorthOnScreen(x, y), 1e-12);
+}
+
+TEST(ChartProjection, AProjectionMadeWithMoreThanItsKindIsKept)
+{
+	SetMapProjection(MakeTransverseMercatorProjection(129.0));
+	EXPECT_EQ(GetMapProjection(), MapProjection::TransverseMercator);
+	double x = 129.0;
+	double y = 35.0;
+	projection(x, y);
+	EXPECT_NEAR(x, 0, 1e-12);
+
+	// Setting the kind it already is does not put it back about Greenwich.
+	SetMapProjection(MapProjection::TransverseMercator);
+	x = 129.0;
+	y = 35.0;
+	projection(x, y);
+	EXPECT_NEAR(x, 0, 1e-12);
+
+	// Nothing is not a projection.
+	SetMapProjection(std::shared_ptr<const ChartProjection>());
+	EXPECT_EQ(GetMapProjection(), MapProjection::TransverseMercator);
+
+	SetMapProjection(MapProjection::Mercator);
+	EXPECT_EQ(GetMapProjection(), MapProjection::Mercator);
 }

@@ -14,6 +14,9 @@
 #include "../GeoMetryLibrary/ENCCommon.h"
 
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
+
+#include <cmath>
 
 #include <filesystem>
 #include <system_error>
@@ -110,18 +113,49 @@ void CGISLibraryApp::SetMapProjection(MapProjection value)
 		return;
 	}
 
+	if (value == MapProjection::TransverseMercator)
+	{
+		// The zone the view is in.
+		double longitude = (m_pScaler->mxMin + m_pScaler->mxMax) / 2;
+		double latitude = (m_pScaler->myMin + m_pScaler->myMax) / 2;
+		inverseProjection(longitude, latitude);
+		SetMapProjection(MakeUtmProjection(longitude));
+		return;
+	}
+	SetMapProjection(MakeProjection(value));
+}
+
+void CGISLibraryApp::SetMapProjection(std::shared_ptr<const ChartProjection> value)
+{
+	if (!value)
+	{
+		return;
+	}
+
 	// Where the view is, on the ground.
 	double longitude = (m_pScaler->mxMin + m_pScaler->mxMax) / 2;
 	double latitude = (m_pScaler->myMin + m_pScaler->myMax) / 2;
 	inverseProjection(longitude, latitude);
 	const int scale = m_pScaler->GetCurrentScale();
 
-	::SetMapProjection(value);
+	const MapProjection kind = value->Kind();
+	::SetMapProjection(std::move(value));
 	m_pScaler->UpdateLimits();
 	m_pLayerManager->ReloadLayers();
 
+	// Where the centre of the view is in the new projection, and how far that is from where it
+	// was: a projection brings a position it does not show to its edge.
+	double x = longitude;
+	double y = latitude;
+	projection(x, y);
+	double shownLongitude = x;
+	double shownLatitude = y;
+	inverseProjection(shownLongitude, shownLatitude);
+	constexpr double farAway = 10.0;
+	const bool notShown = std::fabs(std::remainder(shownLongitude - longitude, 360.0)) > farAway || std::fabs(shownLatitude - latitude) > farAway;
+
 	constexpr double polarRegion = 60.0;
-	const bool north = value == MapProjection::PolarStereographicNorth;
+	const bool north = kind == MapProjection::PolarStereographicNorth;
 	if (IsPolarProjection() && (north ? latitude < polarRegion : latitude > -polarRegion))
 	{
 		MBR region(-180.0, north ? polarRegion : -90.0, 180.0, north ? 90.0 : -polarRegion);
@@ -129,10 +163,15 @@ void CGISLibraryApp::SetMapProjection(MapProjection value)
 		m_pScaler->SetMap(region);
 		m_pScaler->AdjustScreenMap();
 	}
+	else if (!IsPolarProjection() && notShown)
+	{
+		// All that the projection shows.
+		m_pScaler->SetMap(ProjectionLimits());
+		m_pScaler->AdjustScreenMap();
+	}
 	else
 	{
-		projection(longitude, latitude);
-		m_pScaler->SetMap(longitude, latitude, longitude, latitude);
+		m_pScaler->SetMap(x, y, x, y);
 		m_pScaler->SetScale(scale);
 	}
 }

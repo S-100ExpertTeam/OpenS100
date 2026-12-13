@@ -6,6 +6,7 @@
 #include <array>
 #include <algorithm>
 #include "GeoCommonFuc.h"
+#include "ChartProjection.h"
 #include "MBR.h"
 #include "GeoPoint.h"
 #include "ENCCommon.h"
@@ -206,7 +207,9 @@ void Scaler::UpdateScale()
 	double _mxMax = mxMax;
 
 	// The actual distance of the X-axis of the map (km): the projection enlarges the ground by
-	// its scale factor, taken at the centre of the view.
+	// its scale factor, taken at the centre of the view. Where the projection is not conformal
+	// that is the factor along the chart's x, east and west, however the view is turned: the
+	// scale does not change as the view turns.
 	double distance = (_mxMax - _mxMin) * EARTH_RADIUS / ProjectionScaleFactor((mxMin + mxMax) / 2, (myMin + myMax) / 2);
 
 	// The width of the screen.
@@ -279,6 +282,16 @@ double Scaler::NorthOnScreen(double mx, double my) const
 	return NorthAngle(mx, my) + rotateDegree;
 }
 
+double Scaler::BearingOnScreen(double mx, double my, double bearing) const
+{
+	const ChartProjection& chart = CurrentProjection();
+	if (chart.IsConformal())
+	{
+		return bearing + NorthOnScreen(mx, my);
+	}
+	return chart.BearingAngle(mx, my, bearing) + rotateDegree;
+}
+
 void Scaler::ZoomIn(double value)
 {
 	double old_mox = mox;
@@ -324,22 +337,23 @@ void Scaler::ZoomIn(double value, int x, int y)
 
 	DeviceToWorld(x, y, &mx, &my);
 
-	if (IsPolarProjection())
+	const double turn = CurrentProjection().WrapPeriod();
+	if (turn == 0)
 	{
-		// x is not a longitude: the world does not repeat.
+		// The world does not repeat in x.
 	}
 	else if (mx >= 0)
 	{
-		while (mx > (acos(-1.0)))
+		while (mx > turn / 2)
 		{
-			mx -= (2 * acos(-1.0));
+			mx -= turn;
 		}
 	}
 	else
 	{
-		while (mx < (-acos(-1.0)))
+		while (mx < -turn / 2)
 		{
-			mx += (2 * acos(-1.0));
+			mx += turn;
 		}
 	}
 
@@ -395,9 +409,10 @@ void Scaler::MoveMap(int sx, int sy, double mx, double my)
 {
 	PrivateMoveMap(sx, sy, mx, my);
 
-	if (IsPolarProjection())
+	const double turn = CurrentProjection().WrapPeriod();
+	if (turn == 0)
 	{
-		// The world does not repeat in x about a pole: nothing to wrap around.
+		// The world does not repeat in x: nothing to wrap around.
 		return;
 	}
 
@@ -405,7 +420,6 @@ void Scaler::MoveMap(int sx, int sy, double mx, double my)
 	{
 		// Turned, the ends of the world are not columns of the screen: the centre of the view is
 		// kept within one turn of the world.
-		const double turn = 2 * acos(-1.0);
 		const double width = mxMax - mxMin;
 		while (mox > turn / 2) mox -= turn;
 		while (mox < -turn / 2) mox += turn;
@@ -425,7 +439,7 @@ void Scaler::MoveMap(int sx, int sy, double mx, double my)
 	WorldToDevice(x, 0, &sx1, &sy1);
 	WorldToDevice(-x, 0, &sx2, &sy2);
 
-	double xlimit = acos(-1.0);
+	double xlimit = turn / 2;
 	
 	/*
 	** If the scale is larger than 35 million, do not use infinite screen rotation.
@@ -492,8 +506,9 @@ void Scaler::PrivateMoveMap(int sx, int sy, double mx, double my)
 		moy = (myMin + myMax) / 2;
 	}
 
-	// About a pole the x-axis has its ends as the y-axis has (on Mercator it goes round).
-	if (IsPolarProjection())
+	// Where the world does not repeat the x-axis has its ends as the y-axis has (on Mercator it
+	// goes round).
+	if (CurrentProjection().WrapPeriod() == 0)
 	{
 		if (mxMin < mxMinLimit)
 		{

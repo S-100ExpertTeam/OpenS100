@@ -42,10 +42,13 @@ public:
 	void DeleteLayer(const std::wstring& filepath);
 	void ReMBR();
 
-	// Changes the chart projection (Mercator, or stereographic about a pole) and reads every
-	// layer again in it. The view keeps its centre and scale; going to a polar projection from
-	// outside that polar region (60 degrees of latitude to the pole), it shows the region.
+	// Changes the chart projection and reads every layer again in it. The view keeps its centre
+	// and scale; going to a polar projection from outside that polar region (60 degrees of
+	// latitude to the pole), it shows the region, and going to another that does not show where
+	// the view is, all that it shows. The transverse Mercator of a kind is that of the UTM zone
+	// the view is in; one about another meridian is given as a projection (ChartProjection.h).
 	void SetMapProjection(MapProjection value);
+	void SetMapProjection(std::shared_ptr<const ChartProjection> value);
 
 	void SetViewMBR(ScreenRect r);
 

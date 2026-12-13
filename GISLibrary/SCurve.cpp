@@ -6,6 +6,7 @@
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../GeoMetryLibrary/Enum_WKBGeometryType.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 
 #include "../LatLonUtility/cpp_util.h"
 
@@ -252,10 +253,10 @@ void SCurve::SetMBR()
 
 void SCurve::Projection()
 {
-	// About a pole the segments, rhumb lines, are not straight on the chart: long ones get
+	// Off Mercator the segments, rhumb lines, are not straight on the chart: long ones get
 	// points between their ends (RhumbLinePointsBetween). Few curves have such a segment, and
 	// the others are left as they are.
-	if (IsPolarProjection() && m_numPoints > 1)
+	if (!CurrentProjection().DrawsRhumbLinesStraight() && m_numPoints > 1)
 	{
 		struct Position
 		{

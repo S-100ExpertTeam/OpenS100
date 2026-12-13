@@ -18,6 +18,7 @@
 #include "../FeatureCatalog/SimpleAttribute.h"
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
 #include "../PortrayalCatalogue/S100_ColorProfile.h"
@@ -79,7 +80,7 @@ namespace GISLibrary
 		}
 
 		// A raster laid out in longitude and latitude resampled into the box of the world that
-		// holds it, for a projection about a pole, where the meridians are not the chart's columns:
+		// holds it, for a projection where the meridians are not the chart's columns (about a pole):
 		// about as many pixels as the grid has cells, each taking the cell it lies in.
 		std::vector<std::uint32_t> warpToWorld(const s100::coverage::CoverageRaster& raster, std::span<const std::uint32_t> source,
 			MBR& world, std::uint32_t& width, std::uint32_t& height)
@@ -1020,7 +1021,7 @@ namespace GISLibrary
 				auto bgra = toPremultipliedBgra(raster.pixels());
 				std::uint32_t width = static_cast<std::uint32_t>(raster.width());
 				std::uint32_t height = static_cast<std::uint32_t>(raster.height());
-				if (IsPolarProjection())
+				if (!CurrentProjection().HasStraightGraticule())
 				{
 					MBR world;
 					bgra = warpToWorld(raster, bgra, world, width, height);
@@ -1051,7 +1052,7 @@ namespace GISLibrary
 				renderer.SetTransform({ s100::render::TransformStep::RotateAbout(static_cast<float>(scaler->GetRotationDegree()),
 					static_cast<float>((screen.left + screen.right) / 2), static_cast<float>((screen.top + screen.bottom) / 2)) });
 			}
-			if (IsPolarProjection())
+			if (!CurrentProjection().HasStraightGraticule())
 			{
 				// The image's corners on the screen, to the fraction of a pixel: it was resampled
 				// into this box of the world.
@@ -1258,12 +1259,20 @@ namespace GISLibrary
 				float rotation = static_cast<float>(cov::symbolRotation(*item.symbol, rotationValue));
 				if (item.symbol->rotationCRS != "PortrayalCRS")
 				{
-					// From north, which is not up about a pole or in a turned view.
+					// From north, which is not up in every projection or in a turned view; where
+					// the projection is not conformal the chart shows the bearing at another angle.
 					const cov::GeoPosition position = cov::gridPosition(feature.grid, col, row);
 					double x = position.lon;
 					double y = position.lat;
 					projection(x, y);
-					rotation += static_cast<float>(scaler->NorthOnScreen(x, y));
+					if (CurrentProjection().IsConformal())
+					{
+						rotation += static_cast<float>(scaler->NorthOnScreen(x, y));
+					}
+					else
+					{
+						rotation = static_cast<float>(scaler->BearingOnScreen(x, y, rotation));
+					}
 				}
 				// The symbol's millimetres to pixels, turned clockwise from north (up), at the point.
 				// The lines of an arrow scale with it, as they always have here.

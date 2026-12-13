@@ -92,7 +92,8 @@ answers.
 | Name | Type | Default | |
 |---|---|---|---|
 | `size` | `[width, height]` | `[1600, 1000]` | Pixels, 16 to 16384 each way. |
-| `projection` | text | `mercator` | `mercator`, `polarNorth` or `polarSouth` (polar stereographic). |
+| `projection` | text | `mercator` | `mercator`, `polarNorth` or `polarSouth` (polar stereographic), `equirectangular` (plate carree, as EPSG:4326 is shown) or `transverseMercator`. |
+| `centralMeridian` | number | | Degrees. The central meridian of `transverseMercator`; without it, that of the UTM zone of `center` or of the middle of `bbox`. |
 | `center` | `{ latitude, longitude }` | | Degrees, WGS 84, north and east positive. The middle of the picture. |
 | `scale` | whole number | | The denominator: `25000` is 1:25 000. |
 | `pixelsPerCm` | number | `38` | Pixels of the display in a centimetre, 1 to 1000. The scale of the picture, and the scale minimum of a feature, are counted with it. |

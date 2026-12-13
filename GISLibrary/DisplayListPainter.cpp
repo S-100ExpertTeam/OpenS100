@@ -31,6 +31,7 @@
 
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../LatLonUtility/LatLonUtility.h"
 
@@ -214,17 +215,6 @@ namespace s100::render
 
 		for (auto pi = points.begin(); pi != points.end(); pi++)
 		{
-			// A rotation from north (GeographicCRS) starts from where north is at the point,
-			// which is not up about a pole or in a turned view.
-			float northAngle = static_cast<float>(scaler.GetRotationDegree());
-			if (IsPolarProjection())
-			{
-				double mx = 0;
-				double my = 0;
-				scaler.DeviceToWorld(static_cast<long>(pi->x), static_cast<long>(pi->y), &mx, &my);
-				northAngle = static_cast<float>(scaler.NorthOnScreen(mx, my));
-			}
-
 			float rotation = 0;
 
 			if ((instruction->symbol)->rotation)
@@ -233,7 +223,20 @@ namespace s100::render
 			}
 			if (instruction->symbol->rotationCRS == GEOGRAPHIC_CRS)
 			{
-				rotation += northAngle;
+				// A rotation from north starts from where north is at the point, which is not up
+				// in every projection or in a turned view; where the projection is not conformal
+				// the rotation itself is a bearing that the chart shows at another angle.
+				double mx = 0;
+				double my = 0;
+				scaler.DeviceToWorld(static_cast<long>(pi->x), static_cast<long>(pi->y), &mx, &my);
+				if (CurrentProjection().IsConformal())
+				{
+					rotation += static_cast<float>(scaler.NorthOnScreen(mx, my));
+				}
+				else
+				{
+					rotation = static_cast<float>(scaler.BearingOnScreen(mx, my, rotation));
+				}
 			}
 
 			renderer.DrawSymbol(instruction->symbol->ReferenceUtf8(), { pi->x, pi->y }, rotation, symbolScale);
@@ -792,8 +795,9 @@ namespace s100::render
 
 			if (false == ENCCommon::FULL_SECTORS)
 			{
-				// The direction is from north, which is not up about a pole or in a turned view.
-				const double onScreen = direction + scaler.NorthOnScreen(mx, my) - 90;
+				// The direction is a bearing, which is not from up in every projection or in a
+				// turned view.
+				const double onScreen = scaler.BearingOnScreen(mx, my, direction) - 90;
 				ix = pBeginningPt.x + (int)((cos(onScreen * M_PI / 180) * length) * factor);
 				iy = pBeginningPt.y + (int)((sin(onScreen * M_PI / 180) * length) * factor);
 			}
@@ -860,7 +864,10 @@ namespace s100::render
 
 			SENC_LineStyle* ls = (SENC_LineStyle*)lineStyle;
 
-			// One path an arc, about the origin with north up.
+			// One path an arc, about the origin with north up. Where the projection is not
+			// conformal the ends of a sector are bearings the chart shows at other angles, each
+			// its own: the arc is built between those, as its legs are drawn (AugmentedRay).
+			const bool conformal = CurrentProjection().IsConformal();
 			std::vector<Path> arcs;
 			for (auto _itor = path->arcByRadiuses.begin(); _itor != path->arcByRadiuses.end(); _itor++)
 			{
@@ -876,6 +883,13 @@ namespace s100::render
 				// straight down.
 				float startAngle = _arcByRadius->sector->startAngle + 180;
 				float endAngle = startAngle + _arcByRadius->sector->angularDistance;
+				if (!conformal)
+				{
+					const double from = _arcByRadius->sector->startAngle;
+					const ChartProjection& chart = CurrentProjection();
+					startAngle = static_cast<float>(chart.BearingAngle(p->x, p->y, from) + 180);
+					endAngle = static_cast<float>(chart.BearingAngle(p->x, p->y, from + _arcByRadius->sector->angularDistance) + 180);
+				}
 
 				Path arc;
 				arc.arcs.push_back({ displayRadius, startAngle, endAngle });
@@ -884,7 +898,7 @@ namespace s100::render
 
 			// The arcs are built from north up: turned to where north is at the point.
 			renderer.SetTransform({
-				TransformStep::Rotate(static_cast<float>(scaler.NorthOnScreen(p->x, p->y))),
+				TransformStep::Rotate(static_cast<float>(conformal ? scaler.NorthOnScreen(p->x, p->y) : scaler.GetRotationDegree())),
 				TransformStep::Translate(onDevice.x, onDevice.y) });
 
 			Stroke stroke;

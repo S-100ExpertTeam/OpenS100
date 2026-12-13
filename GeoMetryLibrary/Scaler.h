@@ -108,6 +108,10 @@ public:
 	// Where north is on the screen at a point of the map, in degrees clockwise from up: the
 	// turn of the view and, about a pole, of the projection (NorthAngle).
 	double NorthOnScreen(double mx, double my) const;
+	// Where a bearing (degrees clockwise from true north) points on the screen at a point of
+	// the map, in degrees clockwise from up. In a projection that is not conformal this is not
+	// the bearing turned by NorthOnScreen: the angles between bearings are not kept.
+	double BearingOnScreen(double mx, double my, double bearing) const;
 
 	/*
 	** zoom in & zoom out

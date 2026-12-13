@@ -58,6 +58,7 @@
 #include <memory>
 #include "S100ExchangeCatalogue.h"
 #include "LayerContainer.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 
 LayerManager::LayerManager()
 {
@@ -460,13 +461,14 @@ void LayerManager::DrawBackground(GISLibrary::ViewFrame& frame, int offset)
 		{
 			if (MBR::CheckOverlap(scaler->GetMap(), backgroundLayer.m_mbr))
 			{
-				// On Mercator the world goes round: the copies a turn of longitude either side.
-				if (!IsPolarProjection())
+				// Where the world goes round (Mercator): the copies a turn of longitude either side.
+				const bool goesRound = CurrentProjection().WrapPeriod() != 0;
+				if (goesRound)
 				{
 					backgroundLayer.Draw(frame, scaler, offset - 360);
 				}
 				backgroundLayer.Draw(frame, scaler, offset);
-				if (!IsPolarProjection())
+				if (goesRound)
 				{
 					backgroundLayer.Draw(frame, scaler, offset + 360);
 				}
@@ -1004,9 +1006,11 @@ void LayerManager::ReMBR()
 {
 	if (LayerCount() == 0)
 	{
-		// The world between 30 degrees south and north; about a pole, the hemisphere.
-		mbr = IsPolarProjection() ? ProjectionLimits() : MBR(-170.0, -30.0, 170.0, 30.0);
-		if (!IsPolarProjection())
+		// The world between 30 degrees south and north; where the projection does not show the
+		// world round (about a pole, the hemisphere), all that it shows.
+		const bool goesRound = CurrentProjection().WrapPeriod() != 0;
+		mbr = goesRound ? MBR(-170.0, -30.0, 170.0, 30.0) : ProjectionLimits();
+		if (goesRound)
 		{
 			projection(mbr);
 		}

@@ -5,6 +5,7 @@
 #include "../GeoMetryLibrary/MBR.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
+#include "../GeoMetryLibrary/ChartProjection.h"
 #include "../GeoMetryLibrary/Enum_WKBGeometryType.h"
 
 #include <algorithm>
@@ -243,11 +244,11 @@ void SSurface::Init()
 
 void SSurface::Set(std::vector<LongPoint>& sourcePoints, std::vector<int>& sourceParts)
 {
-	// About a pole the segments of the rings, rhumb lines, are not straight on the chart: long
+	// Off Mercator the segments of the rings, rhumb lines, are not straight on the chart: long
 	// ones get points between their ends (RhumbLinePointsBetween), in the units of the points.
 	std::vector<LongPoint> points;
 	std::vector<int> parts;
-	if (IsPolarProjection())
+	if (!CurrentProjection().DrawsRhumbLinesStraight())
 	{
 		constexpr double unit = 10000000.0;
 		std::size_t next = 0;   // the index into sourceParts of the end of the ring being copied
