@@ -6,6 +6,7 @@
 
 #include "../GISLibrary/S100Layer.h"
 #include "../GISLibrary/S100_GF.h"
+#include "../GISLibrary/FeaturePick.h"
 
 #include "../FeatureCatalog/FeatureCatalogue.h"
 
@@ -118,28 +119,21 @@ void CDialogViewNoGeometry::InitNonGeometryList()
 
 void CDialogViewNoGeometry::OnBnClickedOk()
 {
-	CStringArray csa;
-	csa.SetSize(10);
-	CString isCtrlClicked = L"1";
+	// The features selected here are added to the Current Selection list.
+	std::vector<GISLibrary::SelectionRow> rows;
 	POSITION pos = m_ViewListNoGeometry.GetFirstSelectedItemPosition();
-	int idx = 0;
-
-	if (pos != nullptr)
+	while (pos && s100so)
 	{
-		while (pos)
+		const int idx = m_ViewListNoGeometry.GetNextSelectedItem(pos);
+		const std::wstring id(m_ViewListNoGeometry.GetItemText(idx, 0));
+		if (auto row = GISLibrary::FeatureSelectionRow(*s100so, id))
 		{
-			CString csFrid;
-			CString csFeatureName;
-			CString csCnt;
-			idx = m_ViewListNoGeometry.GetNextSelectedItem(pos);
-			csFrid.Format(m_ViewListNoGeometry.GetItemText(idx, 0));   // frid
-			csFeatureName.Format(m_ViewListNoGeometry.GetItemText(idx, 1));   // featureName
-			csCnt.Format(m_ViewListNoGeometry.GetItemText(idx, 2));
-
-			csa.Add(isCtrlClicked + _T("|||") + csFrid + _T("|||") + csFrid + _T("|||") + L"-" + _T("|||") + L"-" + _T("|||") + L"999" + _T("|||") + csFeatureName + _T("|||") + csCnt + _T("|||") + L"Feature");
-
-			theApp.m_DockablePaneCurrentSelection.UpdateListTest(&csa, s100so, isCtrlClicked);
+			rows.push_back(std::move(*row));
 		}
+	}
+	if (!rows.empty())
+	{
+		theApp.m_DockablePaneCurrentSelection.UpdateListTest(rows, s100so, true);
 	}
 	CDialogEx::OnOK();
 }

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "../GISLibrary/S100_GF.h"
+#include "../GISLibrary/FeaturePick.h"
 
 #include <string>
+#include <vector>
 #include <map> 
 
 class COpenS100View;
@@ -28,7 +30,7 @@ public:
 
 public:
 	void RemoveAll();
-	void UpdateListTest(CStringArray *csa, S100SpatialObject* cell, CString isCtrlClicked);
+	void UpdateListTest(const std::vector<GISLibrary::SelectionRow>& rows, S100SpatialObject* cell, bool keep);
 	void DeleteItem(CString id);
 
 protected:

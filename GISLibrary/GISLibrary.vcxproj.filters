@@ -1113,6 +1113,9 @@
     <ClCompile Include="ViewSelection.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="FeaturePick.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="DatasetLayerSet.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -2226,6 +2229,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ViewSelection.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="FeaturePick.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="DatasetLayerSet.h">

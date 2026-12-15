@@ -4,6 +4,7 @@
 #include "resource.h"
 
 #include "../GISLibrary/S100SpatialObject.h"
+#include "../GISLibrary/FeaturePick.h"
 
 #include <vector>
 #include <map> 
@@ -40,11 +41,11 @@ public:
 	// Adjust column size of list control.
 	void AdjustLayout();
 
-	void StringSplit(std::string strTarget, std::string strTok, std::vector<std::string>& strResult);
-
 	void OnMenuRemoveAll();
 	void DeleteItem(CString id);
-	void UpdateListTest(CStringArray *csa, S100SpatialObject* cell, CString isCtrlClicked);
+	// Lists the rows of a dataset at the top of the list. With keep off, what was listed is
+	// taken away first.
+	void UpdateListTest(const std::vector<GISLibrary::SelectionRow>& rows, S100SpatialObject* cell, bool keep);
 	long long GetSelectedRecordName();
 
 protected:

@@ -147,7 +147,7 @@ void CDockablePaneCurrentSelection::DeleteItem(CString id)
 	pDlg->DeleteItem(id);
 }
 
-void CDockablePaneCurrentSelection::UpdateListTest(CStringArray *csa, S100SpatialObject* cell, CString isCtrlClicked)
+void CDockablePaneCurrentSelection::UpdateListTest(const std::vector<GISLibrary::SelectionRow>& rows, S100SpatialObject* cell, bool keep)
 {
-	pDlg->UpdateListTest(csa, cell, isCtrlClicked);
+	pDlg->UpdateListTest(rows, cell, keep);
 }

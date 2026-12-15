@@ -8,8 +8,10 @@
 #include "../FeatureCatalog/FeatureCatalogue.h"
 #include "../FeatureCatalog/InformationType.h"
 #include "../GISLibrary/S100Layer.h"
+#include "../GISLibrary/FeaturePick.h"
 
 #include <algorithm>
+#include <vector>
 
 IMPLEMENT_DYNAMIC(CDialogViewInformationType, CDialogEx)
 
@@ -132,30 +134,21 @@ END_MESSAGE_MAP()
 
 void CDialogViewInformationType::OnBnClickedOk()
 {
-	CString isCtrlClicked = L"1";
-	CStringArray csa;
-	csa.SetSize(10);
-
+	// The information types selected here are added to the Current Selection list.
+	std::vector<GISLibrary::SelectionRow> rows;
 	POSITION pos = m_ViewListInformationType.GetFirstSelectedItemPosition();
-	int idx = 0;
-
-	if (pos != nullptr) //If there is a selected value,
+	while (pos && s100Dataset) //There are cases where multiple is selected.
 	{
-		while (pos) //There are cases where multiple is selected.
+		const int idx = m_ViewListInformationType.GetNextSelectedItem(pos);
+		const std::wstring id(m_ViewListInformationType.GetItemText(idx, 0));
+		if (auto row = GISLibrary::InformationSelectionRow(*s100Dataset, id))
 		{
-			//This part needs to be modified: Only the value of the selected item must be exceeded.
-			CString csFrid;
-			CString csFeatureName;
-			CString csCnt;
-
-			idx = m_ViewListInformationType.GetNextSelectedItem(pos);
-			csFrid.Format(m_ViewListInformationType.GetItemText(idx, 0));   // frid
-			csFeatureName.Format(m_ViewListInformationType.GetItemText(idx, 1));   // featureName
-			csCnt.Format(m_ViewListInformationType.GetItemText(idx,2)); //cnt
-			csa.Add(isCtrlClicked + _T("|||") + csFrid + _T("|||") + csFrid + _T("|||") + L"-" + _T("|||") + L"-" + _T("|||") + L"-" + _T("|||") + csFeatureName + _T("|||") + L"0" + _T("|||") + L"Information");
-
-			theApp.m_DockablePaneCurrentSelection.UpdateListTest(&csa, s100Dataset, isCtrlClicked);
+			rows.push_back(std::move(*row));
 		}
+	}
+	if (!rows.empty())
+	{
+		theApp.m_DockablePaneCurrentSelection.UpdateListTest(rows, s100Dataset, true);
 	}
 	CDialogEx::OnOK();
 }

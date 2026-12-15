@@ -223,131 +223,57 @@ BOOL CDialogDockCurrentSelection::OnInitDialog()
 	return TRUE;  // return TRUE unless you set the focus to a control
 }
 
-void CDialogDockCurrentSelection::UpdateListTest(CStringArray *csa, S100SpatialObject* cell, CString isCtrlClicked)
+void CDialogDockCurrentSelection::UpdateListTest(const std::vector<GISLibrary::SelectionRow>& rows, S100SpatialObject* cell, bool keep)
 {
-	CString tmp;
 	m_Cell = cell;
 
-	// If ctrl is not pressed, delete the item and start;
-	if (isCtrlClicked == L"0")
+	if (!keep)
 	{
 		m_ListCurrentSelection.DeleteAllItems();
 	}
-	
-	auto fc = cell->GetFC();
-	
-	if (nullptr == fc)
+
+	if (nullptr == cell || nullptr == cell->GetFC())
 	{
 		return;
 	}
 
-	for (int i = 0; i < csa->GetSize(); i++)
+	for (const auto& row : rows)
 	{
-		int nTokenPos = 0;
-		int cnt = 0;
+		const CString id = row.id.c_str();
+		const CString type = row.information ? L"Information" : L"Feature";
 
-		CString strToken = csa->GetAt(i).Tokenize(_T("|||"), nTokenPos);
-
-		if (strToken != L"")
+		// An object of a dataset is listed once.
+		bool isExist = false;
+		for (int j = 0; j < m_ListCurrentSelection.GetItemCount(); j++)
 		{
-			CString cs = csa->GetAt(i);
-			std::string str1 = std::string(CT2CA(cs.operator LPCWSTR()));
-
-			char toks[4] = { "|||" };
-			std::vector<std::string> tok;
-			StringSplit(str1, toks, tok);
-
-			CString foid = CString::CStringT(CA2CT(tok[1].c_str()));
-			CString frid = CString::CStringT(CA2CT(tok[2].c_str()));
-			CString lat = CString::CStringT(CA2CT(tok[3].c_str()));
-			CString lon = CString::CStringT(CA2CT(tok[4].c_str()));
-			CString csType = CString::CStringT(CA2CT(tok[5].c_str()));
-			std::wstring ws_name = std::wstring(tok[6].begin(), tok[6].end());
-			std::string s_name = tok[6];
-			CString name;
-			CString assoCnt = CString::CStringT(CA2CT(tok[7].c_str()));
-		
-			CString featureType = CString::CStringT(CA2CT(tok[8].c_str()));
-			CString type;
-
-			if (featureType == L"Feature") 
+			if (id == m_ListCurrentSelection.GetItemText(j, COL_INDEX_ID) && type == m_ListCurrentSelection.GetItemText(j, COL_INDEX_TYPE)
+				&& reinterpret_cast<S100SpatialObject*>(m_ListCurrentSelection.GetItemData(j)) == cell)
 			{
-				auto fc_featureTypeORG = fc->GetFeatureType(ws_name);
-				
-				if (fc_featureTypeORG)
-					name.Format(_T("%s"), fc_featureTypeORG->GetNameW().c_str());
-				else
-					name = ws_name.c_str();   // a code the catalogue does not know is shown as it is
-			}
-			else 
-			{
-				auto fc_inforTypeORG = fc->GetInformationType(ws_name);
-				if (fc_inforTypeORG)
-					name.Format(_T("%s"), fc_inforTypeORG->GetNameW().c_str());
-				else
-					name = ws_name.c_str();   // a code the catalogue does not know is shown as it is
-			}
-
-			if (csType == "1")
-			{
-				type = "Point";
-			}
-			else if (csType == "2" || csType == "5" || csType == "7")
-			{
-				type = "Curve";
-			}
-			else if (csType == "3") 
-			{
-				type = "Surface";
-			}
-			else if (csType == "4")
-			{
-				type = "Multi Point";
-			}
-			else if (csType == "999") 
-			{
-				type = "No Geometry";
-			}
-			else 
-			{
-				type = "-";
-			}
-
-			bool isExist = false;
-
-			// duplicate check (frid)
-			for (int j = 0; j < m_ListCurrentSelection.GetItemCount(); j++)
-			{
-				if (frid == m_ListCurrentSelection.GetItemText(j, COL_INDEX_ID) && featureType == m_ListCurrentSelection.GetItemText(j, COL_INDEX_TYPE)
-					&& reinterpret_cast<S100SpatialObject*>(m_ListCurrentSelection.GetItemData(j)) == cell)
-				{
-					isExist = true;
-				}
-			}
-
-			int count = m_ListCurrentSelection.GetItemCount();
-
-			if (!isExist)
-			{
-				LVITEM firstItem = { 0 };
-				m_ListCurrentSelection.InsertItem(&firstItem);  // insert item
-				m_ListCurrentSelection.SetFocus();
-		
-				// set text
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_ID, frid);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_NAME, name);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_GEOMETRY, type);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_LAT, lat);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_LON, lon);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_RELATION_CNT, assoCnt);
-				m_ListCurrentSelection.SetItemText(0, COL_INDEX_TYPE, featureType);
-
-				// The dataset the item is of.
-				m_ListCurrentSelection.SetItemData(0, reinterpret_cast<DWORD_PTR>(cell));
-
-				UpdateData(false);
+				isExist = true;
 			}
 		}
+		if (isExist)
+		{
+			continue;
+		}
+
+		LVITEM firstItem = { 0 };
+		m_ListCurrentSelection.InsertItem(&firstItem);  // insert item
+		m_ListCurrentSelection.SetFocus();
+
+		// set text
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_ID, id);
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_NAME, row.name.c_str());
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_GEOMETRY, row.geometry.c_str());
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_LAT, row.lat.c_str());
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_LON, row.lon.c_str());
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_RELATION_CNT, row.relations.c_str());
+		m_ListCurrentSelection.SetItemText(0, COL_INDEX_TYPE, type);
+
+		// The dataset the item is of.
+		m_ListCurrentSelection.SetItemData(0, reinterpret_cast<DWORD_PTR>(cell));
+
+		UpdateData(false);
 	}
 
 	int nOldItem = m_ListCurrentSelection.GetSelectionMark(); //Release the existing Current Selection value.
@@ -406,28 +332,6 @@ void CDialogDockCurrentSelection::DeleteItem(CString id)
 	}
 
 	theApp.m_DockablePaneEditWindow.DeleteAllItems(); //delete all feature information list 
-}
-
-void CDialogDockCurrentSelection::StringSplit(
-	std::string strTarget,
-	std::string strTok, std::vector<std::string> &strResult)
-{
-	int     nCutPos;
-	int     nIndex = 0;
-	
-	while ((nCutPos = (int)strTarget.find_first_of(strTok)) != strTarget.npos)
-	{
-		if (nCutPos > 0)
-		{
-			strResult.push_back(strTarget.substr(0, nCutPos));
-		}
-		strTarget = strTarget.substr(nCutPos + 1);
-	}
-
-	if (strTarget.length() > 0)
-	{
-		strResult.push_back(strTarget.substr(0, nCutPos));
-	}
 }
 
 void CDialogDockCurrentSelection::AdjustLayout()
