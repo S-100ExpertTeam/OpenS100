@@ -5,6 +5,7 @@
 
 #include <GeographicLib/Constants.hpp>
 #include <GeographicLib/Geodesic.hpp>
+#include <GeographicLib/PolygonArea.hpp>
 #include <GeographicLib/Rhumb.hpp>
 
 namespace s100::geodesy
@@ -115,5 +116,24 @@ namespace s100::geodesy
 			return { sumY / static_cast<double>(count), sumX / static_cast<double>(count) };
 		}
 		return { cy / (3.0 * twiceArea), cx / (3.0 * twiceArea) };
+	}
+
+	double PolygonArea(std::span<const Position> ring)
+	{
+		if (ring.size() < 3)
+		{
+			return 0.0;
+		}
+
+		GeographicLib::PolygonArea polygon(Wgs84Geodesic());
+		for (const Position& corner : ring)
+		{
+			polygon.AddPoint(corner.lat, corner.lon);
+		}
+		double perimeter = 0.0;
+		double area = 0.0;
+		// Signed by the way the ring runs, the remainder of the earth not taken.
+		polygon.Compute(false, true, perimeter, area);
+		return std::abs(area);
 	}
 }

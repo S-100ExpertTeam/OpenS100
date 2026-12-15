@@ -85,4 +85,9 @@ namespace s100::geodesy
 	/// need not be closed). Returns the vertex average for a degenerate (zero-area) ring.
 	/// `lon` receives x, `lat` receives y.
 	Position PolygonCentroid(std::span<const double> x, std::span<const double> y);
+
+	/// Area in square metres of the polygon on the ellipsoid whose corners are the positions and
+	/// whose sides are geodesics. The ring need not be closed and may run either way: the area
+	/// is positive. 0 for fewer than three positions.
+	double PolygonArea(std::span<const Position> ring);
 }

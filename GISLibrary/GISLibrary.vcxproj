@@ -621,6 +621,7 @@
     <ClCompile Include="ColorPalette.cpp" />
     <ClCompile Include="DepthMaskStages.cpp" />
     <ClCompile Include="DrawingOrder.cpp" />
+    <ClCompile Include="ChartMeasure.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
     <ClCompile Include="LineStylePicture.cpp" />
@@ -1022,6 +1023,7 @@
     <ClInclude Include="ColorPalette.h" />
     <ClInclude Include="DepthMaskStages.h" />
     <ClInclude Include="DrawingOrder.h" />
+    <ClInclude Include="ChartMeasure.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />
     <ClInclude Include="LineStylePicture.h" />
