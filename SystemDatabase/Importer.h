@@ -111,7 +111,8 @@ namespace s100::sdb
         // are the files in a SUPPORT_FILES folder; other files are left out. A file met again in
         // the same call (same name, same SHA-256) is imported once: the later copies are reported
         // as unchanged, naming the first. An exchange set whose CATALOG.XML is a copy of one
-        // already met is skipped as a whole.
+        // already met is skipped as a whole. `progress` counts afresh for each exchange set and
+        // then for the files imported one by one, after each of which it is called.
         ImportReport importFolder(const std::filesystem::path& folder, const Progress& progress = {});
 
         // Whether a registered reader takes files like this one as datasets (from the name).
@@ -136,7 +137,9 @@ namespace s100::sdb
         ImportReport importExchangeSet(const std::filesystem::path& catalogXml, const Progress& progress, SeenFiles* seen,
             bool fallBackToFiles);
         // Datasets and support files (see importFolder) among `files`, in path order.
-        void importFiles(std::vector<std::filesystem::path> files, SeenFiles& seen, ImportReport& report);
+        // `progress` is called after each of them, with the number done and the number there are.
+        void importFiles(std::vector<std::filesystem::path> files, SeenFiles& seen, ImportReport& report,
+            const Progress& progress);
 
         [[nodiscard]] const DatasetInspector* inspectorFor(const std::filesystem::path& file) const;
 

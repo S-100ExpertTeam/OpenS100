@@ -35,4 +35,33 @@ namespace DatasetManagerUi
 	std::vector<std::filesystem::path> DroppedFiles(void* dropInfo);
 
 	std::wstring Widen(const std::string& utf8);
+
+	// A small window over the Dataset Manager that says an import is under way: what is being
+	// installed and how far it has got. It is on the screen as soon as it is made, before any
+	// file is read. The import runs on the thread of the windows, so the window is kept alive
+	// from the calls made here: the manager is disabled meanwhile and only this window is served.
+	class ProgressWindow
+	{
+	public:
+		explicit ProgressWindow(CWnd* owner);
+		~ProgressWindow();
+		ProgressWindow(const ProgressWindow&) = delete;
+		ProgressWindow& operator=(const ProgressWindow&) = delete;
+
+		// What is being worked on (a folder, an exchange set); the count starts again.
+		void Source(const std::filesystem::path& source);
+		// `done` of `total` are installed.
+		void Step(std::size_t done, std::size_t total);
+		// A line in place of the count, for work that is not counted.
+		void Note(const std::wstring& text);
+
+	private:
+		void Serve();
+
+		HWND disabled_ = nullptr;   // the window of the manager, enabled again at the end
+		HWND window_ = nullptr;
+		HWND source_ = nullptr;
+		HWND count_ = nullptr;
+		HWND bar_ = nullptr;
+	};
 }

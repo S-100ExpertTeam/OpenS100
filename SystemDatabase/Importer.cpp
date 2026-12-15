@@ -649,27 +649,31 @@ namespace s100::sdb
         std::erase_if(files, [&](const fs::path& file) {
             return std::ranges::any_of(covered, [&](const fs::path& root) { return isUnder(file, root); });
         });
-        importFiles(std::move(files), seen, report);
+        importFiles(std::move(files), seen, report, progress);
         return report;
     }
 
-    void Importer::importFiles(std::vector<fs::path> files, SeenFiles& seen, ImportReport& report)
+    void Importer::importFiles(std::vector<fs::path> files, SeenFiles& seen, ImportReport& report, const Progress& progress)
     {
+        std::erase_if(files, [&](const fs::path& file) { return !acceptsDataset(file) && !inSupportFolder(file); });
         // Path order puts a base dataset (.000) before its updates (.001, ...).
         std::ranges::sort(files);
+        std::size_t done = 0;
         for (const fs::path& file : files)
         {
-            const bool dataset = acceptsDataset(file);
-            if (!dataset && !inSupportFolder(file))
-            {
-                continue;
-            }
             if (const auto first = seen.firstCopyOf(file))
             {
                 report.results.push_back(duplicate(file, *first));
-                continue;
             }
-            report.results.push_back(dataset ? importDataset(file) : importSupportFile(file, supportFileProduct(file), "new"));
+            else
+            {
+                report.results.push_back(acceptsDataset(file) ? importDataset(file)
+                    : importSupportFile(file, supportFileProduct(file), "new"));
+            }
+            if (progress)
+            {
+                progress(++done, files.size());
+            }
         }
     }
 
@@ -697,7 +701,7 @@ namespace s100::sdb
             std::vector<fs::path> files;
             filesUnder(catalogXml.parent_path(), catalogues, files);
             SeenFiles folderSeen;
-            importFiles(std::move(files), seen ? *seen : folderSeen, report);
+            importFiles(std::move(files), seen ? *seen : folderSeen, report, progress);
             return report;
         }
 

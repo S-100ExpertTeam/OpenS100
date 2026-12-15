@@ -459,8 +459,13 @@ TEST_F(ImporterTest, FolderImportsTheSameFileOnce)
 	writeText(dir / "source" / "copy2" / "S-101" / "SUPPORT_FILES" / "other.txt", "notes");   // same bytes, another name
 	writeText(dir / "source" / "readme.txt", "not a support file");   // outside SUPPORT_FILES: left out
 
-	const auto report = importer->importFolder(dir / "source");
+	std::vector<std::size_t> steps;
+	const auto report = importer->importFolder(dir / "source", [&](std::size_t done, std::size_t total) {
+		EXPECT_EQ(total, 6u);   // the file left out is not counted
+		steps.push_back(done);
+	});
 
+	EXPECT_EQ(steps, (std::vector<std::size_t>{ 1, 2, 3, 4, 5, 6 }));   // the copies as well
 	EXPECT_EQ(report.count(ImportOutcome::Added), 4u);       // A, B, note.txt, other.txt
 	EXPECT_EQ(report.count(ImportOutcome::Unchanged), 2u);   // the second A and note.txt
 	EXPECT_EQ(report.count(ImportOutcome::Rejected), 0u);

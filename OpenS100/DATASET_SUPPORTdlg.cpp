@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <format>
 #include <map>
+#include <optional>
 
 IMPLEMENT_DYNAMIC(DATASET_SUPPORTdlg, CDialogEx)
 
@@ -385,16 +386,38 @@ void DATASET_SUPPORTdlg::LoadPlainFiles(const std::vector<std::filesystem::path>
 		results.insert(results.end(), report.results.begin(), report.results.end());
 		problems.insert(problems.end(), report.installProblems.begin(), report.installProblems.end());
 	};
-	for (const auto& file : files)
-	{
+	const auto isFolder = [](const std::filesystem::path& file) {
 		std::error_code error;
-		if (std::filesystem::is_directory(file, error))
+		return std::filesystem::is_directory(file, error);
+	};
+	// A folder or an exchange set may hold hundreds of datasets, and so may a selection: the
+	// window says at once that they are being installed. One file is done before it could be read.
+	std::optional<DatasetManagerUi::ProgressWindow> progress;
+	if (files.size() > 1 || std::ranges::any_of(files, [&](const auto& file) { return isFolder(file) || isExchangeCatalogue(file); }))
+	{
+		progress.emplace(this);
+	}
+	const auto step = [&](std::size_t done, std::size_t total) {
+		if (progress)
 		{
-			add(session->importer().importFolder(file));
+			progress->Step(done, total);
+		}
+	};
+	for (std::size_t i = 0; i < files.size(); ++i)
+	{
+		const auto& file = files[i];
+		const bool counted = isFolder(file) || isExchangeCatalogue(file);
+		if (progress && counted)
+		{
+			progress->Source(file);
+		}
+		if (isFolder(file))
+		{
+			add(session->importer().importFolder(file, step));
 		}
 		else if (isExchangeCatalogue(file))
 		{
-			add(session->importer().importExchangeSet(file));
+			add(session->importer().importExchangeSet(file, step));
 		}
 		else if (session->importer().acceptsDataset(file))
 		{
@@ -404,11 +427,20 @@ void DATASET_SUPPORTdlg::LoadPlainFiles(const std::vector<std::filesystem::path>
 		{
 			results.push_back(session->importer().importSupportFile(file, supportFileProduct(file), "new"));
 		}
+		if (!counted)
+		{
+			step(i + 1, files.size());
+		}
+	}
+	if (progress)
+	{
+		progress->Note(L"Updating the list and the chart...");
 	}
 	session->refreshDatasets();
 	SetRefreshItem();
 	theApp.MapRefresh();
 	theApp.m_pDockablePaneLayerManager.UpdateList();
+	progress.reset();
 	DatasetManagerUi::Report(this, results, problems);
 }
 
