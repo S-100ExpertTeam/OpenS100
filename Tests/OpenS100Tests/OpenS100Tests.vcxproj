@@ -101,6 +101,14 @@
     <ClCompile Include="S101CellTest.cpp" />
     <ClCompile Include="S10XGMLTest.cpp" />
     <ClCompile Include="ChartMeasureTest.cpp" />
+    <ClCompile Include="PlanarTest.cpp" />
+    <ClCompile Include="RouteTest.cpp" />
+    <ClCompile Include="RouteTurnTest.cpp" />
+    <ClCompile Include="RouteCorridorTest.cpp" />
+    <ClCompile Include="RouteSceneTest.cpp" />
+    <ClCompile Include="RouteEditTest.cpp" />
+    <ClCompile Include="RouteFileTest.cpp" />
+    <ClCompile Include="RouteLayerTest.cpp" />
     <ClCompile Include="FeaturePickTest.cpp" />
     <ClCompile Include="SGeometricFucTest.cpp" />
     <ClCompile Include="SharedCurveTest.cpp" />
@@ -127,6 +135,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\GeoMetryLibrary\GeoMetryLibrary.vcxproj">
       <Project>{a95f413a-d144-4140-8e51-05d2e2ba5770}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Route\Route.vcxproj">
+      <Project>{b4e6c1d2-7a35-4f0e-9c1b-2d8e5a6f7c90}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\LuaScriptingReference\LuaScriptingReference.vcxproj">
       <Project>{33943243-a35e-42c3-ad7e-b6be65f4bc47}</Project>

@@ -32,6 +32,7 @@ if(OPENS100_BUILD_PORTRAYALCATALOGUE AND NOT (OPENS100_BUILD_GEOMETRY AND OPENS1
     message(FATAL_ERROR "opens100::portrayalcatalogue needs opens100::geometry and opens100::featurecatalog")
 endif()
 option(OPENS100_BUILD_COVERAGE "Build opens100::coverage (Coverage)" ON)
+option(OPENS100_BUILD_ROUTE "Build opens100::route (Route: the route plan model, its geometry and editing, S-421 and RTZ files)" ON)
 option(OPENS100_BUILD_DATASET "Build opens100::dataset (GISLibrary: dataset model and ISO 8211, GML, HDF5 readers)" ON)
 option(OPENS100_BUILD_LUASCRIPTING "Build opens100::luascripting (LuaScriptingReference: the Lua session of S-100 Part 9a portrayal)" ON)
 
@@ -44,6 +45,9 @@ option(OPENS100_BUILD_VIEW "Build opens100::view (GISLibrary: a view of layers -
 
 if(OPENS100_BUILD_VIEW AND NOT (OPENS100_BUILD_PORTRAYAL AND OPENS100_BUILD_SYSTEMDATABASE AND OPENS100_BUILD_COVERAGE))
     message(FATAL_ERROR "opens100::view needs opens100::portrayal, opens100::sdb and opens100::coverage")
+endif()
+if(OPENS100_BUILD_VIEW AND NOT OPENS100_BUILD_ROUTE)
+    message(FATAL_ERROR "opens100::view needs opens100::route")
 endif()
 option(OPENS100_BUILD_RENDER_SKIA "Build opens100::render-skia (RenderSkia: the Skia backend of the renderer)" OFF)
 
@@ -89,6 +93,9 @@ endif()
 if(OPENS100_BUILD_FEATURECATALOG)
     find_package(pugixml CONFIG REQUIRED)
     find_package(utf8cpp CONFIG REQUIRED)
+endif()
+if(OPENS100_BUILD_ROUTE)
+    find_package(pugixml CONFIG REQUIRED)
 endif()
 if(OPENS100_BUILD_SYSTEMDATABASE)
     find_package(unofficial-sqlite3 CONFIG REQUIRED)
@@ -185,6 +192,14 @@ if(OPENS100_BUILD_SYSTEMDATABASE)
     opens100_add_module(sdb SystemDatabase DEPENDS unofficial::sqlite3::sqlite3 pugixml::pugixml OpenSSL::Crypto ZLIB::ZLIB)
 endif()
 
+if(OPENS100_BUILD_ROUTE)
+    # A planned route: the model with the S-421 (IEC 63173-1) attributes, its editing, the turn
+    # arcs and the cross-track corridor, what is drawn of it and what the pointer means on it,
+    # and S-421 and RTZ files (Documents/TechDocs/2026-11-27-route-backport-plan.md). It knows
+    # no renderer and no dataset.
+    opens100_add_module(route Route DEPENDS latlon pugixml::pugixml)
+endif()
+
 if(OPENS100_BUILD_COVERAGE)
     # S-100 Part 10c gridded coverages: grid model, HDF5 reader, lookups (Documents/TechDocs/2026-11-11-coverage-backport-plan.md).
     opens100_add_module(coverage Coverage DEPENDS ${OPENS100_HDF5_TARGET})
@@ -267,7 +282,7 @@ if(OPENS100_BUILD_VIEW)
     # A view of layers: what is open, in what order it is drawn, and the layers that draw
     # themselves. It draws on a ViewFrame; the frame of a backend is another target.
     opens100_add_module(view GISLibrary
-        DEPENDS portrayal sdb coverage
+        DEPENDS portrayal sdb coverage route
         SOURCES ${OPENS100_GISLIBRARY_VIEW_SOURCES})
     if(MSVC)
         target_compile_options(view PRIVATE /wd4244 /wd4267 /wd4245 /wd4389 /wd4251)

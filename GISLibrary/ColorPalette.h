@@ -23,6 +23,12 @@ namespace s100::render
 		// The sRGB colour of a token; black for a token the palette does not have.
 		GISLibrary::ColorF Color(const std::wstring& token) const;
 
+		// Whether the palette has a colour for the token.
+		bool Has(const std::wstring& token) const
+		{
+			return colors.find(token) != colors.end();
+		}
+
 		size_t Size() const
 		{
 			return colors.size();

@@ -1,7 +1,7 @@
 {
   "name": "opens100",
   "version": "0.2.0",
-  "port-version": 4,
+  "port-version": 7,
   "description": "Core C++ library for IHO S-100 hydrographic data. The base package is the geodesy module (opens100::latlon); the other modules are features.",
   "homepage": "https://github.com/S-100ExpertTeam/OpenS100",
   "license": "MPL-2.0",
@@ -129,6 +129,12 @@
         }
       ]
     },
+    "route": {
+      "description": "Route plans: the model with the S-421 (IEC 63173-1) attributes, editing, turn arcs and the cross-track corridor, the scene of a route and the meaning of the pointer on it, S-421 and RTZ files (opens100::route)",
+      "dependencies": [
+        "pugixml"
+      ]
+    },
     "view": {
       "description": "A view of layers: datasets opened as layers, their drawing order, grids, exchange catalogues and the System Database chart, drawn on a frame a backend supplies (opens100::view)",
       "dependencies": [
@@ -138,6 +144,7 @@
           "features": [
             "coverage",
             "portrayal",
+            "route",
             "system-database"
           ]
         }
