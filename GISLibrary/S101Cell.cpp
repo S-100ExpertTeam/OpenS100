@@ -4928,6 +4928,30 @@ void S101Cell::RebuildAttributes(R_FeatureRecord* fr)
 	FeatureAttrToAttribute(fr);
 }
 
+void S101Cell::RebuildAssociations(R_FeatureRecord* fr)
+{
+	if (fr == nullptr)
+	{
+		return;
+	}
+
+	fr->featureAssociations.clear();
+	fr->informationAssociations.clear();
+	FeatureFeatureAssociationToGFM(fr);
+	FeatureInformationAssociationToGFM(fr);
+}
+
+void S101Cell::RebuildAssociations(R_InformationRecord* ir)
+{
+	if (ir == nullptr)
+	{
+		return;
+	}
+
+	ir->informationAssociations.clear();
+	InformationAssociationToGFM(ir);
+}
+
 void S101Cell::RebuildAttributes(R_InformationRecord* ir)
 {
 	if (ir == nullptr)

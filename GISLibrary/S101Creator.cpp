@@ -189,17 +189,23 @@ bool S101Creator::DeleteFeature(int rcid)
 		for (auto i = vecFeature.begin(); i != vecFeature.end(); i++)
 		{
 			auto fr = (*i);
+			bool pointedAtIt = false;
 			for (auto j = fr->m_fasc.begin(); j != fr->m_fasc.end(); )
 			{
 				if (key == (*j)->m_name.GetName())
 				{
 					delete (*j);
 					j = fr->m_fasc.erase(j);
+					pointedAtIt = true;
 				}
 				else
 				{
 					j++;
 				}
+			}
+			if (pointedAtIt)
+			{
+				enc->RebuildAssociations(fr);
 			}
 		}
 
@@ -1412,6 +1418,7 @@ void S101Creator::Refresh(R_FeatureRecord* feature)
 	if (enc)
 	{
 		enc->RebuildAttributes(feature);
+		enc->RebuildAssociations(feature);
 	}
 }
 
@@ -1420,5 +1427,334 @@ void S101Creator::Refresh(R_InformationRecord* information)
 	if (enc)
 	{
 		enc->RebuildAttributes(information);
+		enc->RebuildAssociations(information);
 	}
+}
+
+// ---- associations ----
+
+namespace
+{
+	template <class BindingT>
+	bool TakesOneMore(BindingT* binding, int already)
+	{
+		auto& multiplicity = binding->GetMultiplicity();
+		return multiplicity.IsInfinite() || already < multiplicity.GetUpperCount();
+	}
+
+	bool Names(const std::vector<std::string>& types, const std::string& code)
+	{
+		return std::find(types.begin(), types.end(), code) != types.end();
+	}
+
+	template <class ListT>
+	bool EraseAndDelete(ListT& associations, typename ListT::value_type association)
+	{
+		const auto found = std::find(associations.begin(), associations.end(), association);
+		if (association == nullptr || found == associations.end())
+		{
+			return false;
+		}
+		delete *found;
+		associations.erase(found);
+		return true;
+	}
+
+	// The information associations of a record to one record, of one kind.
+	template <class RecordT>
+	F_INAS* FindIn(RecordT* from, long long to, int association, int role)
+	{
+		for (auto inas : from->m_inas)
+		{
+			if (inas->m_name.GetName() == to && inas->m_niac == association && inas->m_narc == role)
+			{
+				return inas;
+			}
+		}
+		return nullptr;
+	}
+
+	template <class RecordT>
+	int CountOf(RecordT* from, int association, int role)
+	{
+		int count = 0;
+		for (auto inas : from->m_inas)
+		{
+			count += (inas->m_niac == association && inas->m_narc == role) ? 1 : 0;
+		}
+		return count;
+	}
+
+	template <class RecordT>
+	int ErasePointingAt(RecordT* from, long long to)
+	{
+		int erased = 0;
+		for (auto i = from->m_inas.begin(); i != from->m_inas.end(); )
+		{
+			if ((*i)->m_name.GetName() == to)
+			{
+				delete *i;
+				i = from->m_inas.erase(i);
+				erased++;
+			}
+			else
+			{
+				i++;
+			}
+		}
+		return erased;
+	}
+}
+
+std::vector<S101Creator::AssociationChoice> S101Creator::GetAssociationChoices(R_FeatureRecord* from, R_FeatureRecord* to)
+{
+	std::vector<AssociationChoice> choices;
+	if (from == nullptr || to == nullptr || from == to || fc == nullptr || enc == nullptr)
+	{
+		return choices;
+	}
+
+	auto type = fc->GetFeatureType(std::wstring(enc->m_dsgir.GetFeatureCode(from->GetNumericCode())));
+	if (type == nullptr)
+	{
+		return choices;
+	}
+	const auto other = pugi::as_utf8(std::wstring(enc->m_dsgir.GetFeatureCode(to->GetNumericCode())));
+
+	for (auto binding : type->GetFeatureBindingPointer())
+	{
+		if (!Names(fc->AdmittedFeatureTypes(binding), other))
+		{
+			continue;
+		}
+
+		const AssociationChoice choice{ binding->GetAssociationW(), binding->GetRoleW() };
+		const int association = enc->m_dsgir.GetFeatureAssociationCode(choice.association);
+		const int role = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+
+		int already = 0;
+		bool same = false;
+		for (auto fasc : from->m_fasc)
+		{
+			if (fasc->m_nfac == association && fasc->m_narc == role)
+			{
+				already++;
+				same = same || fasc->m_name.GetName() == to->GetRecordName().GetName();
+			}
+		}
+
+		if (!same && TakesOneMore(binding, already) && std::find(choices.begin(), choices.end(), choice) == choices.end())
+		{
+			choices.push_back(choice);
+		}
+	}
+
+	return choices;
+}
+
+namespace
+{
+	// The choices the information bindings of a type of the catalogue give to a record of the cell.
+	template <class TypeT, class RecordT>
+	std::vector<S101Creator::AssociationChoice> InformationChoices(FeatureCatalogue* fc, S101Cell* enc, TypeT* type, RecordT* from, R_InformationRecord* to)
+	{
+		std::vector<S101Creator::AssociationChoice> choices;
+		if (type == nullptr)
+		{
+			return choices;
+		}
+		const auto other = pugi::as_utf8(std::wstring(enc->m_dsgir.GetInformationCode(to->GetNumericCode())));
+
+		for (auto binding : type->GetInformationBindingPointer())
+		{
+			if (!Names(fc->AdmittedInformationTypes(binding), other))
+			{
+				continue;
+			}
+
+			const S101Creator::AssociationChoice choice{ binding->GetAssociationW(), binding->GetRoleW() };
+			const int association = enc->m_dsgir.GetInformationAssociationCode(choice.association);
+			const int role = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+
+			if (FindIn(from, to->GetRecordName().GetName(), association, role) == nullptr
+				&& TakesOneMore(binding, CountOf(from, association, role))
+				&& std::find(choices.begin(), choices.end(), choice) == choices.end())
+			{
+				choices.push_back(choice);
+			}
+		}
+
+		return choices;
+	}
+}
+
+std::vector<S101Creator::AssociationChoice> S101Creator::GetAssociationChoices(R_FeatureRecord* from, R_InformationRecord* to)
+{
+	if (from == nullptr || to == nullptr || fc == nullptr || enc == nullptr)
+	{
+		return {};
+	}
+	auto type = fc->GetFeatureType(std::wstring(enc->m_dsgir.GetFeatureCode(from->GetNumericCode())));
+	return InformationChoices(fc, enc, type, from, to);
+}
+
+std::vector<S101Creator::AssociationChoice> S101Creator::GetAssociationChoices(R_InformationRecord* from, R_InformationRecord* to)
+{
+	if (from == nullptr || to == nullptr || from == to || fc == nullptr || enc == nullptr)
+	{
+		return {};
+	}
+	auto type = fc->GetInformationType(std::wstring(enc->m_dsgir.GetInformationCode(from->GetNumericCode())));
+	return InformationChoices(fc, enc, type, from, to);
+}
+
+F_FASC* S101Creator::AddFeatureAssociation(R_FeatureRecord* from, R_FeatureRecord* to, const AssociationChoice& choice)
+{
+	const auto choices = GetAssociationChoices(from, to);
+	if (std::find(choices.begin(), choices.end(), choice) == choices.end())
+	{
+		return nullptr;
+	}
+
+	auto fasc = new F_FASC();
+	fasc->m_name = to->GetRecordName();
+	fasc->m_nfac = enc->m_dsgir.GetFeatureAssociationCode(choice.association);
+	fasc->m_narc = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+	fasc->m_faui = 1;
+	from->m_fasc.push_back(fasc);
+	return fasc;
+}
+
+bool S101Creator::GetReturnChoice(R_FeatureRecord* from, R_FeatureRecord* to, const AssociationChoice& choice, AssociationChoice& back)
+{
+	for (const auto& candidate : GetAssociationChoices(to, from))
+	{
+		if (candidate.association == choice.association)
+		{
+			back = candidate;
+			return true;
+		}
+	}
+	return false;
+}
+
+F_INAS* S101Creator::AddInformationAssociation(R_FeatureRecord* from, R_InformationRecord* to, const AssociationChoice& choice)
+{
+	const auto choices = GetAssociationChoices(from, to);
+	if (std::find(choices.begin(), choices.end(), choice) == choices.end())
+	{
+		return nullptr;
+	}
+
+	auto inas = new F_INAS();
+	inas->m_name = to->GetRecordName();
+	inas->m_niac = enc->m_dsgir.GetInformationAssociationCode(choice.association);
+	inas->m_narc = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+	inas->m_iuin = 1;
+	from->m_inas.push_back(inas);
+	return inas;
+}
+
+F_INAS* S101Creator::AddInformationAssociation(R_InformationRecord* from, R_InformationRecord* to, const AssociationChoice& choice)
+{
+	const auto choices = GetAssociationChoices(from, to);
+	if (std::find(choices.begin(), choices.end(), choice) == choices.end())
+	{
+		return nullptr;
+	}
+
+	auto inas = new F_INAS();
+	inas->m_name = to->GetRecordName();
+	inas->m_niac = enc->m_dsgir.GetInformationAssociationCode(choice.association);
+	inas->m_narc = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+	inas->m_iuin = 1;
+	from->m_inas.push_back(inas);
+	return inas;
+}
+
+bool S101Creator::DeleteFeatureAssociation(R_FeatureRecord* from, F_FASC* association)
+{
+	return from != nullptr && EraseAndDelete(from->m_fasc, association);
+}
+
+bool S101Creator::DeleteInformationAssociation(R_FeatureRecord* from, F_INAS* association)
+{
+	return from != nullptr && EraseAndDelete(from->m_inas, association);
+}
+
+bool S101Creator::DeleteInformationAssociation(R_InformationRecord* from, F_INAS* association)
+{
+	return from != nullptr && EraseAndDelete(from->m_inas, association);
+}
+
+F_FASC* S101Creator::FindFeatureAssociation(R_FeatureRecord* from, R_FeatureRecord* to, const AssociationChoice& choice)
+{
+	if (from == nullptr || to == nullptr || enc == nullptr)
+	{
+		return nullptr;
+	}
+
+	const int association = enc->m_dsgir.GetFeatureAssociationCode(choice.association);
+	const int role = enc->m_dsgir.GetAssociationRoleCode(choice.role);
+	for (auto fasc : from->m_fasc)
+	{
+		if (fasc->m_name.GetName() == to->GetRecordName().GetName() && fasc->m_nfac == association && fasc->m_narc == role)
+		{
+			return fasc;
+		}
+	}
+	return nullptr;
+}
+
+F_INAS* S101Creator::FindInformationAssociation(R_FeatureRecord* from, R_InformationRecord* to, const AssociationChoice& choice)
+{
+	if (from == nullptr || to == nullptr || enc == nullptr)
+	{
+		return nullptr;
+	}
+	return FindIn(from, to->GetRecordName().GetName(),
+		enc->m_dsgir.GetInformationAssociationCode(choice.association), enc->m_dsgir.GetAssociationRoleCode(choice.role));
+}
+
+F_INAS* S101Creator::FindInformationAssociation(R_InformationRecord* from, R_InformationRecord* to, const AssociationChoice& choice)
+{
+	if (from == nullptr || to == nullptr || enc == nullptr)
+	{
+		return nullptr;
+	}
+	return FindIn(from, to->GetRecordName().GetName(),
+		enc->m_dsgir.GetInformationAssociationCode(choice.association), enc->m_dsgir.GetAssociationRoleCode(choice.role));
+}
+
+bool S101Creator::DeleteInformation(int rcid)
+{
+	if (enc == nullptr)
+	{
+		return false;
+	}
+
+	const auto key = RecordName(150, rcid).GetName();
+	if (enc->GetInformationRecord((std::int64_t)key) == nullptr)
+	{
+		return false;
+	}
+
+	// What pointed at it is made again in the model, the others are left alone.
+	for (auto feature : enc->GetVecFeature())
+	{
+		if (ErasePointingAt(feature, key) > 0)
+		{
+			enc->RebuildAssociations(feature);
+		}
+	}
+	for (auto information : enc->GetVecInformation())
+	{
+		if (information->GetRecordName().GetName() != key && ErasePointingAt(information, key) > 0)
+		{
+			enc->RebuildAssociations(information);
+		}
+	}
+
+	enc->RemoveInformationRecord((std::int64_t)key);
+	return true;
 }

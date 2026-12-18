@@ -421,6 +421,9 @@ public:
 	// associations of the record are left as they are.
 	void RebuildAttributes(R_FeatureRecord* fr);
 	void RebuildAttributes(R_InformationRecord* ir);
+	// Likewise the associations, from the FASC and INAS fields.
+	void RebuildAssociations(R_FeatureRecord* fr);
+	void RebuildAssociations(R_InformationRecord* ir);
 
 	Version GetVersion() const;
 

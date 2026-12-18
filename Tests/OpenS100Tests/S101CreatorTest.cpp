@@ -21,6 +21,11 @@
 #include "SPAS.h"
 #include "RecordName.h"
 #include "GF_AttributeType.h"
+#include "F_FASC.h"
+#include "F_INAS.h"
+#include "FeatureType.h"
+#include "InformationType.h"
+#include <algorithm>
 
 namespace
 {
@@ -407,4 +412,228 @@ TEST_F(S101CreatorKorTds, AnEditedCellIsWrittenAsGml)
 	} finder;
 	document.traverse(finder);
 	EXPECT_TRUE(finder.found);
+}
+
+// ---- associations ----
+
+namespace
+{
+	// A pair of feature types the catalogue binds to each other, both ways, in one association.
+	struct BoundPair
+	{
+		std::wstring from;
+		std::wstring to;
+		S101Creator::AssociationChoice choice;
+	};
+}
+
+class S101CreatorAssociations : public S101CreatorKorTds
+{
+protected:
+	// Two new features of types the catalogue lets be associated, with the choice from the first.
+	bool MakePair(R_FeatureRecord*& from, R_FeatureRecord*& to, S101Creator::AssociationChoice& choice)
+	{
+		for (auto type : fc.GetFeatureTypes()->GetVecFeatureType())
+		{
+			for (auto binding : type->GetFeatureBindingPointer())
+			{
+				if (binding->GetFeatureTypeCount() == 0 || type->GetIsAbstract())
+				{
+					continue;
+				}
+				auto other = fc.GetFeatureType(binding->GetFeatureType(0));
+				if (other == nullptr || other->GetIsAbstract() || other == type)
+				{
+					continue;
+				}
+
+				from = creator.AddFeature(type->GetCodeAsWString());
+				to = creator.AddFeature(other->GetCodeAsWString());
+				choice = { binding->GetAssociationW(), binding->GetRoleW() };
+				return from != nullptr && to != nullptr;
+			}
+		}
+		return false;
+	}
+
+	// A new feature and a new information record its type may be associated with.
+	bool MakeInformationPair(R_FeatureRecord*& from, R_InformationRecord*& to, S101Creator::AssociationChoice& choice)
+	{
+		for (auto type : fc.GetFeatureTypes()->GetVecFeatureType())
+		{
+			for (auto binding : type->GetInformationBindingPointer())
+			{
+				if (binding->GetInformationTypeCount() == 0 || type->GetIsAbstract())
+				{
+					continue;
+				}
+				auto other = fc.GetInformationType(binding->GetInformationType(0));
+				if (other == nullptr || other->GetIsAbstract())
+				{
+					continue;
+				}
+
+				from = creator.AddFeature(type->GetCodeAsWString());
+				to = creator.AddInformation(other->GetCodeAsWString());
+				choice = { binding->GetAssociationW(), binding->GetRoleW() };
+				return from != nullptr && to != nullptr;
+			}
+		}
+		return false;
+	}
+};
+
+TEST_F(S101CreatorAssociations, AFeatureAssociationIsOneTheCatalogueBinds)
+{
+	R_FeatureRecord* from = nullptr;
+	R_FeatureRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakePair(from, to, choice));
+
+	const auto choices = creator.GetAssociationChoices(from, to);
+	ASSERT_NE(std::find(choices.begin(), choices.end(), choice), choices.end());
+
+	// Not one of the catalogue: nothing is added.
+	EXPECT_EQ(creator.AddFeatureAssociation(from, to, { L"NoSuchAssociation", choice.role }), nullptr);
+	EXPECT_EQ(creator.AddFeatureAssociation(from, to, { choice.association, L"noSuchRole" }), nullptr);
+	EXPECT_EQ(creator.AddFeatureAssociation(from, from, choice), nullptr);
+	EXPECT_EQ(creator.AddFeatureAssociation(from, nullptr, choice), nullptr);
+	EXPECT_TRUE(from->m_fasc.empty());
+
+	auto fasc = creator.AddFeatureAssociation(from, to, choice);
+	ASSERT_NE(fasc, nullptr);
+	EXPECT_EQ(fasc->m_name.GetName(), to->GetRecordName().GetName());
+	EXPECT_EQ(std::wstring(cell.m_dsgir.GetFeatureAssociationCode(fasc->m_nfac)), choice.association);
+	EXPECT_EQ(std::wstring(cell.m_dsgir.GetAssociationRoleCode(fasc->m_narc)), choice.role);
+	EXPECT_EQ(creator.FindFeatureAssociation(from, to, choice), fasc);
+
+	// The same association to the same record a second time is not a choice any more.
+	EXPECT_EQ(creator.AddFeatureAssociation(from, to, choice), nullptr);
+	EXPECT_EQ(from->m_fasc.size(), 1u);
+
+	// The model follows after Refresh, and is not doubled by a second one.
+	creator.Refresh(from);
+	creator.Refresh(from);
+	ASSERT_EQ(from->GetFeatureRelationCount(), 1);
+	EXPECT_EQ(from->GetAssociatedFeatureID(0), to->GetID());
+
+	ASSERT_TRUE(creator.DeleteFeatureAssociation(from, fasc));
+	EXPECT_TRUE(from->m_fasc.empty());
+	EXPECT_FALSE(creator.DeleteFeatureAssociation(from, fasc));
+	creator.Refresh(from);
+	EXPECT_EQ(from->GetFeatureRelationCount(), 0);
+}
+
+TEST_F(S101CreatorAssociations, TheOtherEndHasItsOwnRole)
+{
+	R_FeatureRecord* from = nullptr;
+	R_FeatureRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakePair(from, to, choice));
+
+	S101Creator::AssociationChoice back;
+	if (!creator.GetReturnChoice(from, to, choice, back))
+	{
+		GTEST_SKIP() << "the catalogue binds this pair one way only";
+	}
+	EXPECT_EQ(back.association, choice.association);
+
+	ASSERT_NE(creator.AddFeatureAssociation(from, to, choice), nullptr);
+	auto returned = creator.AddFeatureAssociation(to, from, back);
+	ASSERT_NE(returned, nullptr);
+	EXPECT_EQ(returned->m_name.GetName(), from->GetRecordName().GetName());
+}
+
+TEST_F(S101CreatorAssociations, DeletingAFeatureTakesTheAssociationsToIt)
+{
+	R_FeatureRecord* from = nullptr;
+	R_FeatureRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakePair(from, to, choice));
+	ASSERT_NE(creator.AddFeatureAssociation(from, to, choice), nullptr);
+	creator.Refresh(from);
+	ASSERT_EQ(from->GetFeatureRelationCount(), 1);
+
+	ASSERT_TRUE(creator.DeleteFeature(to->GetRCID()));
+	EXPECT_TRUE(from->m_fasc.empty());
+	EXPECT_EQ(from->GetFeatureRelationCount(), 0);
+}
+
+TEST_F(S101CreatorAssociations, AnInformationAssociationIsOneTheCatalogueBinds)
+{
+	R_FeatureRecord* from = nullptr;
+	R_InformationRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakeInformationPair(from, to, choice));
+
+	EXPECT_EQ(creator.AddInformationAssociation(from, to, { L"NoSuchAssociation", choice.role }), nullptr);
+	EXPECT_TRUE(from->m_inas.empty());
+
+	auto inas = creator.AddInformationAssociation(from, to, choice);
+	ASSERT_NE(inas, nullptr);
+	EXPECT_EQ(inas->m_name.GetName(), to->GetRecordName().GetName());
+	EXPECT_EQ(std::wstring(cell.m_dsgir.GetInformationAssociationCode(inas->m_niac)), choice.association);
+	EXPECT_EQ(creator.FindInformationAssociation(from, to, choice), inas);
+	EXPECT_EQ(creator.AddInformationAssociation(from, to, choice), nullptr);
+
+	creator.Refresh(from);
+	ASSERT_EQ(from->GetInformationRelationCount(), 1);
+	EXPECT_EQ(from->GetAssociatedInformationID(0), to->GetID());
+
+	ASSERT_TRUE(creator.DeleteInformationAssociation(from, inas));
+	creator.Refresh(from);
+	EXPECT_EQ(from->GetInformationRelationCount(), 0);
+}
+
+TEST_F(S101CreatorAssociations, DeletingAnInformationRecordTakesTheAssociationsToIt)
+{
+	R_FeatureRecord* from = nullptr;
+	R_InformationRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakeInformationPair(from, to, choice));
+	ASSERT_NE(creator.AddInformationAssociation(from, to, choice), nullptr);
+	creator.Refresh(from);
+
+	const int informationBefore = cell.GetInformationCount();
+	const int rcid = to->GetRCID();
+	ASSERT_TRUE(creator.DeleteInformation(rcid));
+
+	EXPECT_EQ(cell.GetInformationCount(), informationBefore - 1);
+	EXPECT_TRUE(from->m_inas.empty());
+	EXPECT_EQ(from->GetInformationRelationCount(), 0);
+	EXPECT_FALSE(creator.DeleteInformation(rcid));
+}
+
+TEST_F(S101CreatorAssociations, AssociationsAreWrittenAndReadBack)
+{
+	R_FeatureRecord* from = nullptr;
+	R_FeatureRecord* to = nullptr;
+	S101Creator::AssociationChoice choice;
+	ASSERT_TRUE(MakePair(from, to, choice));
+	ASSERT_NE(creator.AddFeatureAssociation(from, to, choice), nullptr);
+
+	R_FeatureRecord* described = nullptr;
+	R_InformationRecord* information = nullptr;
+	S101Creator::AssociationChoice informationChoice;
+	ASSERT_TRUE(MakeInformationPair(described, information, informationChoice));
+	ASSERT_NE(creator.AddInformationAssociation(described, information, informationChoice), nullptr);
+
+	auto out = testpaths::tempDir() / "associated.000";
+	ASSERT_TRUE(cell.SaveAsENC(out.wstring()));
+
+	S101Cell again(&fc);
+	ASSERT_TRUE(again.Read8211(out.wstring()));
+	S101Creator reader(&fc, &again);
+
+	auto readFrom = again.GetFeatureRecord((std::int64_t)from->GetRecordName().GetName());
+	auto readTo = again.GetFeatureRecord((std::int64_t)to->GetRecordName().GetName());
+	ASSERT_NE(readFrom, nullptr);
+	ASSERT_NE(readTo, nullptr);
+	EXPECT_NE(reader.FindFeatureAssociation(readFrom, readTo, choice), nullptr);
+
+	auto readDescribed = again.GetFeatureRecord((std::int64_t)described->GetRecordName().GetName());
+	auto readInformation = again.GetInformationRecord((std::int64_t)information->GetRecordName().GetName());
+	ASSERT_NE(readDescribed, nullptr);
+	ASSERT_NE(readInformation, nullptr);
+	EXPECT_NE(reader.FindInformationAssociation(readDescribed, readInformation, informationChoice), nullptr);
 }
