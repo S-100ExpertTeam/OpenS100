@@ -319,11 +319,11 @@ ATTR* S101Creator::AddSimpleAttribute(R_FeatureRecord* feature, ATTR* parentATTR
 	return nullptr;
 }
 
-ATTR* S101Creator::AddSimpleAttribute(R_InformationRecord* information, ATTR* /*parentATTR*/, std::string code, std::string value)
+ATTR* S101Creator::AddSimpleAttribute(R_InformationRecord* information, ATTR* parentATTR, std::string code, std::string value)
 {
 	auto wcode = pugi::as_wide(code);
 	auto wvalue = s100::text::ToWide(value);
-	return AddSimpleAttribute(information, wcode, wvalue);
+	return AddSimpleAttribute(information, parentATTR, wcode, wvalue);
 }
 
 ATTR* S101Creator::AddSimpleAttribute(R_InformationRecord* information, ATTR* parentATTR, std::wstring code, std::wstring value)
@@ -401,7 +401,7 @@ ATTR* S101Creator::AddComplexAttribute(R_InformationRecord* information, std::st
 
 ATTR* S101Creator::AddComplexAttribute(R_InformationRecord* information, std::wstring code)
 {
-	auto attribute = fc->GetSimpleAttribute(code);
+	auto attribute = fc->GetComplexAttribute(code);
 	if (attribute)
 	{
 		if (0 == information->m_attr.size())
@@ -484,7 +484,7 @@ ATTR* S101Creator::AddComplexAttribute(R_InformationRecord* information, ATTR* p
 		return nullptr;
 	}
 
-	auto attribute = fc->GetSimpleAttribute(code);
+	auto attribute = fc->GetComplexAttribute(code);
 	if (attribute)
 	{
 		auto attributeList = information->m_attr.front();
@@ -1217,5 +1217,208 @@ void S101Creator::AddDefaultChildAttributes(R_FeatureRecord* feature, ATTR* attr
 				}
 			}
 		}
+	}
+}
+
+// ---- editing the attributes a record already has ----
+
+namespace
+{
+	std::wstring Trimmed(const std::wstring& value)
+	{
+		const wchar_t* blank = L" \t\r\n";
+		const auto first = value.find_first_not_of(blank);
+		if (first == std::wstring::npos)
+		{
+			return std::wstring();
+		}
+		return value.substr(first, value.find_last_not_of(blank) - first + 1);
+	}
+
+	bool IsInteger(const std::wstring& value)
+	{
+		wchar_t* end = nullptr;
+		(void)std::wcstol(value.c_str(), &end, 10);
+		return end != value.c_str() && *end == L'\0';
+	}
+
+	bool IsReal(const std::wstring& value)
+	{
+		wchar_t* end = nullptr;
+		(void)std::wcstod(value.c_str(), &end);
+		return end != value.c_str() && *end == L'\0';
+	}
+
+	// Takes the attribute and what is under it out of the ATTR field of the record that holds it.
+	template <class RecordT>
+	bool RemoveAttribute(RecordT* record, ATTR* attr)
+	{
+		if (record == nullptr || attr == nullptr)
+		{
+			return false;
+		}
+
+		for (auto field : record->m_attr)
+		{
+			auto& all = field->m_arr;
+			const auto found = std::find(all.begin(), all.end(), attr);
+			if (found == all.end())
+			{
+				continue;
+			}
+
+			const int count = (int)all.size();
+			std::vector<bool> gone(count, false);
+			gone[found - all.begin()] = true;
+
+			// A parent is before its children in a well made field; the loop does not rely on it.
+			for (bool changed = true; changed; )
+			{
+				changed = false;
+				for (int i = 0; i < count; i++)
+				{
+					const int parent = all[i]->m_paix;
+					if (!gone[i] && parent > 0 && parent <= count && gone[parent - 1])
+					{
+						gone[i] = true;
+						changed = true;
+					}
+				}
+			}
+
+			// The later attributes of the same code under the same parent move up one.
+			for (int i = 0; i < count; i++)
+			{
+				auto other = all[i];
+				if (!gone[i] && other->m_natc == attr->m_natc && other->m_paix == attr->m_paix && other->m_atix > attr->m_atix)
+				{
+					other->m_atix--;
+				}
+			}
+
+			std::vector<int> indexAfter(count, 0);
+			for (int i = 0, next = 1; i < count; i++)
+			{
+				if (!gone[i])
+				{
+					indexAfter[i] = next++;
+				}
+			}
+
+			std::vector<ATTR*> kept;
+			for (int i = 0; i < count; i++)
+			{
+				auto current = all[i];
+				if (gone[i])
+				{
+					delete current;
+					continue;
+				}
+				if (current->m_paix > 0 && current->m_paix <= count)
+				{
+					current->m_paix = indexAfter[current->m_paix - 1];
+				}
+				kept.push_back(current);
+			}
+			all = kept;
+
+			return true;
+		}
+
+		return false;
+	}
+}
+
+bool S101Creator::SetAttributeValue(ATTR* attr, const std::wstring& value)
+{
+	if (attr == nullptr || fc == nullptr || enc == nullptr)
+	{
+		return false;
+	}
+
+	auto simpleAttribute = fc->GetSimpleAttribute(std::wstring(enc->m_dsgir.GetAttributeCode(attr->m_natc)));
+	if (simpleAttribute == nullptr)
+	{
+		return false;
+	}
+
+	auto text = Trimmed(value);
+	if (text.empty())
+	{
+		attr->m_atvl = L"";
+		return true;
+	}
+
+	switch (simpleAttribute->GetValueType())
+	{
+	case FCD::S100_CD_AttributeValueType::enumeration:
+	{
+		ListedValue* listed = IsInteger(text)
+			? simpleAttribute->GetListedValue((int)std::wcstol(text.c_str(), nullptr, 10))
+			: simpleAttribute->GetListedValue(text);
+		if (listed == nullptr)
+		{
+			return false;
+		}
+		text = std::to_wstring(listed->GetCode());
+		break;
+	}
+	case FCD::S100_CD_AttributeValueType::boolean:
+		if (text == L"1" || text == L"true" || text == L"True" || text == L"TRUE")
+		{
+			text = L"1";
+		}
+		else if (text == L"0" || text == L"false" || text == L"False" || text == L"FALSE")
+		{
+			text = L"0";
+		}
+		else
+		{
+			return false;
+		}
+		break;
+	case FCD::S100_CD_AttributeValueType::integer:
+		if (!IsInteger(text))
+		{
+			return false;
+		}
+		break;
+	case FCD::S100_CD_AttributeValueType::real:
+		if (!IsReal(text))
+		{
+			return false;
+		}
+		break;
+	default:
+		break;
+	}
+
+	attr->m_atvl = text;
+	return true;
+}
+
+bool S101Creator::DeleteAttribute(R_FeatureRecord* feature, ATTR* attr)
+{
+	return RemoveAttribute(feature, attr);
+}
+
+bool S101Creator::DeleteAttribute(R_InformationRecord* information, ATTR* attr)
+{
+	return RemoveAttribute(information, attr);
+}
+
+void S101Creator::Refresh(R_FeatureRecord* feature)
+{
+	if (enc)
+	{
+		enc->RebuildAttributes(feature);
+	}
+}
+
+void S101Creator::Refresh(R_InformationRecord* information)
+{
+	if (enc)
+	{
+		enc->RebuildAttributes(information);
 	}
 }

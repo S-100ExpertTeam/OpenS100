@@ -417,6 +417,11 @@ public:
 	void DeleteATTRtoAttribute(std::int64_t key);
 	void UpdateATTRtoAttribute(std::int64_t key);
 
+	// The attributes of the feature model of one record, made again from its ATTR field. The
+	// associations of the record are left as they are.
+	void RebuildAttributes(R_FeatureRecord* fr);
+	void RebuildAttributes(R_InformationRecord* ir);
+
 	Version GetVersion() const;
 
 private:

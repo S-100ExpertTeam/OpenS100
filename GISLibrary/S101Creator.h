@@ -64,6 +64,23 @@ public:
 	ATTR* AddComplexAttribute(R_InformationRecord* information, ATTR* parentATTR, std::string code);
 	ATTR* AddComplexAttribute(R_InformationRecord* information, ATTR* parentATTR, std::wstring code);
 
+	// The value of a simple attribute. An enumeration takes the code or the label of a listed
+	// value, a boolean 1, 0, true or false, an integer or a real a number. An empty value is
+	// taken as it is (unknown). False, and nothing changed, when the value does not fit or the
+	// attribute is a complex one.
+	bool SetAttributeValue(ATTR* attr, const std::wstring& value);
+
+	// Takes the attribute out of the record, with everything under it. The attributes left are
+	// renumbered: PAIX to where the parents now are, ATIX of the later ones of the same code
+	// under the same parent.
+	bool DeleteAttribute(R_FeatureRecord* feature, ATTR* attr);
+	bool DeleteAttribute(R_InformationRecord* information, ATTR* attr);
+
+	// After the attributes of a record were changed: the attributes of the feature model, which
+	// the portrayal and the pick report read, are made again from the record.
+	void Refresh(R_FeatureRecord* feature);
+	void Refresh(R_InformationRecord* information);
+
 	SGeometry* SetGeometry(R_FeatureRecord* feature, SGeometryType type, unsigned char* value, int size);
 	SGeometry* SetPointGeometry(R_FeatureRecord* feature, unsigned char* value, int size);
 	SGeometry* SetMultiPointGeometry(R_FeatureRecord* feature, unsigned char* value, int size);

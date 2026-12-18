@@ -4912,6 +4912,38 @@ void S101Cell::UpdateATTRtoAttribute(std::int64_t key)
 	AddATTRtoAttribute(key);
 }
 
+void S101Cell::RebuildAttributes(R_FeatureRecord* fr)
+{
+	if (fr == nullptr)
+	{
+		return;
+	}
+
+	for (auto attribute : fr->attributes)
+	{
+		delete attribute;
+	}
+	fr->attributes.clear();
+
+	FeatureAttrToAttribute(fr);
+}
+
+void S101Cell::RebuildAttributes(R_InformationRecord* ir)
+{
+	if (ir == nullptr)
+	{
+		return;
+	}
+
+	for (auto attribute : ir->attributes)
+	{
+		delete attribute;
+	}
+	ir->attributes.clear();
+
+	InformationAttrToAttribute(ir);
+}
+
 // Whether an attribute is left out of the model because its parent was: the parent (PAIX, counted
 // from 1 in the list of the record) is not in the feature catalogue, or is not in the list. An
 // attribute that is left out keeps its place in the list as a null, for the PAIX of the attributes
