@@ -183,7 +183,10 @@ bool S101Creator::DeleteFeature(int rcid)
 	auto featureRecord = enc->GetFeatureRecord(key);
 	if (featureRecord)
 	{
+		// The spatial records of the feature go with it, where no other feature uses them.
+		const auto spatialRecords = enc->SpatialRecordsOf(featureRecord);
 		enc->RemoveFeatureRecord(key);
+		enc->RemoveUnusedSpatialRecords(spatialRecords);
 
 		auto vecFeature = enc->GetVecFeature();
 		for (auto i = vecFeature.begin(); i != vecFeature.end(); i++)

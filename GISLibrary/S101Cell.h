@@ -423,6 +423,13 @@ public:
 	void RebuildAttributes(R_InformationRecord* ir);
 	// Likewise the associations, from the FASC and INAS fields.
 	void RebuildAssociations(R_FeatureRecord* fr);
+	// The geometry of a feature, made again from the spatial records it refers to.
+	void RebuildGeometry(R_FeatureRecord* fr);
+	// Takes out the spatial records in `names` that no feature uses any more, directly or through
+	// a curve, a composite curve or a surface. The number taken out.
+	int RemoveUnusedSpatialRecords(const std::vector<std::int64_t>& names);
+	// The spatial records a feature is made of, down to the points its curves begin and end at.
+	std::vector<std::int64_t> SpatialRecordsOf(R_FeatureRecord* fr);
 	void RebuildAssociations(R_InformationRecord* ir);
 
 	Version GetVersion() const;

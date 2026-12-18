@@ -69,6 +69,7 @@
 #include <sstream> 
 #include <iomanip>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <algorithm>
 #include <string>
@@ -4926,6 +4927,146 @@ void S101Cell::RebuildAttributes(R_FeatureRecord* fr)
 	fr->attributes.clear();
 
 	FeatureAttrToAttribute(fr);
+}
+
+void S101Cell::RebuildGeometry(R_FeatureRecord* fr)
+{
+	if (fr == nullptr || fr->m_spas.empty())
+	{
+		return;
+	}
+
+	const auto rcnm = fr->GetSPASRCNM();
+	if (rcnm == 110)
+	{
+		MakePointData(fr);
+	}
+	else if (rcnm == 115)
+	{
+		MakeSoundingData(fr);
+	}
+	else if (rcnm == 120 || rcnm == 125)
+	{
+		MakeLineData(fr);
+	}
+	else if (rcnm == 130)
+	{
+		MakeAreaData(fr);
+	}
+
+	GetFullMaskData(fr);
+}
+
+namespace
+{
+	// `name` and every spatial record it is made of, into `names`.
+	void CollectSpatialRecords(S101Cell* cell, RecordName name, std::unordered_set<std::int64_t>& names)
+	{
+		if (!names.insert(name.GetName()).second)
+		{
+			return;
+		}
+
+		if (name.RCNM == 120)
+		{
+			if (auto curve = cell->GetCurveRecord(name.GetName()); curve && curve->m_ptas)
+			{
+				for (auto end : curve->m_ptas->m_arr)
+				{
+					CollectSpatialRecords(cell, end->m_name, names);
+				}
+			}
+		}
+		else if (name.RCNM == 125)
+		{
+			if (auto composite = cell->GetCompositeCurveRecord(name.GetName()))
+			{
+				for (auto field : composite->m_cuco)
+				{
+					for (auto part : field->m_arr)
+					{
+						CollectSpatialRecords(cell, part->m_name, names);
+					}
+				}
+			}
+		}
+		else if (name.RCNM == 130)
+		{
+			if (auto surface = cell->GetSurfaceRecord(name.GetName()))
+			{
+				for (auto field : surface->m_rias)
+				{
+					for (auto ring : field->m_arr)
+					{
+						CollectSpatialRecords(cell, ring->m_name, names);
+					}
+				}
+			}
+		}
+	}
+
+	template <typename RecordT>
+	bool TakeOut(s100::RecordMap<RecordT>& map, std::vector<RecordT*>& records, std::int64_t key)
+	{
+		RecordT* record = nullptr;
+		if (!s100::Lookup(map, key, record))
+		{
+			return false;
+		}
+		map.erase(key);
+		records.erase(std::remove(records.begin(), records.end(), record), records.end());
+		delete record;
+		return true;
+	}
+}
+
+std::vector<std::int64_t> S101Cell::SpatialRecordsOf(R_FeatureRecord* fr)
+{
+	std::unordered_set<std::int64_t> names;
+	if (fr)
+	{
+		for (auto field : fr->m_spas)
+		{
+			for (auto spas : field->m_arr)
+			{
+				CollectSpatialRecords(this, spas->m_name, names);
+			}
+		}
+	}
+	return { names.begin(), names.end() };
+}
+
+int S101Cell::RemoveUnusedSpatialRecords(const std::vector<std::int64_t>& names)
+{
+	std::unordered_set<std::int64_t> used;
+	for (auto feature : vecFeature)
+	{
+		for (auto field : feature->m_spas)
+		{
+			for (auto spas : field->m_arr)
+			{
+				CollectSpatialRecords(this, spas->m_name, used);
+			}
+		}
+	}
+
+	int removed = 0;
+	for (auto key : names)
+	{
+		if (used.count(key))
+		{
+			continue;
+		}
+		switch (RecordName(key).RCNM)
+		{
+		case 110: removed += TakeOut(m_ptMap, vecPoint, key); break;
+		case 115: removed += TakeOut(m_mpMap, vecMultiPoint, key); break;
+		case 120: removed += TakeOut(m_curMap, vecCurve, key); break;
+		case 125: removed += TakeOut(m_comMap, vecComposite, key); break;
+		case 130: removed += TakeOut(m_surMap, vecSurface, key); break;
+		}
+	}
+	return removed;
 }
 
 void S101Cell::RebuildAssociations(R_FeatureRecord* fr)
