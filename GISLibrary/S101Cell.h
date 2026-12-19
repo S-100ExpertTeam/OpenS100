@@ -54,6 +54,26 @@ struct SPAS;
 
 // Class for saving 000 information.
 // Base and Update save
+// What applying an update dataset did.
+struct S101UpdateReport
+{
+	bool applied = false;
+	// Why not, in English, when `applied` is false.
+	std::string message;
+	// Edition and update number the cell has now.
+	int edition = 0;
+	int updateNumber = 0;
+	// Records put in, taken out and changed.
+	int inserted = 0;
+	int deleted = 0;
+	int modified = 0;
+	// Records the update names that could not be done: an insert of a record that is there, a
+	// delete or modify of one that is not.
+	int skipped = 0;
+	// Likewise the parts of modified records (attributes, associations, masks ...).
+	int missedParts = 0;
+};
+
 class S101Cell : public S100SpatialObject
 {
 public:
@@ -310,6 +330,17 @@ public:
 	int GetMetaCount_SurfaceRecord();
 	int GetMetaCount_FeatureTypeRecord();
 	bool Check();
+	// An update dataset (application profile 2: the ".001", ".002" ... files of a cell) put into
+	// this base cell: its records are inserted, deleted and modified as each one says, and the
+	// feature model is made again. The update must be the next one of the cell (same edition,
+	// update number one more) or nothing is done; `message` then says why.
+	S101UpdateReport ApplyUpdate(S101Cell& update);
+	// Likewise from a file.
+	S101UpdateReport ApplyUpdateFile(const std::wstring& path);
+	// The update files next to a base file, in order: ".001", ".002" ... as far as they go on
+	// without a gap.
+	static std::vector<std::wstring> FindUpdateFiles(const std::wstring& basePath);
+	// Applies `cell`, which this cell owns from then on.
 	bool Update(S101Cell* cell);
 
 	int GetCMFX();
@@ -321,23 +352,6 @@ public:
 	void SetAllCode();
 
 private:
-	bool UpdateDsgirRecord(S101Cell* cell);
-	bool UpdateAttrField(std::list<F_ATTR*> Update, F_CodeWithNumericCode* atcs);
-	bool UpdateInasField(std::list<F_INAS*> Update, F_CodeWithNumericCode* atcs);
-
-	// Function for adding S-101 update function.
-	bool UpdateInfMapRecord(S101Cell* cell);
-	bool UpdateAttrRecord(std::list<F_ATTR*> Update, std::list<F_ATTR*> Base); // To increase utilization, change parameters.
-	bool UpdateINASRecord(std::list<F_INAS*> Update, std::list<F_INAS*> Base);
-
-	bool UpdateC2ILRecord(std::list<F_C2IL*> update, std::list<F_C2IL*> base, F_COCC* updatemission);
-	bool UpdateC3ILRecord(std::list<F_C3IL*> update, std::list<F_C3IL*> base);
-	bool UpdatePtMapRecord(S101Cell* cell);
-	bool UpdateMpMapRecord(S101Cell* cell);
-	bool UpdateCurMapRecord(S101Cell* cell);
-	bool UpdateComMapRecord(S101Cell* cell);
-	bool UpdateSurMapRecord(S101Cell* cell);
-	bool UpdateFeaMapRecord(S101Cell* cell);
 
 	void InitCurveSuppression();
 

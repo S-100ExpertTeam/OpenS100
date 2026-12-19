@@ -543,6 +543,9 @@
     <ClCompile Include="XyzReader.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="S101CellUpdate.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="S101Creator.cpp">
       <Filter>S101</Filter>
     </ClCompile>

@@ -105,8 +105,12 @@ bool F_DSID::WriteField(s100::io::BinaryWriter* file)
 	s100::iso8211::WriteUtf8Unit(file, m_dslg);
 	s100::iso8211::WriteUtf8Unit(file, m_dsab);
 	s100::iso8211::WriteUtf8Unit(file, m_dsed);
-	file->Write(&m_dstc[0], 1);
-	file->Write(&m_dstc[1], 1);
+	// As many topic categories as the dataset has: none is allowed, and the length of the field
+	// counts them.
+	for (auto& category : m_dstc)
+	{
+		file->Write(&category, 1);
+	}
 
 	file->Write(&NonPrintableCharacter::fieldTerminator, 1);
 

@@ -102,6 +102,7 @@
     <ClCompile Include="S101CreatorTest.cpp" />
     <ClCompile Include="S101CreatorGeometryTest.cpp" />
     <ClCompile Include="S101CreatorSoundingTextTest.cpp" />
+    <ClCompile Include="S101UpdateTest.cpp" />
     <ClCompile Include="S101VertexEditorTest.cpp" />
     <ClCompile Include="S10XGMLTest.cpp" />
     <ClCompile Include="ChartMeasureTest.cpp" />
