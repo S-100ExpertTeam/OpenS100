@@ -115,7 +115,9 @@ int HostFeatureGetAssociatedFeatureIDs(lua_State *l)
 	auto associationCode = ls->pop<std::string>();
 	auto featureID = ls->pop<std::string>();
 
-	ls->push(hd_get_feature_associated_feature_ids(featureID, associationCode, roleCode));
+	// A rule that asks without a role means every role: the role comes as nil.
+	ls->push(hd_get_feature_associated_feature_ids(featureID, associationCode,
+		roleCode.empty() ? std::optional<std::string>() : std::optional<std::string>(roleCode)));
 
 	return 1;
 }
@@ -128,7 +130,9 @@ int HostFeatureGetAssociatedInformationIDs(lua_State *l)
 	auto associationCode = ls->pop<std::string>();
 	auto featureID = ls->pop<std::string>();
 
-	ls->push(hd_get_feature_associated_information_ids(featureID, associationCode, roleCode));
+	// A rule that asks without a role means every role: the role comes as nil.
+	ls->push(hd_get_feature_associated_information_ids(featureID, associationCode,
+		roleCode.empty() ? std::optional<std::string>() : std::optional<std::string>(roleCode)));
 
 	return 1;
 }

@@ -2,6 +2,7 @@
 #include "../GeoMetryLibrary/TextCodec.h"
 #include "S101Creator.h"
 #include "S101Cell.h"
+#include "S101VertexEditor.h"
 #include "S100Layer.h"
 #include "R_FeatureRecord.h"
 #include "R_InformationRecord.h"
@@ -2227,4 +2228,157 @@ bool S101Creator::ChangeFeatureType(R_FeatureRecord* feature, const std::wstring
 	feature->SetCode(code);
 	Refresh(feature);
 	return true;
+}
+
+// ---- soundings and text placements ----
+
+namespace
+{
+	const wchar_t* const TextPlacementCode = L"TextPlacement";
+	const wchar_t* const TextAssociationCode = L"TextAssociation";
+}
+
+R_FeatureRecord* S101Creator::AddSoundings(const std::vector<Position>& positions)
+{
+	if (enc == nullptr || positions.empty())
+	{
+		return nullptr;
+	}
+
+	auto feature = AddFeature(std::wstring(L"Sounding"));
+	if (feature == nullptr)
+	{
+		return nullptr;
+	}
+	if (!SetMultiPointGeometry(feature, positions))
+	{
+		DeleteFeature(feature->GetRCID());
+		return nullptr;
+	}
+	Refresh(feature);
+	return feature;
+}
+
+R_FeatureRecord* S101Creator::GetTextPlacement(R_FeatureRecord* feature)
+{
+	if (feature == nullptr || enc == nullptr)
+	{
+		return nullptr;
+	}
+	const std::wstring wanted(TextPlacementCode);
+	for (auto fasc : feature->m_fasc)
+	{
+		auto other = enc->GetFeatureRecord(fasc->m_name.GetName());
+		if (other && other != feature && std::wstring(enc->m_dsgir.GetFeatureCode(other->GetNumericCode())) == wanted)
+		{
+			return other;
+		}
+	}
+	return nullptr;
+}
+
+bool S101Creator::CanAddTextPlacement(R_FeatureRecord* feature)
+{
+	if (feature == nullptr || enc == nullptr || fc == nullptr || feature->m_spas.empty()
+		|| GetTextPlacement(feature) != nullptr)
+	{
+		return false;
+	}
+
+	// The type of the feature binds the text association to a TextPlacement.
+	const std::wstring code(enc->m_dsgir.GetFeatureCode(feature->GetNumericCode()));
+	auto type = fc->GetFeatureType(code);
+	if (type == nullptr || code == TextPlacementCode || fc->GetFeatureType(std::wstring(TextPlacementCode)) == nullptr)
+	{
+		return false;
+	}
+	for (auto binding : type->GetFeatureBindingPointer())
+	{
+		if (binding->GetAssociationW() != TextAssociationCode)
+		{
+			continue;
+		}
+		if (Names(fc->AdmittedFeatureTypes(binding), std::string("TextPlacement")))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+R_FeatureRecord* S101Creator::AddTextPlacement(R_FeatureRecord* feature, const Position* at, int textType)
+{
+	if (!CanAddTextPlacement(feature))
+	{
+		return nullptr;
+	}
+
+	Position position;
+	if (at)
+	{
+		position = *at;
+	}
+	else
+	{
+		// Where the feature is: its point, or the middle of its vertices.
+		const auto vertices = S101VertexEditor(enc).Vertices(feature);
+		if (vertices.empty())
+		{
+			return nullptr;
+		}
+		for (const auto& vertex : vertices)
+		{
+			position.lon += vertex.lon;
+			position.lat += vertex.lat;
+		}
+		position.lon /= (double)vertices.size();
+		position.lat /= (double)vertices.size();
+	}
+
+	auto text = AddFeature(std::wstring(TextPlacementCode));
+	if (text == nullptr)
+	{
+		return nullptr;
+	}
+
+	AssociationChoice choice;
+	bool found = false;
+	if (SetPointGeometry(text, position))
+	{
+		for (const auto& candidate : GetAssociationChoices(feature, text))
+		{
+			if (candidate.association == TextAssociationCode)
+			{
+				choice = candidate;
+				found = true;
+				break;
+			}
+		}
+	}
+	if (!found || AddFeatureAssociation(feature, text, choice) == nullptr)
+	{
+		DeleteFeature(text->GetRCID());
+		return nullptr;
+	}
+
+	// The other end of the association, where the catalogue has one.
+	AssociationChoice back;
+	if (GetReturnChoice(feature, text, choice, back))
+	{
+		AddFeatureAssociation(text, feature, back);
+	}
+
+	// A new feature has its mandatory attributes already, without a value.
+	const auto present = text->GetRootAttributes(enc->m_dsgir.GetAttributeCode(std::wstring(L"textType")));
+	if (present.empty())
+	{
+		AddSimpleAttribute(text, std::wstring(L"textType"), std::to_wstring(textType));
+	}
+	else
+	{
+		SetAttributeValue(present.front(), std::to_wstring(textType));
+	}
+	Refresh(text);
+	Refresh(feature);
+	return text;
 }

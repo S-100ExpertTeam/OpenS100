@@ -647,6 +647,7 @@
     <ClCompile Include="S100Utilities.cpp" />
     <ClCompile Include="S101Creator.cpp" />
     <ClCompile Include="S101VertexEditor.cpp" />
+    <ClCompile Include="XyzReader.cpp" />
     <ClCompile Include="S101LuaScriptingReference.cpp" />
     <ClCompile Include="SAbstractCurve.cpp" />
     <ClCompile Include="SCommonFuction.cpp" />
@@ -1044,6 +1045,7 @@
     <ClInclude Include="S100Utilities.h" />
     <ClInclude Include="S101Creator.h" />
     <ClInclude Include="S101VertexEditor.h" />
+    <ClInclude Include="XyzReader.h" />
     <ClInclude Include="S101LuaScriptingReference.h" />
     <ClInclude Include="SAbstractCurve.h" />
     <ClInclude Include="SCommonFuction.h" />

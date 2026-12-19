@@ -165,6 +165,22 @@ public:
 	// taken out. False when the type is unknown, abstract, or may not have the geometry.
 	bool ChangeFeatureType(R_FeatureRecord* feature, const std::wstring& code);
 
+	// A Sounding feature of the positions and their depths (a multi point). Null when there
+	// are none, one is off the earth, or the catalogue has no such type.
+	R_FeatureRecord* AddSoundings(const std::vector<Position>& positions);
+
+	// A TextPlacement feature for the feature: where its name is written. It is put at `at`,
+	// or, without one, where the feature is (a point feature) or in the middle of its
+	// vertices, and the feature gets the text association to it; `textType` is its attribute
+	// of that name (1: the name of the feature, 2: its description). Null when the feature has
+	// no geometry, has a text placement already, or the catalogue does not let its type have
+	// one.
+	R_FeatureRecord* AddTextPlacement(R_FeatureRecord* feature, const Position* at = nullptr, int textType = 1);
+	// The TextPlacement feature the feature has the text association to, or null.
+	R_FeatureRecord* GetTextPlacement(R_FeatureRecord* feature);
+	// Whether AddTextPlacement would make one.
+	bool CanAddTextPlacement(R_FeatureRecord* feature);
+
 	// An object identifier no feature of the cell has: the agency of the cell's features (280
 	// in an empty cell) and the number after the highest one.
 	F_FOID NewFeatureObjectIdentifier();
