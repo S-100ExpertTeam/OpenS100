@@ -20,6 +20,15 @@
 #include "F_C2IL.h"
 #include "F_CUCO.h"
 #include "F_RIAS.h"
+#include "F_C2IT.h"
+#include "F_PRID.h"
+#include "F_CRID.h"
+#include "F_SRID.h"
+#include "F_MRID.h"
+#include "F_FOID.h"
+#include "F_INAS.h"
+#include "../FeatureCatalog/SpatialPrimitiveType.h"
+#include "../FeatureCatalog/FeatureType.h"
 #include "F_FASC.h"
 #include "C2IL.h"
 #include "PTAS.h"
@@ -34,6 +43,9 @@
 #include "../FeatureCatalog/FeatureCatalogue.h"
 
 #include <set>
+#include <algorithm>
+#include <cmath>
+#include <utility>
 
 S101Creator::S101Creator(S101Cell* enc)
 {
@@ -124,8 +136,8 @@ R_FeatureRecord* S101Creator::AddFeature(std::wstring code)
 		featureRecord->m_frid = FRID;
 
 		// FOID
-		F_FOID FOID(280, 1, 1);
-		featureRecord->m_foid = FOID;
+		featureRecord->m_foid = NewFeatureObjectIdentifier();
+		featureRecord->SetCode(code);
 		
 		AddDefaultChildAttributes(featureRecord);
 
@@ -139,14 +151,7 @@ R_FeatureRecord* S101Creator::AddFeature(std::wstring code)
 
 R_FeatureRecord* S101Creator::AddFeature(R_FeatureRecord* feature)
 {
-	if (feature) {
-		auto newFeatureRecord = new R_FeatureRecord(*feature);
-
-		auto newRecordName = NewFeatureRecordName();
-		newFeatureRecord->SetRCID(newRecordName.RCID);
-	}
-
-	return feature;
+	return CopyFeature(feature);
 }
 
 R_InformationRecord* S101Creator::AddInformation(std::string code)
@@ -167,6 +172,7 @@ R_InformationRecord* S101Creator::AddInformation(std::wstring code)
 		int NFTC = enc->m_dsgir.GetInformationTypeCode(code);
 		F_IRID IRID(recordName, NFTC);
 		informationRecord->m_irid = IRID;
+		informationRecord->SetCode(code);
 
 		enc->InsertInformationRecord(IRID.m_name.GetName(), informationRecord);
 
@@ -1759,5 +1765,466 @@ bool S101Creator::DeleteInformation(int rcid)
 	}
 
 	enc->RemoveInformationRecord((std::int64_t)key);
+	return true;
+}
+
+// ---- new features: geometry from positions ----
+
+namespace
+{
+	template <typename FieldT>
+	void DeleteAll(std::list<FieldT*>& fields)
+	{
+		for (auto field : fields)
+		{
+			delete field;
+		}
+		fields.clear();
+	}
+
+	// Twice the area of a ring of positions: positive when it runs counter-clockwise.
+	double SignedArea(const std::vector<S101Creator::Position>& ring)
+	{
+		double area = 0;
+		for (size_t i = 0; i < ring.size(); i++)
+		{
+			const auto& a = ring[i];
+			const auto& b = ring[(i + 1) % ring.size()];
+			area += a.lon * b.lat - b.lon * a.lat;
+		}
+		return area;
+	}
+}
+
+F_FOID S101Creator::NewFeatureObjectIdentifier()
+{
+	int agency = 0;
+	for (auto feature : enc->GetVecFeature())
+	{
+		if (feature->m_foid.AGEN != 0)
+		{
+			agency = feature->m_foid.AGEN;
+			break;
+		}
+	}
+	if (agency == 0)
+	{
+		agency = 280;
+	}
+
+	int highest = 0;
+	for (auto feature : enc->GetVecFeature())
+	{
+		if (feature->m_foid.AGEN == agency && feature->m_foid.FIDN > highest)
+		{
+			highest = feature->m_foid.FIDN;
+		}
+	}
+	return F_FOID(agency, highest + 1, 1);
+}
+
+bool S101Creator::IsPrimitivePermitted(const std::wstring& featureCode, SpatialPrimitiveType primitive)
+{
+	auto type = fc ? fc->GetFeatureType(featureCode) : nullptr;
+	if (type == nullptr)
+	{
+		return false;
+	}
+	const auto& permitted = type->GetPermittedPrimitivesPointer();
+	return std::find(permitted.begin(), permitted.end(), primitive) != permitted.end();
+}
+
+std::vector<std::wstring> S101Creator::GetFeatureTypesOf(SpatialPrimitiveType primitive)
+{
+	std::vector<std::wstring> codes;
+	if (fc)
+	{
+		for (auto type : fc->GetFeatureTypes()->GetVecFeatureType())
+		{
+			if (!type->GetIsAbstract() && IsPrimitivePermitted(type->GetCodeAsWString(), primitive))
+			{
+				codes.push_back(type->GetCodeAsWString());
+			}
+		}
+	}
+	return codes;
+}
+
+bool S101Creator::PermitsGeometry(R_FeatureRecord* feature, SpatialPrimitiveType primitive)
+{
+	if (feature == nullptr || enc == nullptr)
+	{
+		return false;
+	}
+	return IsPrimitivePermitted(std::wstring(enc->m_dsgir.GetFeatureCode(feature->GetNumericCode())), primitive);
+}
+
+bool S101Creator::ToCoordinate(const Position& position, int& x, int& y)
+{
+	if (!std::isfinite(position.lon) || !std::isfinite(position.lat)
+		|| position.lon < -180 || position.lon > 180 || position.lat < -90 || position.lat > 90)
+	{
+		return false;
+	}
+	x = (int)std::llround(position.lon * enc->GetCMFX());
+	y = (int)std::llround(position.lat * enc->GetCMFY());
+	return true;
+}
+
+// The point record at the coordinates: one of the cell, or a new one.
+R_PointRecord* S101Creator::PointRecordAt(int x, int y)
+{
+	for (auto record : enc->GetVecPoint())
+	{
+		if (record->m_c2it && record->m_c2it->m_xcoo == x && record->m_c2it->m_ycoo == y)
+		{
+			return record;
+		}
+	}
+
+	auto record = new R_PointRecord();
+	record->m_prid = F_PRID(NewPointRecordName());
+	record->SetC2IT(x, y);
+	enc->InsertRecord(record);
+	return record;
+}
+
+// A curve record through the positions, or null when they are not a line. A ring is closed
+// here and turned the way asked for.
+R_CurveRecord* S101Creator::NewCurveRecord(const std::vector<Position>& positions, bool ring, bool clockwise)
+{
+	std::vector<std::pair<int, int>> points;
+	for (const auto& position : positions)
+	{
+		int x = 0;
+		int y = 0;
+		if (!ToCoordinate(position, x, y))
+		{
+			return nullptr;
+		}
+		if (points.empty() || points.back() != std::make_pair(x, y))
+		{
+			points.emplace_back(x, y);
+		}
+	}
+
+	if (ring)
+	{
+		if (points.size() > 1 && points.front() == points.back())
+		{
+			points.pop_back();
+		}
+		if (points.size() < 3)
+		{
+			return nullptr;
+		}
+		if ((SignedArea(positions) < 0) != clockwise)
+		{
+			std::reverse(points.begin(), points.end());
+		}
+		points.push_back(points.front());
+	}
+	else if (points.size() < 2)
+	{
+		return nullptr;
+	}
+
+	auto begin = PointRecordAt(points.front().first, points.front().second);
+	auto end = PointRecordAt(points.back().first, points.back().second);
+
+	auto record = new R_CurveRecord();
+	record->m_crid = F_CRID(NewCurveRecordName());
+	record->m_ptas = new F_PTAS();
+	if (begin == end)
+	{
+		auto ptas = new PTAS();
+		ptas->m_name = begin->GetRecordName();
+		ptas->m_topi = 3;   // begins and ends there
+		record->m_ptas->m_arr.push_back(ptas);
+	}
+	else
+	{
+		auto first = new PTAS();
+		first->m_name = begin->GetRecordName();
+		first->m_topi = 1;
+		record->m_ptas->m_arr.push_back(first);
+
+		auto last = new PTAS();
+		last->m_name = end->GetRecordName();
+		last->m_topi = 2;
+		record->m_ptas->m_arr.push_back(last);
+	}
+	record->m_segh = new F_SEGH();
+
+	if (points.size() > 2)
+	{
+		auto field = new F_C2IL();
+		for (size_t i = 1; i + 1 < points.size(); i++)
+		{
+			auto c2il = new C2IL();
+			c2il->m_xcoo = points[i].first;
+			c2il->m_ycoo = points[i].second;
+			field->m_arr.push_back(c2il);
+		}
+		record->m_c2il.push_back(field);
+	}
+
+	enc->InsertRecord(record);
+	return record;
+}
+
+// The feature is made of the record from now on; what it was made of goes where unused.
+void S101Creator::ReplaceGeometry(R_FeatureRecord* feature, R_VectorRecord* record)
+{
+	const auto before = enc->SpatialRecordsOf(feature);
+	DeleteAll(feature->m_spas);
+	feature->SetVectorRecord(record);
+	enc->RemoveUnusedSpatialRecords(before);
+	enc->RebuildGeometry(feature);
+}
+
+bool S101Creator::SetPointGeometry(R_FeatureRecord* feature, const Position& position)
+{
+	int x = 0;
+	int y = 0;
+	if (!PermitsGeometry(feature, SpatialPrimitiveType::point) || !ToCoordinate(position, x, y))
+	{
+		return false;
+	}
+
+	// A point feature has a point record of its own: moving it does not move another feature.
+	auto record = new R_PointRecord();
+	record->m_prid = F_PRID(NewPointRecordName());
+	record->SetC2IT(x, y);
+	enc->InsertRecord(record);
+
+	ReplaceGeometry(feature, record);
+	return true;
+}
+
+bool S101Creator::SetMultiPointGeometry(R_FeatureRecord* feature, const std::vector<Position>& positions)
+{
+	if (!PermitsGeometry(feature, SpatialPrimitiveType::pointSet) || positions.empty())
+	{
+		return false;
+	}
+
+	std::vector<std::pair<int, int>> points;
+	for (const auto& position : positions)
+	{
+		int x = 0;
+		int y = 0;
+		if (!ToCoordinate(position, x, y) || !std::isfinite(position.depth))
+		{
+			return false;
+		}
+		points.emplace_back(x, y);
+	}
+
+	auto record = new R_MultiPointRecord();
+	record->m_mrid = F_MRID(NewMultiPointRecordName());
+	for (size_t i = 0; i < positions.size(); i++)
+	{
+		record->InsertC3IL(points[i].first, points[i].second, (int)std::llround(positions[i].depth * enc->GetCMFZ()));
+	}
+	enc->InsertRecord(record);
+
+	ReplaceGeometry(feature, record);
+	return true;
+}
+
+bool S101Creator::SetCurveGeometry(R_FeatureRecord* feature, const std::vector<Position>& positions)
+{
+	if (!PermitsGeometry(feature, SpatialPrimitiveType::curve))
+	{
+		return false;
+	}
+	auto record = NewCurveRecord(positions, false, false);
+	if (record == nullptr)
+	{
+		return false;
+	}
+	ReplaceGeometry(feature, record);
+	return true;
+}
+
+bool S101Creator::SetSurfaceGeometry(R_FeatureRecord* feature, const std::vector<Position>& exterior,
+	const std::vector<std::vector<Position>>& holes)
+{
+	if (!PermitsGeometry(feature, SpatialPrimitiveType::surface))
+	{
+		return false;
+	}
+
+	std::vector<R_CurveRecord*> rings;
+	rings.push_back(NewCurveRecord(exterior, true, true));
+	for (const auto& hole : holes)
+	{
+		rings.push_back(rings.back() ? NewCurveRecord(hole, true, false) : nullptr);
+	}
+	if (std::find(rings.begin(), rings.end(), nullptr) != rings.end())
+	{
+		// The rings made so far are of no feature: taken out again.
+		std::vector<std::int64_t> made;
+		for (auto ring : rings)
+		{
+			if (ring)
+			{
+				made.push_back(ring->GetRecordName().GetName());
+				for (auto end : ring->m_ptas->m_arr)
+				{
+					made.push_back(end->m_name.GetName());
+				}
+			}
+		}
+		enc->RemoveUnusedSpatialRecords(made);
+		return false;
+	}
+
+	auto record = new R_SurfaceRecord();
+	record->m_srid = F_SRID(NewSurfaceRecordName());
+	auto field = new F_RIAS();
+	for (size_t i = 0; i < rings.size(); i++)
+	{
+		auto rias = new RIAS();
+		rias->m_name = rings[i]->GetRecordName();
+		rias->m_ornt = 1;
+		rias->m_usag = i == 0 ? 1 : 2;
+		rias->m_raui = 1;
+		field->m_arr.push_back(rias);
+	}
+	record->m_rias.push_back(field);
+	enc->InsertRecord(record);
+
+	ReplaceGeometry(feature, record);
+	return true;
+}
+
+bool S101Creator::AddHole(R_FeatureRecord* feature, const std::vector<Position>& ring)
+{
+	if (feature == nullptr || enc == nullptr || feature->m_spas.empty() || feature->GetSPASRCNM() != 130)
+	{
+		return false;
+	}
+	auto surface = enc->GetSurfaceRecord(feature->GetSPAS()->m_name.GetName());
+	if (surface == nullptr || surface->m_rias.empty())
+	{
+		return false;
+	}
+
+	auto curve = NewCurveRecord(ring, true, false);
+	if (curve == nullptr)
+	{
+		return false;
+	}
+
+	auto rias = new RIAS();
+	rias->m_name = curve->GetRecordName();
+	rias->m_ornt = 1;
+	rias->m_usag = 2;
+	rias->m_raui = 1;
+	surface->m_rias.back()->m_arr.push_back(rias);
+
+	// The surface may be that of other features too.
+	for (auto other : enc->GetVecFeature())
+	{
+		if (!other->m_spas.empty() && other->GetSPAS() && other->GetSPAS()->m_name.GetName() == surface->GetRecordName().GetName())
+		{
+			enc->RebuildGeometry(other);
+		}
+	}
+	return true;
+}
+
+R_FeatureRecord* S101Creator::CopyFeature(R_FeatureRecord* feature)
+{
+	if (feature == nullptr || enc == nullptr)
+	{
+		return nullptr;
+	}
+
+	auto copy = new R_FeatureRecord();
+	copy->m_frid = feature->m_frid;
+	copy->m_frid.m_name = NewFeatureRecordName();
+	copy->m_frid.m_rver = 1;
+	copy->m_foid = NewFeatureObjectIdentifier();
+	copy->SetCode(std::wstring(enc->m_dsgir.GetFeatureCode(feature->GetNumericCode())));
+
+	for (auto field : feature->m_attr)
+	{
+		copy->m_attr.push_back(new F_ATTR(*field));
+	}
+	for (auto field : feature->m_inas)
+	{
+		copy->m_inas.push_back(new F_INAS(*field));
+	}
+	for (auto field : feature->m_spas)
+	{
+		copy->m_spas.push_back(new F_SPAS(*field));
+	}
+	for (auto field : feature->m_mask)
+	{
+		copy->m_mask.push_back(new F_MASK(*field));
+	}
+
+	enc->InsertFeatureRecord(copy->m_frid.m_name.GetName(), copy);
+	Refresh(copy);
+	enc->RebuildGeometry(copy);
+	return copy;
+}
+
+bool S101Creator::ChangeFeatureType(R_FeatureRecord* feature, const std::wstring& code)
+{
+	auto type = fc ? fc->GetFeatureType(code) : nullptr;
+	if (feature == nullptr || enc == nullptr || type == nullptr || type->GetIsAbstract())
+	{
+		return false;
+	}
+
+	SpatialPrimitiveType primitive = SpatialPrimitiveType::noGeometry;
+	if (!feature->m_spas.empty())
+	{
+		switch (feature->GetSPASRCNM())
+		{
+		case 110: primitive = SpatialPrimitiveType::point; break;
+		case 115: primitive = SpatialPrimitiveType::pointSet; break;
+		case 120:
+		case 125: primitive = SpatialPrimitiveType::curve; break;
+		case 130: primitive = SpatialPrimitiveType::surface; break;
+		}
+	}
+	if (!IsPrimitivePermitted(code, primitive))
+	{
+		return false;
+	}
+
+	// The attributes at the top that the new type does not bind go, with what is under them.
+	for (bool removed = true; removed; )
+	{
+		removed = false;
+		for (auto attr : feature->GetRootAttributes())
+		{
+			const std::wstring attributeCode(enc->m_dsgir.GetAttributeCode(attr->m_natc));
+			bool bound = false;
+			for (auto binding : type->GetAttributeBindingPointer())
+			{
+				if (binding->GetAttributeCodeW() == attributeCode)
+				{
+					bound = true;
+					break;
+				}
+			}
+			if (!bound)
+			{
+				DeleteAttribute(feature, attr);
+				removed = true;
+				break;
+			}
+		}
+	}
+
+	feature->m_frid.m_nftc = enc->m_dsgir.GetFeatureTypeCode(code);
+	feature->SetCode(code);
+	Refresh(feature);
 	return true;
 }

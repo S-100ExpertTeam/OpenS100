@@ -4955,6 +4955,9 @@ void S101Cell::RebuildGeometry(R_FeatureRecord* fr)
 	}
 
 	GetFullMaskData(fr);
+
+	// The layer is drawn where its features are: its extent follows them.
+	ReMBR();
 }
 
 namespace

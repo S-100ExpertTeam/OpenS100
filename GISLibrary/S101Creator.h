@@ -9,6 +9,8 @@
 using namespace GISLibrary;
 
 class F_FASC;
+class F_FOID;
+enum class SpatialPrimitiveType;
 class F_INAS;
 
 class S101Creator
@@ -126,6 +128,47 @@ public:
 	// Takes an information record out of the cell, with every association that points at it.
 	bool DeleteInformation(int rcid);
 
+	// ---- new features: geometry from positions ----
+
+	// A position in degrees; the depth is that of a sounding (a point of a multi point).
+	struct Position
+	{
+		double lon = 0;
+		double lat = 0;
+		double depth = 0;
+	};
+
+	// Whether the feature catalogue lets a feature of the type have such a geometry
+	// (SpatialPrimitiveType::noGeometry: none).
+	bool IsPrimitivePermitted(const std::wstring& featureCode, SpatialPrimitiveType primitive);
+	// The codes of the feature types that may be made with such a geometry, in catalogue order.
+	std::vector<std::wstring> GetFeatureTypesOf(SpatialPrimitiveType primitive);
+
+	// The geometry of a feature, as new spatial records. A point a curve begins or ends at is an
+	// existing point record when there is one at the position. What the feature was made of
+	// before is taken out of the cell where no other feature uses it. False, and nothing
+	// changed, when the positions do not make such a geometry (a curve needs two different
+	// points, a ring three) or the feature catalogue does not permit it for the type.
+	bool SetPointGeometry(R_FeatureRecord* feature, const Position& position);
+	bool SetMultiPointGeometry(R_FeatureRecord* feature, const std::vector<Position>& positions);
+	bool SetCurveGeometry(R_FeatureRecord* feature, const std::vector<Position>& positions);
+	// A ring is closed by itself; the exterior one is stored clockwise, holes the other way.
+	bool SetSurfaceGeometry(R_FeatureRecord* feature, const std::vector<Position>& exterior,
+		const std::vector<std::vector<Position>>& holes = {});
+	// One more interior ring of a surface feature.
+	bool AddHole(R_FeatureRecord* feature, const std::vector<Position>& ring);
+
+	// A new feature of the same type with the same attributes, made of the same spatial records.
+	// Its associations are not copied.
+	R_FeatureRecord* CopyFeature(R_FeatureRecord* feature);
+	// Makes the feature one of another type. Its top attributes the new type does not bind are
+	// taken out. False when the type is unknown, abstract, or may not have the geometry.
+	bool ChangeFeatureType(R_FeatureRecord* feature, const std::wstring& code);
+
+	// An object identifier no feature of the cell has: the agency of the cell's features (280
+	// in an empty cell) and the number after the highest one.
+	F_FOID NewFeatureObjectIdentifier();
+
 	SGeometry* SetGeometry(R_FeatureRecord* feature, SGeometryType type, unsigned char* value, int size);
 	SGeometry* SetPointGeometry(R_FeatureRecord* feature, unsigned char* value, int size);
 	SGeometry* SetMultiPointGeometry(R_FeatureRecord* feature, unsigned char* value, int size);
@@ -162,4 +205,10 @@ public:
 
 private:
 	S101Cell* CreateENC(std::wstring name);
+
+	bool ToCoordinate(const Position& position, int& x, int& y);
+	R_PointRecord* PointRecordAt(int x, int y);
+	R_CurveRecord* NewCurveRecord(const std::vector<Position>& positions, bool ring, bool clockwise);
+	bool PermitsGeometry(R_FeatureRecord* feature, SpatialPrimitiveType primitive);
+	void ReplaceGeometry(R_FeatureRecord* feature, R_VectorRecord* record);
 };
