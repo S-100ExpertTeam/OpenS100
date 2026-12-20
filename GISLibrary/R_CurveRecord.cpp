@@ -232,6 +232,14 @@ bool R_CurveRecord::WriteRecord(s100::io::BinaryWriter* file)
 		fieldOffset += fieldLength;
 	}
 
+	if (m_cocc)
+	{
+		fieldLength = m_cocc->GetFieldLength();
+		Directory _dir("COCC", fieldLength, fieldOffset);
+		directory.push_back(_dir);
+		fieldOffset += fieldLength;
+	}
+
 	for (auto i = m_c2il.begin(); i != m_c2il.end(); i++)
 	{
 		fieldLength = (*i)->GetFieldLength();
@@ -266,6 +274,11 @@ bool R_CurveRecord::WriteRecord(s100::io::BinaryWriter* file)
 	if (m_segh)
 	{
 		m_segh->WriteField(file);
+	}
+
+	if (m_cocc)
+	{
+		m_cocc->WriteField(file);
 	}
 
 	for (auto i = m_c2il.begin(); i != m_c2il.end(); i++)

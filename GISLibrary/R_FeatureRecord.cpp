@@ -286,10 +286,15 @@ bool R_FeatureRecord::WriteRecord(s100::io::BinaryWriter* file)
 	directory.push_back(dirFRID);
 	fieldOffset += fieldLength;
 
-	fieldLength = m_foid.GetFieldLength();
-	Directory dirFOID("FOID", fieldLength, fieldOffset);
-	directory.push_back(dirFOID);
-	fieldOffset += fieldLength;
+	// The record of an update that deletes the feature is its identifier and no more.
+	const bool deletes = m_frid.m_ruin == 2;
+	if (!deletes)
+	{
+		fieldLength = m_foid.GetFieldLength();
+		Directory dirFOID("FOID", fieldLength, fieldOffset);
+		directory.push_back(dirFOID);
+		fieldOffset += fieldLength;
+	}
 
 	for (auto i = m_attr.begin(); i != m_attr.end(); i++)
 	{
@@ -343,7 +348,10 @@ bool R_FeatureRecord::WriteRecord(s100::io::BinaryWriter* file)
 
 	// Write field area
 	m_frid.WriteField(file);
-	m_foid.WriteField(file);
+	if (!deletes)
+	{
+		m_foid.WriteField(file);
+	}
 
 	for (auto i = m_attr.begin(); i != m_attr.end(); i++)
 	{

@@ -38,6 +38,17 @@ void F_COCC::ReadField(std::uint8_t*& buf)
 	m_ncor = buf2uint(buf, 2);
 }
 
+bool F_COCC::WriteField(s100::io::BinaryWriter* file)
+{
+	file->Write(&m_coui, 1);
+	file->Write(&m_coix, 2);
+	file->Write(&m_ncor, 2);
+
+	file->Write(&NonPrintableCharacter::fieldTerminator, 1);
+
+	return true;
+}
+
 int F_COCC::GetFieldLength()
 {
 	int len = 0;

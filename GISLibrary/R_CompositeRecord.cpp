@@ -88,7 +88,7 @@ bool R_CompositeRecord::ReadRecord(DRDirectoryInfo *dir, std::uint8_t*& buf)
 
 			m_inas.push_back(inas);
 		}
-		else if (strcmp(dir->GetDirectory(i)->tag, "COCC") == 0)
+		else if (strcmp(dir->GetDirectory(i)->tag, "CCOC") == 0)
 		{
 			if (nullptr == m_ccoc)
 			{
@@ -135,6 +135,14 @@ bool R_CompositeRecord::WriteRecord(s100::io::BinaryWriter* file)
 		fieldOffset += fieldLength;
 	}
 
+	if (m_ccoc)
+	{
+		fieldLength = m_ccoc->GetFieldLength();
+		Directory _dir("CCOC", fieldLength, fieldOffset);
+		directory.push_back(_dir);
+		fieldOffset += fieldLength;
+	}
+
 	for (auto i = m_cuco.begin(); i != m_cuco.end(); i++)
 	{
 		fieldLength = (*i)->GetFieldLength();
@@ -159,6 +167,11 @@ bool R_CompositeRecord::WriteRecord(s100::io::BinaryWriter* file)
 	for (auto i = m_inas.begin(); i != m_inas.end(); i++)
 	{
 		(*i)->WriteField(file);
+	}
+
+	if (m_ccoc)
+	{
+		m_ccoc->WriteField(file);
 	}
 
 	for (auto i = m_cuco.begin(); i != m_cuco.end(); i++)

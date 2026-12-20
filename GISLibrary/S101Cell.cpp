@@ -223,8 +223,22 @@ void S101Cell::UpdateRemoveAll(void)
 	}
 	updates.clear();
 
-	m_feaMatchingKeys.clear();
-	m_infMatchingKeys.clear();
+	// The records of an update are its own: what is applied to a base cell is a copy.
+	for (auto record : vecInformation) { delete record; }
+	for (auto record : vecPoint) { delete record; }
+	for (auto record : vecMultiPoint) { delete record; }
+	for (auto record : vecCurve) { delete record; }
+	for (auto record : vecComposite) { delete record; }
+	for (auto record : vecSurface) { delete record; }
+	for (auto record : vecFeature) { delete record; }
+	vecInformation.clear();
+	vecPoint.clear();
+	vecMultiPoint.clear();
+	vecCurve.clear();
+	vecComposite.clear();
+	vecSurface.clear();
+	vecFeature.clear();
+	ClearAll();
 }
 
 void S101Cell::RemoveAll(void)
@@ -1845,6 +1859,11 @@ void S101Cell::InsertMultiPointRecord(std::int64_t key, R_MultiPointRecord* reco
 		m_mpMap.insert_or_assign(key, record);
 		vecMultiPoint.push_back(record);
 	}
+	// An update may change a record in two steps, each a record of the same name.
+	else if (isUpdate())
+	{
+		vecMultiPoint.push_back(record);
+	}
 }
 
 void S101Cell::RemoveMultiPointRecord(std::int64_t key)
@@ -1902,6 +1921,11 @@ bool S101Cell::InsertCurveRecord(std::int64_t key, R_CurveRecord* record)
 		vecCurve.push_back(record);
 		return true;
 	}
+	if (isUpdate())
+	{
+		vecCurve.push_back(record);
+		return true;
+	}
 
 	return false;
 }
@@ -1948,6 +1972,10 @@ void S101Cell::InsertCompositeCurveRecord(std::int64_t key, R_CompositeRecord* r
 	if (nullptr == compositeCurveRecord)
 	{
 		m_comMap.insert_or_assign(key, record);
+		vecComposite.push_back(record);
+	}
+	else if (isUpdate())
+	{
 		vecComposite.push_back(record);
 	}
 }
@@ -2340,22 +2368,26 @@ bool S101Cell::SaveAsENC(std::wstring path)
 		ddr.AddDDF(F_DataDescriptiveField(DDFType::ARCS));
 	}
 
-	ddr.f_FieldControlField.AddTagPair("CSID", "CRSH");
-	ddr.AddDDF(F_DataDescriptiveField(DDFType::CSID));
-	ddr.AddDDF(F_DataDescriptiveField(DDFType::CRSH));
-
-	if (m_dscrs.m_csax)
+	// An update dataset has no coordinate reference system record.
+	if (!isUpdate())
 	{
-		ddr.f_FieldControlField.AddTagPair("CRSH", "CSAX");
+		ddr.f_FieldControlField.AddTagPair("CSID", "CRSH");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::CSID));
 		ddr.AddDDF(F_DataDescriptiveField(DDFType::CRSH));
-		ddr.AddDDF(F_DataDescriptiveField(DDFType::CSAX));
-	}
 
-	if (m_dscrs.m_vdat)
-	{
-		ddr.f_FieldControlField.AddTagPair("CRSH", "VDAT");
-		ddr.AddDDF(F_DataDescriptiveField(DDFType::CRSH));
-		ddr.AddDDF(F_DataDescriptiveField(DDFType::VDAT));
+		if (m_dscrs.m_csax)
+		{
+			ddr.f_FieldControlField.AddTagPair("CRSH", "CSAX");
+			ddr.AddDDF(F_DataDescriptiveField(DDFType::CRSH));
+			ddr.AddDDF(F_DataDescriptiveField(DDFType::CSAX));
+		}
+
+		if (m_dscrs.m_vdat)
+		{
+			ddr.f_FieldControlField.AddTagPair("CRSH", "VDAT");
+			ddr.AddDDF(F_DataDescriptiveField(DDFType::CRSH));
+			ddr.AddDDF(F_DataDescriptiveField(DDFType::VDAT));
+		}
 	}
 
 	if (InformationRecordHasAttributeField())
@@ -2383,6 +2415,13 @@ bool S101Cell::SaveAsENC(std::wstring path)
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::PRID));
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::C2IT));
 
+	if (std::any_of(vecPoint.begin(), vecPoint.end(), [](R_PointRecord* record) { return record->m_c3it != nullptr; }))
+	{
+		ddr.f_FieldControlField.AddTagPair("PRID", "C3IT");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::PRID));
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::C3IT));
+	}
+
 	if (MultiPointRecordHasInformationAssociationField())
 	{
 		ddr.f_FieldControlField.AddTagPair("MRID", "INAS");
@@ -2393,6 +2432,20 @@ bool S101Cell::SaveAsENC(std::wstring path)
 	ddr.f_FieldControlField.AddTagPair("MRID", "C3IL");
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::MRID));
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::C3IL));
+
+	if (std::any_of(vecMultiPoint.begin(), vecMultiPoint.end(), [](R_MultiPointRecord* record) { return record->m_cocc != nullptr; }))
+	{
+		ddr.f_FieldControlField.AddTagPair("MRID", "COCC");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::MRID));
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::COCC));
+	}
+
+	if (std::any_of(vecMultiPoint.begin(), vecMultiPoint.end(), [](R_MultiPointRecord* record) { return !record->m_c2il.empty(); }))
+	{
+		ddr.f_FieldControlField.AddTagPair("MRID", "C2IL");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::MRID));
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::C2IL));
+	}
 
 	if (CurveRecordHasInformationAssociationField())
 	{
@@ -2412,6 +2465,20 @@ bool S101Cell::SaveAsENC(std::wstring path)
 	ddr.f_FieldControlField.AddTagPair("SEGH", "C2IL");
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::SEGH));
 	ddr.AddDDF(F_DataDescriptiveField(DDFType::C2IL));
+
+	if (std::any_of(vecCurve.begin(), vecCurve.end(), [](R_CurveRecord* record) { return record->m_cocc != nullptr; }))
+	{
+		ddr.f_FieldControlField.AddTagPair("SEGH", "COCC");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::SEGH));
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::COCC));
+	}
+
+	if (std::any_of(vecComposite.begin(), vecComposite.end(), [](R_CompositeRecord* record) { return record->m_ccoc != nullptr; }))
+	{
+		ddr.f_FieldControlField.AddTagPair("CCID", "CCOC");
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::CCID));
+		ddr.AddDDF(F_DataDescriptiveField(DDFType::CCOC));
+	}
 
 	if (CompositeCurveHasInformationAssociationField())
 	{
@@ -2485,7 +2552,10 @@ bool S101Cell::SaveAsENC(std::wstring path)
 	m_dsgir.m_dssi.SetNumberOfFeatureTypeRecords((int)vecFeature.size());
 
 	m_dsgir.WriteRecord(&file);
-	m_dscrs.WriteRecord(&file);
+	if (!isUpdate())
+	{
+		m_dscrs.WriteRecord(&file);
+	}
 
 	for (auto i = vecInformation.begin(); i != vecInformation.end(); i++)
 	{

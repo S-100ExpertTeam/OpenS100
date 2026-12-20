@@ -649,6 +649,7 @@
     <ClCompile Include="S101VertexEditor.cpp" />
     <ClCompile Include="XyzReader.cpp" />
     <ClCompile Include="S101CellUpdate.cpp" />
+    <ClCompile Include="S101CellUpdateMaker.cpp" />
     <ClCompile Include="S98Interoperability.cpp" />
     <ClCompile Include="S101LuaScriptingReference.cpp" />
     <ClCompile Include="SAbstractCurve.cpp" />

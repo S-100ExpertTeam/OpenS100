@@ -127,6 +127,14 @@ bool R_PointRecord::WriteRecord(s100::io::BinaryWriter* file)
 		fieldOffset += fieldLength;
 	}
 
+	if (m_c3it)
+	{
+		fieldLength = m_c3it->GetFieldLength();
+		Directory _dir("C3IT", fieldLength, fieldOffset);
+		directory.push_back(_dir);
+		fieldOffset += fieldLength;
+	}
+
 	int totalFieldSize = fieldOffset;
 
 	// Set leader
@@ -148,6 +156,11 @@ bool R_PointRecord::WriteRecord(s100::io::BinaryWriter* file)
 	if (m_c2it)
 	{
 		m_c2it->WriteField(file);
+	}
+
+	if (m_c3it)
+	{
+		m_c3it->WriteField(file);
 	}
 
 	return true;

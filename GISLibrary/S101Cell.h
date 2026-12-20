@@ -74,6 +74,21 @@ struct S101UpdateReport
 	int missedParts = 0;
 };
 
+// What making an update dataset from two states of a cell did.
+struct S101UpdateMade
+{
+	bool made = false;
+	// Why not, in English, when `made` is false.
+	std::string message;
+	// Edition and update number of the update.
+	int edition = 0;
+	int updateNumber = 0;
+	// Records the update puts in, takes out and changes.
+	int inserted = 0;
+	int deleted = 0;
+	int modified = 0;
+};
+
 class S101Cell : public S100SpatialObject
 {
 public:
@@ -340,6 +355,15 @@ public:
 	// The update files next to a base file, in order: ".001", ".002" ... as far as they go on
 	// without a gap.
 	static std::vector<std::wstring> FindUpdateFiles(const std::wstring& basePath);
+	// Fills `update`, an empty cell, with the update dataset that makes `before` - this cell as
+	// it was - into this cell: the next update of `before`, dated `referenceDate` (YYYYMMDD;
+	// today when empty). Nothing is made when the two do not differ, or are not two states of
+	// one base cell of the same edition and update number; `message` then says why.
+	S101UpdateMade MakeUpdate(S101Cell& before, S101Cell& update, const std::wstring& referenceDate = L"");
+	// Likewise, with the cell as it was read from a file and the update written to one.
+	S101UpdateMade MakeUpdateFile(const std::wstring& beforePath, const std::wstring& updatePath, const std::wstring& referenceDate = L"");
+	// The file of update `updateNumber` of a base file: ".001" for 1.
+	static std::wstring UpdateFilePath(const std::wstring& basePath, int updateNumber);
 	// Applies `cell`, which this cell owns from then on.
 	bool Update(S101Cell* cell);
 

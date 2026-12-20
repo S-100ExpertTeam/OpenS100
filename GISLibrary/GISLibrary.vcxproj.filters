@@ -546,6 +546,9 @@
     <ClCompile Include="S101CellUpdate.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="S101CellUpdateMaker.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="S98Interoperability.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

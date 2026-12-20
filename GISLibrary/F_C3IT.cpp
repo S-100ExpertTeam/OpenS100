@@ -46,6 +46,18 @@ void F_C3IT::ReadField(std::uint8_t*& buf)
 	m_zcoo = buf2int(buf, 4);
 }
 
+bool F_C3IT::WriteField(s100::io::BinaryWriter* file)
+{
+	file->Write(&m_vcid, 1);
+	file->Write(&m_ycoo, 4);
+	file->Write(&m_xcoo, 4);
+	file->Write(&m_zcoo, 4);
+
+	file->Write(&NonPrintableCharacter::fieldTerminator, 1);
+
+	return true;
+}
+
 int F_C3IT::GetFieldLength()
 {
 	int len = 0;

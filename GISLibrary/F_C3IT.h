@@ -43,6 +43,6 @@ public:
 
 public:
 	void ReadField(std::uint8_t *&buf);
-	bool WriteField(s100::io::BinaryWriter* /*file*/) { return true; };
+	bool WriteField(s100::io::BinaryWriter* file);
 	int GetFieldLength();
 };

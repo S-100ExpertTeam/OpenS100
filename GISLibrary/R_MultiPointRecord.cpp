@@ -175,6 +175,22 @@ bool R_MultiPointRecord::WriteRecord(s100::io::BinaryWriter* file)
 		fieldOffset += fieldLength;
 	}
 
+	if (m_cocc)
+	{
+		fieldLength = m_cocc->GetFieldLength();
+		Directory _dir("COCC", fieldLength, fieldOffset);
+		directory.push_back(_dir);
+		fieldOffset += fieldLength;
+	}
+
+	for (auto i = m_c2il.begin(); i != m_c2il.end(); i++)
+	{
+		fieldLength = (*i)->GetFieldLength();
+		Directory _dir("C2IL", fieldLength, fieldOffset);
+		directory.push_back(_dir);
+		fieldOffset += fieldLength;
+	}
+
 	for (auto i = m_c3il.begin(); i != m_c3il.end(); i++)
 	{
 		fieldLength = (*i)->GetFieldLength();
@@ -198,6 +214,16 @@ bool R_MultiPointRecord::WriteRecord(s100::io::BinaryWriter* file)
 	m_mrid.WriteField(file);
 
 	for (auto i = m_inas.begin(); i != m_inas.end(); i++)
+	{
+		(*i)->WriteField(file);
+	}
+
+	if (m_cocc)
+	{
+		m_cocc->WriteField(file);
+	}
+
+	for (auto i = m_c2il.begin(); i != m_c2il.end(); i++)
 	{
 		(*i)->WriteField(file);
 	}
