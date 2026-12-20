@@ -1,14 +1,16 @@
 #include "stdafx.h"
 #include "IC_Feature.h"
+#include "IC_Xml.h"
 
 namespace S100 {
 
     void IC_Feature::GetContents(pugi::xml_node& node)
     {
         Value = node.child_value();
+        Identifier = IC_Identifier(node);
         for (pugi::xml_node instruction = node.first_child(); instruction; instruction = instruction.next_sibling())
         {
-            const pugi::char_t* instructionName = instruction.name();
+            const pugi::char_t* instructionName = IC_ElementName(instruction.name());
 
             if (!strcmp(instructionName, "identifier"))
             {
@@ -30,7 +32,8 @@ namespace S100 {
             {
                 AttributeCombination.push_back(instruction.child_value());
             }
-            else if (!strcmp(instructionName, "drawingPriority"))
+            // drawOrder is what earlier editions call the drawing priority.
+            else if (!strcmp(instructionName, "drawingPriority") || !strcmp(instructionName, "drawOrder"))
             {
                 DrawingPriority = atoi(instruction.child_value());
             }

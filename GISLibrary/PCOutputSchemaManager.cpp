@@ -14,6 +14,7 @@
 #include "SENC_HatchFill.h"
 #include "SENC_SpatialReference.h"
 #include "SENC_DisplayList.h"
+#include "S98Interoperability.h"
 #include "SENC_Instruction.h"
 #include "SENC_NullInstruction.h"
 #include "SENC_PointInstruction.h"
@@ -116,6 +117,12 @@ void PCOutputSchemaManager::GenerateSENCInstruction(S100SpatialObject* s100so, P
 			// The feature code, for drawing that depends on it (S-98 D-1 depth suppression).
 			sit->code = s100so->GetFeatureTypeCodeByID(featureID);
 		}
+	}
+
+	// The interoperability catalogue in use changes the list it is given (S-98).
+	if (auto interoperability = S100::S98Interoperability::Active())
+	{
+		interoperability->Apply(*displayListSENC, S100::S98Interoperability::ProductName(s100so->GetProductNumber()));
 	}
 }
 

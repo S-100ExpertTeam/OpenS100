@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "IC_HybridFeatureCreationRule.h"
+#include "IC_Xml.h"
 
 namespace S100
 {
@@ -7,7 +8,7 @@ namespace S100
     {
         for (pugi::xml_node instruction = node.first_child(); instruction; instruction = instruction.next_sibling())
         {
-            const pugi::char_t* instructionName = instruction.name();
+            const pugi::char_t* instructionName = IC_ElementName(instruction.name());
 
             if (!strcmp(instructionName, "interoperabilityLevel"))
             {

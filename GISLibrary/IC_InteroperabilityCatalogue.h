@@ -22,7 +22,7 @@ namespace S100
         std::string Description;
         std::shared_ptr<std::string> Comment = nullptr;
         std::shared_ptr<int> InteroperabilityLevel = nullptr;
-        requirementType RequirementType;
+        requirementType RequirementType = requirementType::other;
         std::string RequirementDescription;
         std::vector<dataProduct> ProductCovered;
 
@@ -32,7 +32,12 @@ namespace S100
         std::vector<IC_HybridFC> HybridFC;
         std::vector<IC_HybridPC> HybridPC;
 
-        void Open(std::string filePath);
+        // False: the file is not there or is not an interoperability catalogue.
+        bool Open(std::string filePath);
+        bool Open(const std::wstring& filePath);
         void GetContents(pugi::xml_node& node);
+
+    private:
+        bool Read(pugi::xml_document& doc);
     };
 }

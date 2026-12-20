@@ -13,9 +13,9 @@ namespace S100 {
         dataProduct Product;
         std::vector<SpatialPrimitiveType> GeometryType;
         std::vector<std::string> AttributeCombination;
-        int DrawingPriority;
-        int ViewingGroup;
-        std::string* SubstituteSymbolization;
+        int DrawingPriority = 0;
+        int ViewingGroup = 0;
+        std::string* SubstituteSymbolization = nullptr;
 
         void GetContents(pugi::xml_node& node) override;
         void SaveXmlNode(pugi::xml_node& node) override;

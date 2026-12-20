@@ -1,12 +1,14 @@
 #include "stdafx.h"
 #include "IC_PredefinedCombination.h"
+#include "IC_Xml.h"
 
 namespace S100 {
     void IC_PredefinedCombination::GetContents(pugi::xml_node& node)
     {
+        Identifier = IC_Identifier(node);
         for (pugi::xml_node instruction = node.first_child(); instruction; instruction = instruction.next_sibling())
         {
-            const pugi::char_t* instructionName = instruction.name();
+            const pugi::char_t* instructionName = IC_ElementName(instruction.name());
 
             if (!strcmp(instructionName, "identifier"))
             {
@@ -34,15 +36,15 @@ namespace S100 {
             }
             else if (!strcmp(instructionName, "displayPlaneRef"))
             {
-                DisplayPlaneRef.parseXmlNode(instruction, "IC_DisplayPlane");
+                IC_ReadItems(instruction, "IC_DisplayPlane", DisplayPlaneRef);
             }
             else if (!strcmp(instructionName, "derivedFeatures"))
             {
-                DerivedFeatures.parseXmlNode(instruction, "IC_FeatureDerivation");
+                IC_ReadItems(instruction, "IC_FeatureDerivation", DerivedFeatures);
             }
             else if (!strcmp(instructionName, "suppressedFeatureLayers"))
             {
-                SuppressedFeatureLayers.parseXmlNode(instruction, "IC_SuppressedFeatureLayer");
+                IC_ReadItems(instruction, "IC_SuppressedFeatureLayer", SuppressedFeatureLayers);
             }
             else
             {

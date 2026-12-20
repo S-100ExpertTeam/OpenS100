@@ -1,12 +1,14 @@
 #include "stdafx.h"
 #include "IC_DrawingInstruction.h"
+#include "IC_Xml.h"
 
 namespace S100 {
     void IC_DrawingInstruction::GetContents(pugi::xml_node& node)
     {
+        Identifier = IC_Identifier(node);
         for (pugi::xml_node instruction = node.first_child(); instruction; instruction = instruction.next_sibling())
         {
-            const pugi::char_t* instructionName = instruction.name();
+            const pugi::char_t* instructionName = IC_ElementName(instruction.name());
 
             if (!strcmp(instructionName, "identifier"))
             {
@@ -18,7 +20,7 @@ namespace S100 {
             }
             else if (!strcmp(instructionName, "product"))
             {
-                Product.GetContents(instruction, "product");
+                Product = instruction.child_value();
             }
             else if (!strcmp(instructionName, "geometryType"))
             {

@@ -1,7 +1,7 @@
 {
   "name": "opens100",
   "version": "0.2.0",
-  "port-version": 15,
+  "port-version": 16,
   "description": "Core C++ library for IHO S-100 hydrographic data. The base package is the geodesy module (opens100::latlon); the other modules are features.",
   "homepage": "https://github.com/S-100ExpertTeam/OpenS100",
   "license": "MPL-2.0",

@@ -649,6 +649,7 @@
     <ClCompile Include="S101VertexEditor.cpp" />
     <ClCompile Include="XyzReader.cpp" />
     <ClCompile Include="S101CellUpdate.cpp" />
+    <ClCompile Include="S98Interoperability.cpp" />
     <ClCompile Include="S101LuaScriptingReference.cpp" />
     <ClCompile Include="SAbstractCurve.cpp" />
     <ClCompile Include="SCommonFuction.cpp" />
@@ -990,6 +991,8 @@
     <ClInclude Include="IC_SimpleRule.h" />
     <ClInclude Include="IC_SuppressedFeatureInstance.h" />
     <ClInclude Include="IC_SuppressedFeatureLayer.h" />
+    <ClInclude Include="IC_Xml.h" />
+    <ClInclude Include="S98Interoperability.h" />
     <ClInclude Include="IC_ThematicRule.h" />
     <ClInclude Include="NavigationPurpose.h" />
     <ClInclude Include="ProductSpecification.h" />

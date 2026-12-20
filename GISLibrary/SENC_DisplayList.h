@@ -43,6 +43,8 @@ public:
 
 
 	void AddInstruction(SENC_Instruction* value);
+	// Puts the instructions under their drawing priority again, after it was changed.
+	void Reorder();
 	void AddAlertIndication(SENC_Instruction* value);
 
 	int GetType(int type);

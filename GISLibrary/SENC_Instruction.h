@@ -73,6 +73,13 @@ public:
 	*/
 	int drawingPriority = 0;
 
+	// What an interoperability catalogue (S-98) changed: the drawing priority and the
+	// viewing groups the portrayal gave, kept while the catalogue has put others in their
+	// place, and whether the catalogue has the instruction not drawn.
+	std::optional<int> portrayedDrawingPriority;
+	std::optional<std::vector<int>> portrayedViewingGroup;
+	bool suppressed = false;
+
 	// Scale Minimum
 	unsigned scaleMinimum = 0;
 	// Scale Maximum

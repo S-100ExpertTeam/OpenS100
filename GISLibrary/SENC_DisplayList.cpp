@@ -119,6 +119,12 @@ void SENC_DisplayList::GetDrawingInstruction(int priority, int type, int current
 		}
 		*/
 
+		// Not drawn, by the interoperability catalogue.
+		if (instruction->suppressed)
+		{
+			continue;
+		}
+
 		if (instruction->getViewingGroup(0) > curViewingGroupLimit)
 		{
 			continue;
@@ -164,6 +170,17 @@ void SENC_DisplayList::AddInstruction(SENC_Instruction* value)
 
 	
 	displayInstructions.insert({ GetKey(value->drawingPriority, value->type), value});
+}
+
+void SENC_DisplayList::Reorder()
+{
+	// Instructions of one priority and kind stay in the order they were in.
+	std::multimap<long long, SENC_Instruction*> again;
+	for (auto& [key, instruction] : displayInstructions)
+	{
+		again.insert({ GetKey(instruction->drawingPriority, instruction->type), instruction });
+	}
+	displayInstructions.swap(again);
 }
 
 void SENC_DisplayList::AddAlertIndication(SENC_Instruction* value)

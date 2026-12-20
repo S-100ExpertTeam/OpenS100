@@ -1,136 +1,159 @@
 #include "stdafx.h"
 #include "IC_InteroperabilityCatalogue.h"
+#include "IC_Xml.h"
+
+#include <exception>
 
 namespace S100
 {
-    void IC_InteroperabilityCatalogue::Open(std::string filePath)
+    bool IC_InteroperabilityCatalogue::Open(std::string filePath)
     {
         pugi::xml_document doc;
-        pugi::xml_parse_result result = doc.load_file(filePath.c_str());
-        if (!result)
+        if (!doc.load_file(filePath.c_str()))
         {
-            return;
+            return false;
         }
-        pugi::xml_node nodeList = doc.first_child();
+        return Read(doc);
+    }
 
-        const pugi::char_t* instructionName = nodeList.name();
-        if (!strcmp(instructionName, "S100IC:IC_InteroperabilityCatalogue"))
+    bool IC_InteroperabilityCatalogue::Open(const std::wstring& filePath)
+    {
+        pugi::xml_document doc;
+        if (!doc.load_file(filePath.c_str()))
         {
-            GetContents(nodeList);
+            return false;
         }
-        else
+        return Read(doc);
+    }
+
+    bool IC_InteroperabilityCatalogue::Read(pugi::xml_document& doc)
+    {
+        pugi::xml_node root = doc.document_element();
+        if (!root || !IC_Is(root, "IC_InteroperabilityCatalogue"))
         {
+            return false;
         }
+        GetContents(root);
+        return true;
     }
 
     void IC_InteroperabilityCatalogue::GetContents(pugi::xml_node& node)
     {
         for (pugi::xml_node instruction = node.first_child(); instruction; instruction = instruction.next_sibling())
         {
-            const pugi::char_t* instructionName = instruction.name();
+            if (instruction.type() != pugi::node_element)
+            {
+                continue;
+            }
 
-            if (!strcmp(instructionName, "cat:name"))
+            if (IC_Is(instruction, "name"))
             {
-                Name = GetCharacterString(instruction);
+                Name = IC_Text(instruction);
             }
-            else if (!strcmp(instructionName, "cat:scope"))
+            else if (IC_Is(instruction, "scope"))
             {
-                Scope = std::make_shared<std::string>(GetCharacterString(instruction));
+                Scope = std::make_shared<std::string>(IC_Text(instruction));
             }
-            else if (!strcmp(instructionName, "cat:fieldOfApplication"))
+            else if (IC_Is(instruction, "fieldOfApplication"))
             {
-                FieldOfApplication.push_back(GetCharacterString(instruction));
+                FieldOfApplication.push_back(IC_Text(instruction));
             }
-            else if (!strcmp(instructionName, "cat:versionNumber"))
+            else if (IC_Is(instruction, "versionNumber"))
             {
-                VersionNumber = GetCharacterString(instruction);
+                VersionNumber = IC_Text(instruction);
             }
-            else if (!strcmp(instructionName, "cat:versionDate"))
+            else if (IC_Is(instruction, "versionDate"))
             {
-                VersionDate = S100_Date(GetCharacterString(instruction));
+                // A date that is not one leaves the catalogue with no date, and readable.
+                try
+                {
+                    VersionDate = S100_Date(IC_Text(instruction));
+                }
+                catch (const std::exception&)
+                {
+                }
             }
-            else if (!strcmp(instructionName, "cat:language"))
+            else if (IC_Is(instruction, "language"))
             {
-                Language = std::make_shared<std::string>(GetCharacterString(instruction));
+                Language = std::make_shared<std::string>(IC_Text(instruction));
             }
-            else if (!strcmp(instructionName, "cat:locale"))
+            else if (IC_Is(instruction, "locale"))
             {
                 auto loc = std::make_shared<PT_Locale>();
                 loc->GetContents(instruction);
                 Locale.push_back(loc);
             }
-            else if (!strcmp(instructionName, "cat:characterEncoding"))
+            else if (IC_Is(instruction, "characterEncoding"))
             {
                 CharacterSet = std::make_shared<MD_CharacterSetCode>(MD_CharacterSetCodeFromString(instruction.child_value()));
             }
-            else if (!strcmp(instructionName, "description"))
+            else if (IC_Is(instruction, "description"))
             {
                 Description = instruction.child_value();
             }
-            else if (!strcmp(instructionName, "comment"))
+            else if (IC_Is(instruction, "comment"))
             {
                 Comment = std::make_shared<std::string>(instruction.child_value());
             }
-            else if (!strcmp(instructionName, "interoperabilityLevel"))
+            else if (IC_Is(instruction, "interoperabilityLevel"))
             {
                 InteroperabilityLevel = std::make_shared<int>(atoi(instruction.child_value()));
             }
-            else if (!strcmp(instructionName, "requirementType"))
+            else if (IC_Is(instruction, "requirementType"))
             {
                 RequirementType = stringTorequirementType(instruction.child_value());
             }
-            else if (!strcmp(instructionName, "requirementDescription"))
+            else if (IC_Is(instruction, "requirementDescription"))
             {
                 RequirementDescription = instruction.child_value();
             }
-            else if (!strcmp(instructionName, "productCovered"))
+            else if (IC_Is(instruction, "productCovered"))
             {
                 ProductCovered.push_back(instruction.child_value());
             }
-            else if (!strcmp(instructionName, "displayPlanes"))
+            else if (IC_Is(instruction, "displayPlanes"))
             {
-                DisplayPlanes.parseXmlNode(instruction, "IC_DisplayPlane");
+                IC_ReadItems(instruction, "IC_DisplayPlane", DisplayPlanes);
             }
-            else if (!strcmp(instructionName, "predefinedProductCombinations"))
+            else if (IC_Is(instruction, "predefinedProductCombinations"))
             {
-                PredefinedProductCombinations.parseXmlNode(instruction, "IC_PredefinedCombination");
+                IC_ReadItems(instruction, "IC_PredefinedCombination", PredefinedProductCombinations);
             }
-            else if (!strcmp(instructionName, "hybridizationRules"))
+            else if (IC_Is(instruction, "hybridizationRules"))
             {
                 for (pugi::xml_node inst = instruction.first_child(); inst; inst = inst.next_sibling())
                 {
-                    const pugi::char_t* _instructionName = inst.name();
-
-                    if (!strcmp(_instructionName, "IC_SimpleRule"))
+                    IC_HybridFeatureCreationRule rule;
+                    if (IC_Is(inst, "IC_SimpleRule"))
                     {
-                        IC_SimpleRule simple;
-                        simple.GetContents(inst);
-                        HybridizationRules.push_back((IC_HybridFeatureCreationRule)simple);
+                        rule.RuleKind = IC_HybridFeatureCreationRule::Kind::simple;
                     }
-                    else if (!strcmp(_instructionName, "IC_ThematicRule"))
+                    else if (IC_Is(inst, "IC_ThematicRule"))
                     {
-                        IC_ThematicRule them;
-                        them.GetContents(inst);
-                        HybridizationRules.push_back((IC_HybridFeatureCreationRule)them);
+                        rule.RuleKind = IC_HybridFeatureCreationRule::Kind::thematic;
                     }
-                    else if (!strcmp(_instructionName, "IC_CompleteRule"))
+                    else if (IC_Is(inst, "IC_CompleteRule"))
                     {
-                        IC_CompleteRule comp;
-                        comp.GetContents(inst);
-                        HybridizationRules.push_back((IC_HybridFeatureCreationRule)comp);
+                        rule.RuleKind = IC_HybridFeatureCreationRule::Kind::complete;
                     }
+                    else
+                    {
+                        continue;
+                    }
+                    rule.GetContents(inst);
+                    HybridizationRules.push_back(rule);
                 }
             }
-            else if (!strcmp(instructionName, "hybridFC"))
+            else if (IC_Is(instruction, "hybridFC"))
             {
                 IC_HybridFC fc;
-                fc.GetContents(node);
+                fc.GetContents(instruction);
                 HybridFC.push_back(fc);
             }
-            else if (!strcmp(instructionName, "hybridPC"))
+            else if (IC_Is(instruction, "hybridPC"))
             {
                 IC_HybridPC pc;
-                pc.GetContents(node);
+                pc.GetContents(instruction);
                 HybridPC.push_back(pc);
             }
         }

@@ -13,7 +13,7 @@ namespace S100
     public:
         std::string Identifier;
         std::string Name;
-        int Order;
+        int Order = 0;
         std::string Description;
         std::shared_ptr<int> InteroperabilityLevel;
         XmlCollection<IC_Feature> Features;
