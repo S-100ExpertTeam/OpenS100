@@ -54,11 +54,11 @@ void FeatureType::GetContents(pugi::xml_node& node)
 
 			permittedPrimitives.push_back(type);
 		}
-		else if (instructionName == "S100FC:superType")
+		else if (instructionName == "superType")
 		{
 			superType = instruction.child_value();
 		}
-		else if (instructionName == "S100FC:subType")
+		else if (instructionName == "subType")
 		{
 			subType.push_back(instruction.child_value());
 		}

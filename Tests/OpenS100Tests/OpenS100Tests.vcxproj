@@ -124,6 +124,7 @@
     <ClCompile Include="NavigationalWarningTest.cpp" />
     <ClCompile Include="SGeometricFucTest.cpp" />
     <ClCompile Include="SharedCurveTest.cpp" />
+    <ClCompile Include="LuaHostGmlTest.cpp" />
     <ClCompile Include="CatalogManagerTest.cpp" />
     <ClCompile Include="ExchangeCatalogueTest.cpp" />
     <ClCompile Include="RenderSmokeTest.cpp" />
