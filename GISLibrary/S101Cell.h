@@ -392,6 +392,8 @@ private:
 	bool FeatureRecordHasFeatureAssociationField();
 	bool FeatureRecordHasMaskedSpatialTypeField();
 
+public:
+	// Of the dataset identification: the chart's name, its edition, update and date of issue.
 	std::wstring GetChartName();
 	std::string GetEditionNumber();
 	std::string GetUpdateNumber();

@@ -626,6 +626,7 @@
     <ClCompile Include="ShipLayer.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
+    <ClCompile Include="DatasetSummary.cpp" />
     <ClCompile Include="LineStylePicture.cpp" />
     <ClCompile Include="PatternTile.cpp" />
     <ClCompile Include="SymbolPicture.cpp" />
@@ -1037,6 +1038,7 @@
     <ClInclude Include="ShipLayer.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />
+    <ClInclude Include="DatasetSummary.h" />
     <ClInclude Include="LineStylePicture.h" />
     <ClInclude Include="PatternTile.h" />
     <ClInclude Include="SymbolPicture.h" />

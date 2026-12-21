@@ -34,7 +34,7 @@ set(OPENS100_GISLIBRARY_PORTRAYAL_SOURCES
 # themselves (grids, shapefiles, an exchange catalogue) and the overlays of a view. They draw on
 # a ViewFrame and name no backend (Documents/TechDocs/2026-11-24-r8-view-on-every-platform.md).
 set(OPENS100_GISLIBRARY_DISPLAY_SOURCES
-    ChartMeasure CoverageDataset ExchangeCatalogue FeaturePick GISLibrary GeometryPainter Inventory InventoryItem
+    ChartMeasure CoverageDataset DatasetSummary ExchangeCatalogue FeaturePick GISLibrary GeometryPainter Inventory InventoryItem
     LayerManager LayerOpen PortrayalRenderCache RouteLayer S100EditRender ShipLayer S100ExchangeCatalogue FeatureHighlight
     S100LayerPortrayal S100Utilities SHPFile)
 
