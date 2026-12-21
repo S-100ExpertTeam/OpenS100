@@ -121,6 +121,7 @@
     <ClCompile Include="ShipLayerTest.cpp" />
     <ClCompile Include="FeaturePickTest.cpp" />
     <ClCompile Include="DatasetSummaryTest.cpp" />
+    <ClCompile Include="NavigationalWarningTest.cpp" />
     <ClCompile Include="SGeometricFucTest.cpp" />
     <ClCompile Include="SharedCurveTest.cpp" />
     <ClCompile Include="CatalogManagerTest.cpp" />

@@ -627,6 +627,7 @@
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
     <ClCompile Include="DatasetSummary.cpp" />
+    <ClCompile Include="NavigationalWarning.cpp" />
     <ClCompile Include="LineStylePicture.cpp" />
     <ClCompile Include="PatternTile.cpp" />
     <ClCompile Include="SymbolPicture.cpp" />
@@ -1039,6 +1040,7 @@
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />
     <ClInclude Include="DatasetSummary.h" />
+    <ClInclude Include="NavigationalWarning.h" />
     <ClInclude Include="LineStylePicture.h" />
     <ClInclude Include="PatternTile.h" />
     <ClInclude Include="SymbolPicture.h" />

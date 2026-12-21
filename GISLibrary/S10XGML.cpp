@@ -1005,6 +1005,27 @@ bool S10XGML::ReadIMember(pugi::xml_node& node)
 	return false;
 }
 
+namespace
+{
+	// The value of a simple attribute: the text of its element, or of the one element inside it
+	// where S-100 Part 10b wraps the value (<dateStart><S100:date>2026-03-19</S100:date></dateStart>,
+	// also S100:dateTime, S100:time and the truncated dates).
+	std::string simpleValue(const pugi::xml_node& node)
+	{
+		const std::string value = node.child_value();
+		if (value.find_first_not_of(" \t\r\n") != std::string::npos)
+		{
+			return value;
+		}
+		const auto inner = node.first_child();
+		if (inner && inner.type() == pugi::node_element && !inner.next_sibling())
+		{
+			return inner.child_value();
+		}
+		return value;
+	}
+}
+
 bool S10XGML::ReadObjectAttribute(
 	pugi::xml_node& node, GF::ObjectType* object, FeatureCatalogue* fc)
 {
@@ -1013,7 +1034,7 @@ bool S10XGML::ReadObjectAttribute(
 	auto sa = fc->GetSimpleAttribute(attributeName);
 	if (sa)
 	{
-		auto value = node.child_value();
+		auto value = simpleValue(node);
 		object->AddSimpleAttribute(sa->GetValueType(), sa->GetCode(), value);
 	}
 	else
@@ -1042,15 +1063,18 @@ bool S10XGML::AddSubAttribute(pugi::xml_node& node, GF::ComplexAttributeType* co
 	auto sa = fc->GetSimpleAttribute(nodeName);
 	if (sa)
 	{
-		auto value = node.child_value();
+		auto value = simpleValue(node);
 		complexAttribute->AddSubSimpleAttribute(sa->GetValueType(), sa->GetCode(), value);
 	}
 	else
 	{
-		auto ca = fc->GetComplexAttribute(node.name());
+		// By its name without the prefix, as the attributes of the object are: a complex attribute
+		// inside another (S-124 warningInformation/information) was dropped where the elements
+		// carry the prefix of the product.
+		auto ca = fc->GetComplexAttribute(nodeName);
 		if (ca)
 		{
-			auto addedCA = complexAttribute->AddComplexAttribute(node.name());
+			auto addedCA = complexAttribute->AddComplexAttribute(nodeName);
 
 			auto child = node.first_child();
 			while (child)
