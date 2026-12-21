@@ -35,7 +35,7 @@ set(OPENS100_GISLIBRARY_PORTRAYAL_SOURCES
 # a ViewFrame and name no backend (Documents/TechDocs/2026-11-24-r8-view-on-every-platform.md).
 set(OPENS100_GISLIBRARY_DISPLAY_SOURCES
     ChartMeasure CoverageDataset ExchangeCatalogue FeaturePick GISLibrary GeometryPainter Inventory InventoryItem
-    LayerManager LayerOpen PortrayalRenderCache RouteLayer S100EditRender S100ExchangeCatalogue FeatureHighlight
+    LayerManager LayerOpen PortrayalRenderCache RouteLayer S100EditRender ShipLayer S100ExchangeCatalogue FeatureHighlight
     S100LayerPortrayal S100Utilities SHPFile)
 
 # opens100::view-skia - the frame of a view on the Skia backend.

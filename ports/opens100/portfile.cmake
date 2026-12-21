@@ -33,6 +33,7 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
         portrayal-catalogue OPENS100_BUILD_PORTRAYALCATALOGUE
         render-skia       OPENS100_BUILD_RENDER_SKIA
         route             OPENS100_BUILD_ROUTE
+        ship              OPENS100_BUILD_SHIP
         system-database   OPENS100_BUILD_SYSTEMDATABASE
         view              OPENS100_BUILD_VIEW
 )

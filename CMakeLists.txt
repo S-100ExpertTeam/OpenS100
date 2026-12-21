@@ -33,6 +33,7 @@ if(OPENS100_BUILD_PORTRAYALCATALOGUE AND NOT (OPENS100_BUILD_GEOMETRY AND OPENS1
 endif()
 option(OPENS100_BUILD_COVERAGE "Build opens100::coverage (Coverage)" ON)
 option(OPENS100_BUILD_ROUTE "Build opens100::route (Route: the route plan model, its geometry and editing, S-421 and RTZ files)" ON)
+option(OPENS100_BUILD_SHIP "Build opens100::ship (Ship: own ship and AIS targets, NMEA 0183 and AIS sentences, the scene of ships)" ON)
 option(OPENS100_BUILD_DATASET "Build opens100::dataset (GISLibrary: dataset model and ISO 8211, GML, HDF5 readers)" ON)
 option(OPENS100_BUILD_LUASCRIPTING "Build opens100::luascripting (LuaScriptingReference: the Lua session of S-100 Part 9a portrayal)" ON)
 
@@ -48,6 +49,9 @@ if(OPENS100_BUILD_VIEW AND NOT (OPENS100_BUILD_PORTRAYAL AND OPENS100_BUILD_SYST
 endif()
 if(OPENS100_BUILD_VIEW AND NOT OPENS100_BUILD_ROUTE)
     message(FATAL_ERROR "opens100::view needs opens100::route")
+endif()
+if(OPENS100_BUILD_VIEW AND NOT OPENS100_BUILD_SHIP)
+    message(FATAL_ERROR "opens100::view needs opens100::ship")
 endif()
 option(OPENS100_BUILD_RENDER_SKIA "Build opens100::render-skia (RenderSkia: the Skia backend of the renderer)" OFF)
 
@@ -200,6 +204,13 @@ if(OPENS100_BUILD_ROUTE)
     opens100_add_module(route Route DEPENDS latlon pugixml::pugixml)
 endif()
 
+if(OPENS100_BUILD_SHIP)
+    # Own ship and the AIS targets about it: what is known of them, NMEA 0183 and AIS
+    # sentences read into that, closest approach, and the scene a view draws of them. It
+    # knows no dataset, no renderer and no port; a view draws its scene (GISLibrary/ShipLayer).
+    opens100_add_module(ship Ship DEPENDS latlon)
+endif()
+
 if(OPENS100_BUILD_COVERAGE)
     # S-100 Part 10c gridded coverages: grid model, HDF5 reader, lookups (Documents/TechDocs/2026-11-11-coverage-backport-plan.md).
     opens100_add_module(coverage Coverage DEPENDS ${OPENS100_HDF5_TARGET})
@@ -282,7 +293,7 @@ if(OPENS100_BUILD_VIEW)
     # A view of layers: what is open, in what order it is drawn, and the layers that draw
     # themselves. It draws on a ViewFrame; the frame of a backend is another target.
     opens100_add_module(view GISLibrary
-        DEPENDS portrayal sdb coverage route
+        DEPENDS portrayal sdb coverage route ship
         SOURCES ${OPENS100_GISLIBRARY_VIEW_SOURCES})
     if(MSVC)
         target_compile_options(view PRIVATE /wd4244 /wd4267 /wd4245 /wd4389 /wd4251)

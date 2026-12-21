@@ -623,6 +623,7 @@
     <ClCompile Include="DrawingOrder.cpp" />
     <ClCompile Include="ChartMeasure.cpp" />
     <ClCompile Include="RouteLayer.cpp" />
+    <ClCompile Include="ShipLayer.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
     <ClCompile Include="LineStylePicture.cpp" />
@@ -1033,6 +1034,7 @@
     <ClInclude Include="DrawingOrder.h" />
     <ClInclude Include="ChartMeasure.h" />
     <ClInclude Include="RouteLayer.h" />
+    <ClInclude Include="ShipLayer.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />
     <ClInclude Include="LineStylePicture.h" />
@@ -1182,6 +1184,9 @@
     </ProjectReference>
     <ProjectReference Include="..\Route\Route.vcxproj">
       <Project>{b4e6c1d2-7a35-4f0e-9c1b-2d8e5a6f7c90}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Ship\Ship.vcxproj">
+      <Project>{c5f7d2e3-8b46-4a1f-ad2c-3e9f6b7a8d01}</Project>
     </ProjectReference>
     <ProjectReference Include="..\LuaScriptingReference\LuaScriptingReference.vcxproj">
       <Project>{33943243-a35e-42c3-ad7e-b6be65f4bc47}</Project>

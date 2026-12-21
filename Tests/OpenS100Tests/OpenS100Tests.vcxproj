@@ -116,6 +116,9 @@
     <ClCompile Include="RouteEditTest.cpp" />
     <ClCompile Include="RouteFileTest.cpp" />
     <ClCompile Include="RouteLayerTest.cpp" />
+    <ClCompile Include="ShipTest.cpp" />
+    <ClCompile Include="ShipNmeaTest.cpp" />
+    <ClCompile Include="ShipLayerTest.cpp" />
     <ClCompile Include="FeaturePickTest.cpp" />
     <ClCompile Include="SGeometricFucTest.cpp" />
     <ClCompile Include="SharedCurveTest.cpp" />
@@ -145,6 +148,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Route\Route.vcxproj">
       <Project>{b4e6c1d2-7a35-4f0e-9c1b-2d8e5a6f7c90}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Ship\Ship.vcxproj">
+      <Project>{c5f7d2e3-8b46-4a1f-ad2c-3e9f6b7a8d01}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\LuaScriptingReference\LuaScriptingReference.vcxproj">
       <Project>{33943243-a35e-42c3-ad7e-b6be65f4bc47}</Project>
