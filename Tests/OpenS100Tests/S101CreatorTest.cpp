@@ -518,6 +518,12 @@ TEST(S101CreatorOtherProducts, ALayerOfAGmlProductIsWrittenAndReadBack)
 	ASSERT_TRUE(document.load_file(out.c_str()));
 	EXPECT_STREQ(document.document_element().name(), "S124:Dataset");
 	EXPECT_STREQ(document.document_element().attribute("xmlns:S124").value(), "http://www.iho.int/S124/2.0");
+	// Every element has a name with a prefix that is declared, or none.
+	EXPECT_TRUE(document.document_element().child("S100:DatasetIdentificationInformation"));
+	for (auto child : document.document_element().children())
+	{
+		EXPECT_NE(child.name()[0], ':') << child.name();
+	}
 
 	S10XGML read;
 	read.SetFC(&fc);

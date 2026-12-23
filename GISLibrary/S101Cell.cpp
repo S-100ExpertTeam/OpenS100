@@ -2663,13 +2663,23 @@ bool S101Cell::SaveAsGML(std::wstring path)
 	root.append_attribute("xmlns").set_value(productNamespace.c_str());
 	root.append_attribute("gml:id").set_value("ds");
 
-	if (m_pLayer)
+	S100GML_NameSpace prefixes;
+	prefixes.namespace_gml = "gml";
+	prefixes.namespace_s100 = "S100";
+	prefixes.namespace_xlink = "xlink";
+	prefixes.namespace_product = prefix;
+
+	// The extent, when the layer has one (a layer just made has none).
+	if (m_pLayer && m_pLayer->m_mbr.GetXMin() <= m_pLayer->m_mbr.GetXMax() && m_pLayer->m_mbr.GetYMin() <= m_pLayer->m_mbr.GetYMax())
 	{
 		S100GML::Envelop env(m_pLayer->m_mbr);
+		env.SetNamespace(prefixes);
 		env.Write(root);
 	}
 
-	GetDatasetIdentificationInformation().Write(root);
+	auto identification = GetDatasetIdentificationInformation();
+	identification.SetNamespace(prefixes);
+	identification.Write(root);
 
 	SavePoint(root);
 	SaveMultiPoint(root);
