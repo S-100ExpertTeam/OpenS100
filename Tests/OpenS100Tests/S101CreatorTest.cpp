@@ -14,6 +14,10 @@
 #include "S101Cell.h"
 #include "S101Creator.h"
 #include "S10XGML.h"
+#include "CatalogManager.h"
+#include "LayerManager.h"
+#include "Scaler.h"
+#include "PortrayalCatalogue.h"
 #include "S100Layer.h"
 #include <memory>
 #include "R_FeatureRecord.h"
@@ -526,6 +530,29 @@ TEST(S101CreatorOtherProducts, ALayerOfAGmlProductIsWrittenAndReadBack)
 		EXPECT_EQ(feature->GetCode(), "NavwarnPart");
 		EXPECT_NE(read.GetGeometry(feature->GetGeometryID()), nullptr) << index;
 	}
+}
+
+// The rules of S-124 are XSLT, which take their input from the GML model. A layer made here is in
+// the record model: it is left without portrayal, and building its portrayal does not fail.
+TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsLeftUnportrayed)
+{
+	CatalogManager catalogues;
+	auto* fc = catalogues.addFC((testpaths::repoRoot() / "ProgramData" / "FC" / "S-124_FC.xml").string());
+	auto* pc = catalogues.addPC((testpaths::repoRoot() / "ProgramData" / "PC" / "S124_Portrayal" / "portrayal_catalogue.xml").string());
+	ASSERT_NE(fc, nullptr);
+	ASSERT_NE(pc, nullptr);
+	ASSERT_EQ(pc->GetRuleFileFormat(), Portrayal::FileFormat::XSLT);
+
+	S101Creator creator;
+	auto* layer = creator.CreateLayer(std::wstring(L"124XX00NEW.gml"), fc, pc);
+	ASSERT_NE(layer, nullptr);
+	ASSERT_NE(creator.AddFeature(std::wstring(L"NavwarnPart")), nullptr);
+
+	Scaler scaler;
+	LayerManager layers(&scaler, &catalogues);
+	ASSERT_GE(layers.AddLayer(layer), 0);
+	layers.BuildPortrayalCatalogue(layer);
+	EXPECT_EQ(layers.LayerCount(), 1);
 }
 
 TEST_F(S101CreatorAssociations, AFeatureAssociationIsOneTheCatalogueBinds)

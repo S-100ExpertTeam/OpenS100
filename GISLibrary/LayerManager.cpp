@@ -834,8 +834,14 @@ void LayerManager::BuildPortrayalCatalogue(Layer* l)
 		}
 		else if (pc->GetRuleFileFormat() == Portrayal::FileFormat::XSLT) 
 		{
-			auto gml = (S10XGML*)l->GetSpatialObject();
-			gml->SaveToInputXML("..\\TEMP\\input.xml");
+			// A dataset that cannot write the input of the rules (a cell in the record model,
+			// made for a product whose rules are XSLT) is not portrayed: there is nothing to
+			// transform, and the transformation does not take a missing input.
+			auto gml = static_cast<S100SpatialObject*>(l->GetSpatialObject());
+			if (gml == nullptr || !gml->SaveToInputXML("..\\TEMP\\input.xml"))
+			{
+				return;
+			}
 			ProcessS101::ProcessS100_XSLT("..\\TEMP\\input.xml", pugi::as_utf8(mainRulePath), "..\\TEMP\\output.xml");
 			auto s100so = (S100SpatialObject*)l->GetSpatialObject();
 			s100so->OpenOutputXML("..\\TEMP\\output.xml");
