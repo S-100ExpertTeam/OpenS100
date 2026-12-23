@@ -52,11 +52,12 @@ void S100_Symbol::GetContents(pugi::xml_node& node)
 		}
 		else if (!strcmp(instructionName, "areaPlacement"))
 		{
-			areaPlacement.value().GetContents(instruction);
+			// The placement is made here: there is none until the output names one.
+			areaPlacement.emplace().GetContents(instruction);
 		}
 		else if (!strcmp(instructionName, "linePlacement"))
 		{
-			linePlacement.value().GetContents(instruction);
+			linePlacement.emplace().GetContents(instruction);
 
 		}
 

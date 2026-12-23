@@ -2,7 +2,9 @@
 // cell is written and read back as it was.
 #include <gtest/gtest.h>
 #include <pugixml.hpp>
+#include <cstdlib>
 #include <filesystem>
+#include <iostream>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -20,6 +22,7 @@
 #include "PortrayalCatalogue.h"
 #include "PCOutputSchemaManager.h"
 #include "SENC_DisplayList.h"
+#include "../PortrayalCatalogue/S100_Symbol.h"
 #include "S100Layer.h"
 #include <memory>
 #include "R_FeatureRecord.h"
@@ -540,6 +543,119 @@ TEST(S101CreatorOtherProducts, ALayerOfAGmlProductIsWrittenAndReadBack)
 	}
 }
 
+// Every product there are catalogues for: a layer with one feature of every type in every
+// primitive it can be given gets its portrayal built without the process ending. A feature made
+// by hand has no attributes yet, which is what the rules meet in the editor.
+TEST(S101CreatorOtherProducts, ANewFeatureOfAnyTypeOfAnyProductIsPortrayed)
+{
+	// The catalogues of this repository, or those of an application: OPENS100_TEST_FC_DIR and
+	// OPENS100_TEST_PC_DIR name its folders (S-124_FC.xml, S124_Portrayal/).
+	auto fcDirectory = testpaths::repoRoot() / "ProgramData" / "FC";
+	auto pcDirectory = testpaths::repoRoot() / "ProgramData" / "PC";
+#pragma warning(push)
+#pragma warning(disable : 4996)
+	const char* fcOf = std::getenv("OPENS100_TEST_FC_DIR");
+	const char* pcOf = std::getenv("OPENS100_TEST_PC_DIR");
+#pragma warning(pop)
+	if (fcOf && pcOf)
+	{
+		fcDirectory = fcOf;
+		pcDirectory = pcOf;
+	}
+	int products = 0;
+	for (const auto& entry : std::filesystem::directory_iterator(fcDirectory))
+	{
+		// S-124_FC.xml -> S124_Portrayal
+		const auto stem = entry.path().stem().string();
+		if (stem.rfind("S-", 0) != 0 || stem.find("_FC") == std::string::npos)
+		{
+			continue;
+		}
+		const auto number = stem.substr(2, stem.find('_') - 2);
+		const auto pcFile = pcDirectory / ("S" + number + "_Portrayal") / "portrayal_catalogue.xml";
+		if (number == "102" || number == "104" || number == "111" || !std::filesystem::exists(pcFile))
+		{
+			continue;
+		}
+		SCOPED_TRACE("S-" + number);
+
+		CatalogManager catalogues;
+		auto* fc = catalogues.addFC(entry.path().string());
+		auto* pc = catalogues.addPC(pcFile.string());
+		if (fc == nullptr || pc == nullptr || pc->GetMainRuleFile() == nullptr)
+		{
+			continue;
+		}
+
+		S101Creator creator;
+		const std::string name = number + "XX00NEW.gml";
+		auto* layer = creator.CreateLayer(std::wstring(name.begin(), name.end()), fc, pc);
+		ASSERT_NE(layer, nullptr);
+
+		int made = 0;
+		double lon = 100.0;
+		for (auto* type : fc->GetFeatureTypes()->GetVecFeatureType())
+		{
+			for (int primitive = 0; primitive < 3; primitive++)
+			{
+				auto* feature = creator.AddFeature(type->GetCodeAsWString());
+				if (feature == nullptr)
+				{
+					break;
+				}
+				lon += 0.01;
+				bool set = false;
+				if (primitive == 0)
+				{
+					set = creator.SetPointGeometry(feature, { lon, 30.0 });
+				}
+				else if (primitive == 1)
+				{
+					set = creator.SetCurveGeometry(feature, { { lon, 30.0 }, { lon + 0.005, 30.01 } });
+				}
+				else
+				{
+					set = creator.SetSurfaceGeometry(feature, { { lon, 30.0 }, { lon + 0.005, 30.0 }, { lon + 0.005, 30.01 }, { lon, 30.01 } }, {});
+				}
+				if (set)
+				{
+					creator.Refresh(feature);
+					made++;
+				}
+			}
+		}
+
+		Scaler scaler;
+		LayerManager layers(&scaler, &catalogues);
+		ASSERT_GE(layers.AddLayer(layer), 0);
+		EXPECT_NO_THROW(layers.BuildPortrayalCatalogue(layer)) << made << " features";
+		std::cout << "S-" << number << ": " << made << " features" << std::endl;
+		products++;
+	}
+	EXPECT_GT(products, 5);
+}
+
+// A symbol of the portrayal output that names how it is placed in an area or along a line is
+// read; reading it used to end the process (the placement was taken before it was made).
+TEST(PortrayalOutputSymbol, ASymbolWithAPlacementIsRead)
+{
+	pugi::xml_document document;
+	ASSERT_TRUE(document.load_string(
+		"<symbol reference=\"NAVWARN\"><areaPlacement placementMode=\"VisibleParts\"/></symbol>"));
+	auto area = document.child("symbol");
+	S100_Symbol inArea;
+	EXPECT_NO_THROW(inArea.GetContents(area));
+	EXPECT_TRUE(inArea.GetAreaPlacement().has_value());
+	EXPECT_FALSE(inArea.GetLinePlacement().has_value());
+
+	ASSERT_TRUE(document.load_string(
+		"<symbol reference=\"NAVWARN\"><linePlacement placementMode=\"Relative\"><offset>0.5</offset></linePlacement></symbol>"));
+	auto line = document.child("symbol");
+	S100_Symbol alongLine;
+	EXPECT_NO_THROW(alongLine.GetContents(line));
+	EXPECT_TRUE(alongLine.GetLinePlacement().has_value());
+}
+
 // The rules of S-124 are XSLT. A layer made here is in the record model: it writes the input of
 // the rules itself, and a feature put into it gets its drawing instructions at once.
 TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsPortrayed)
@@ -558,6 +674,11 @@ TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsPortrayed)
 	ASSERT_NE(part, nullptr);
 	ASSERT_TRUE(creator.SetSurfaceGeometry(part, { { 129.0, 35.0 }, { 129.2, 35.0 }, { 129.2, 35.2 }, { 129.0, 35.2 } }, {}));
 	creator.Refresh(part);
+	// Every feature type of the product that takes a surface, drawn by its own rule.
+	auto affected = creator.AddFeature(std::wstring(L"NavwarnAreaAffected"));
+	ASSERT_NE(affected, nullptr);
+	ASSERT_TRUE(creator.SetSurfaceGeometry(affected, { { 129.3, 35.0 }, { 129.5, 35.0 }, { 129.5, 35.2 }, { 129.3, 35.2 } }, {}));
+	creator.Refresh(affected);
 
 	Scaler scaler;
 	LayerManager layers(&scaler, &catalogues);
