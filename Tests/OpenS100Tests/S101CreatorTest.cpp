@@ -18,6 +18,8 @@
 #include "LayerManager.h"
 #include "Scaler.h"
 #include "PortrayalCatalogue.h"
+#include "PCOutputSchemaManager.h"
+#include "SENC_DisplayList.h"
 #include "S100Layer.h"
 #include <memory>
 #include "R_FeatureRecord.h"
@@ -538,9 +540,9 @@ TEST(S101CreatorOtherProducts, ALayerOfAGmlProductIsWrittenAndReadBack)
 	}
 }
 
-// The rules of S-124 are XSLT, which take their input from the GML model. A layer made here is in
-// the record model: it is left without portrayal, and building its portrayal does not fail.
-TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsLeftUnportrayed)
+// The rules of S-124 are XSLT. A layer made here is in the record model: it writes the input of
+// the rules itself, and a feature put into it gets its drawing instructions at once.
+TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsPortrayed)
 {
 	CatalogManager catalogues;
 	auto* fc = catalogues.addFC((testpaths::repoRoot() / "ProgramData" / "FC" / "S-124_FC.xml").string());
@@ -552,13 +554,29 @@ TEST(S101CreatorOtherProducts, ALayerOfAProductWithXsltRulesIsLeftUnportrayed)
 	S101Creator creator;
 	auto* layer = creator.CreateLayer(std::wstring(L"124XX00NEW.gml"), fc, pc);
 	ASSERT_NE(layer, nullptr);
-	ASSERT_NE(creator.AddFeature(std::wstring(L"NavwarnPart")), nullptr);
+	auto part = creator.AddFeature(std::wstring(L"NavwarnPart"));
+	ASSERT_NE(part, nullptr);
+	ASSERT_TRUE(creator.SetSurfaceGeometry(part, { { 129.0, 35.0 }, { 129.2, 35.0 }, { 129.2, 35.2 }, { 129.0, 35.2 } }, {}));
+	creator.Refresh(part);
 
 	Scaler scaler;
 	LayerManager layers(&scaler, &catalogues);
 	ASSERT_GE(layers.AddLayer(layer), 0);
+
+	// The input names the feature by its code, with its primitive.
+	auto* cell = static_cast<S101Cell*>(layer->GetSpatialObject());
+	const auto input = testpaths::tempDir() / "124_input.xml";
+	ASSERT_TRUE(cell->SaveToInputXML(input.string()));
+	pugi::xml_document document;
+	ASSERT_TRUE(document.load_file(input.c_str()));
+	const auto written = document.child("Dataset").child("Features").child("NavwarnPart");
+	ASSERT_TRUE(written);
+	EXPECT_STREQ(written.attribute("primitive").value(), "Surface");
+
 	layers.BuildPortrayalCatalogue(layer);
-	EXPECT_EQ(layers.LayerCount(), 1);
+	ASSERT_NE(cell->pcManager, nullptr);
+	ASSERT_NE(cell->pcManager->displayListSENC, nullptr);
+	EXPECT_FALSE(cell->pcManager->displayListSENC->displayInstructions.empty());
 }
 
 TEST_F(S101CreatorAssociations, AFeatureAssociationIsOneTheCatalogueBinds)

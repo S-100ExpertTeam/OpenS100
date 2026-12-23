@@ -834,9 +834,8 @@ void LayerManager::BuildPortrayalCatalogue(Layer* l)
 		}
 		else if (pc->GetRuleFileFormat() == Portrayal::FileFormat::XSLT) 
 		{
-			// A dataset that cannot write the input of the rules (a cell in the record model,
-			// made for a product whose rules are XSLT) is not portrayed: there is nothing to
-			// transform, and the transformation does not take a missing input.
+			// A dataset that cannot write the input of the rules is not portrayed: there is
+			// nothing to transform, and the transformation does not take a missing input.
 			auto gml = static_cast<S100SpatialObject*>(l->GetSpatialObject());
 			if (gml == nullptr || !gml->SaveToInputXML("..\\TEMP\\input.xml"))
 			{

@@ -67,9 +67,14 @@ void S100Layer::BuildPortrayalCatalogue()
 		ProcessS101::ProcessS101_LUA(mainRulePath, this);
 	else if (RulefileFormat == Portrayal::FileFormat::XSLT)
 	{
-		auto gml = (S10XGML*)m_spatialObject;
+		// The dataset writes the input of the rules in its own way (GML model or record model);
+		// one that cannot is left without portrayal.
+		auto dataset = static_cast<S100SpatialObject*>(m_spatialObject);
 		const IntermediateFiles files;
-		gml->SaveToInputXML(files.input.string());
+		if (!dataset->SaveToInputXML(files.input.string()))
+		{
+			return;
+		}
 		ProcessS101::ProcessS100_XSLT(files.input.string(), pugi::as_utf8(mainRulePath), files.output.string());
 		auto s100so = (S100SpatialObject*)m_spatialObject;
 		s100so->OpenOutputXML(files.output.string());

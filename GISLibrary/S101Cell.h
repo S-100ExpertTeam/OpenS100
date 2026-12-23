@@ -414,6 +414,10 @@ public:
 	int GetFeatureCount() override;
 	int GetInformationCount() override;
 
+	// The input of XSLT portrayal rules (the products other than S-101 whose rules are XSLT),
+	// in the form the GML model writes: every feature with its primitive and its attributes.
+	bool SaveToInputXML(std::string path) override;
+
 	GF::FeatureType* GetFeatureType(std::string id) override;
 	GF::FeatureType* GetFeatureTypeByIndex(int index) override;
 

@@ -3366,6 +3366,87 @@ std::wstring S101Cell::GetInformationTypeCodeByID(int id)
 	return L"";
 }
 
+namespace
+{
+	// Attributes as the rules read them: a simple one is <code>value</code>, a complex one an
+	// element of its code around its sub-attributes. The value of an enumeration is its code,
+	// which is how a record holds it.
+	void writeInputAttribute(pugi::xml_node& node, GF::ThematicAttributeType* attribute)
+	{
+		if (attribute == nullptr || attribute->GetCode().empty())
+		{
+			return;
+		}
+		if (attribute->IsSimple())
+		{
+			node.append_child(attribute->GetCode().c_str()).append_child(pugi::node_pcdata)
+				.set_value(static_cast<GF::SimpleAttributeType*>(attribute)->GetValue().c_str());
+			return;
+		}
+		auto complex = static_cast<GF::ComplexAttributeType*>(attribute);
+		auto child = node.append_child(attribute->GetCode().c_str());
+		for (int i = 0; i < complex->GetSubAttributeCount(); i++)
+		{
+			writeInputAttribute(child, complex->GetSubAttribute(i));
+		}
+	}
+}
+
+bool S101Cell::SaveToInputXML(std::string path)
+{
+	pugi::xml_document doc;
+	auto declarationNode = doc.append_child(pugi::node_declaration);
+	declarationNode.append_attribute("version") = "1.0";
+	declarationNode.append_attribute("encoding") = "UTF-8";
+
+	auto root = doc.append_child("Dataset");
+	root.append_attribute("xmlns:xsi").set_value("http://www.w3.org/2001/XMLSchema-instance");
+	root.append_attribute("xmlns:S100").set_value("http://www.iho.int/S100BaseModel");
+	auto informationTypes = root.append_child("InformationTypes");
+	auto featureTypes = root.append_child("Features");
+
+	for (auto information : vecInformation)
+	{
+		const auto code = pugi::as_utf8(GetInformationTypeCodeByID(information->GetRCID()));
+		if (code.empty())
+		{
+			continue;
+		}
+		auto node = informationTypes.append_child(code.c_str());
+		node.append_attribute("id").set_value(information->GetID().c_str());
+		for (auto attribute : information->attributes)
+		{
+			writeInputAttribute(node, attribute);
+		}
+	}
+
+	for (auto feature : vecFeature)
+	{
+		const auto code = pugi::as_utf8(GetFeatureTypeCodeByID(feature->GetRCID()));
+		if (code.empty())
+		{
+			continue;
+		}
+		auto node = featureTypes.append_child(code.c_str());
+		node.append_attribute("id").set_value(feature->GetID().c_str());
+
+		const int rcnm = feature->m_spas.empty() ? 0 : feature->GetSPASRCNM();
+		const char* primitive = rcnm == 110 ? "Point" : rcnm == 115 ? "MultiPoint"
+			: (rcnm == 120 || rcnm == 125) ? "Curve" : rcnm == 130 ? "Surface" : nullptr;
+		if (primitive)
+		{
+			node.append_attribute("primitive").set_value(primitive);
+			node.append_child(primitive).append_attribute("ref").set_value(feature->GetID().c_str());
+		}
+		for (auto attribute : feature->attributes)
+		{
+			writeInputAttribute(node, attribute);
+		}
+	}
+
+	return doc.save_file(path.c_str());
+}
+
 int S101Cell::GetFeatureCount()
 {
 	return GetCount_FeatureTypeRecord();
