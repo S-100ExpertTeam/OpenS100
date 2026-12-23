@@ -2,6 +2,8 @@
 #include "TestPaths.h"
 #include "CatalogManager.h"
 #include "SystemDatabase/CatalogueResolution.h"
+#include "SystemDatabase/ResourceStore.h"
+#include "SystemDatabase/SystemDatabase.h"
 
 #include <algorithm>
 
@@ -138,6 +140,51 @@ TEST_F(CatalogManagerRegistry, GetByProductLoadsTheNewestRegistered)
 	EXPECT_EQ(manager.getFC("S-101"), fc);
 	EXPECT_NE(manager.getPC("S-101"), nullptr);
 	EXPECT_EQ(portrayalLoads, 1);
+}
+
+// --- catalogues an application ships with --------------------------------------------------------
+
+TEST(CatalogManagerShipped, AreRegisteredWithoutBeingRead)
+{
+	CatalogManager manager;
+	manager.registerShippedFeatureCatalogue(entry("S-101", "2.0.0"), testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml");
+	manager.registerShippedPortrayalCatalogue(entry("S-101", "2.0.0"),
+		testpaths::repoRoot() / "ProgramData" / "PC" / "S101_Portrayal" / "portrayal_catalogue.xml");
+
+	EXPECT_TRUE(manager.FCs.empty());
+	EXPECT_EQ(manager.registeredFeatureCatalogues().size(), 1u);
+	EXPECT_EQ(manager.registeredPortrayalCatalogues().size(), 1u);
+	EXPECT_NE(manager.getFC("S-101"), nullptr);   // read on first use
+}
+
+TEST(CatalogManagerShipped, StayWhenTheInstalledOnesAreRegistered)
+{
+	const auto root = testpaths::tempDir() / "shipped_sdb";
+	std::filesystem::remove_all(root);
+	std::filesystem::create_directories(root);
+	s100::sdb::SystemDatabase database = s100::sdb::SystemDatabase::openInMemory();
+	s100::sdb::ResourceStore store(root);
+
+	CatalogManager manager;
+	manager.registerFeatureCatalogue(entry("S-124", "2.0.0"), root / "gone_FC.xml");   // not shipped, not installed
+	manager.registerShippedFeatureCatalogue(entry("S-101", "2.0.0"), testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml");
+
+	manager.registerInstalled(database, store);   // the database is empty
+
+	ASSERT_EQ(manager.registeredFeatureCatalogues().size(), 1u);
+	EXPECT_EQ(manager.registeredFeatureCatalogues()[0].product, "S-101");
+	EXPECT_NE(manager.getFC("S-101"), nullptr);
+}
+
+TEST(CatalogManagerShipped, AnInstalledCatalogueOfTheSameVersionIsTheOneInUse)
+{
+	CatalogManager manager;
+	const auto installed = testpaths::tempDir() / "installed_FC.xml";
+	manager.registerFeatureCatalogue(entry("S-101", "2.0.0"), installed);   // no such file
+	manager.registerShippedFeatureCatalogue(entry("S-101", "2.0.0"), testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml");
+
+	EXPECT_EQ(manager.registeredFeatureCatalogues().size(), 1u);
+	EXPECT_EQ(manager.getFC("S-101"), nullptr);   // the installed registration was kept, and its file is missing
 }
 
 TEST_F(CatalogManagerRegistry, AFileThatFailsIsUnresolvedAndNotRetried)

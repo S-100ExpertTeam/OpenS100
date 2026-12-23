@@ -67,6 +67,12 @@ public:
 	// Makes the registrations those of the catalogues installed in the System Database: new ones
 	// are added, removed ones dropped, unchanged ones keep what was loaded from them.
 	void registerInstalled(const s100::sdb::SystemDatabase& database, const s100::sdb::ResourceStore& store);
+	// The catalogues an application ships with. Registered like the others (nothing is read),
+	// but registerInstalled keeps them: without a System Database, or with an empty one, the
+	// application still has them. While a catalogue of the same product and version is
+	// installed, the installed one is used; when it is removed, the shipped one is back.
+	void registerShippedFeatureCatalogue(const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file);
+	void registerShippedPortrayalCatalogue(const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file);
 	void clearRegistrations();
 
 	[[nodiscard]] const std::vector<s100::sdb::CatalogueRecord>& registeredFeatureCatalogues() const noexcept { return registeredFCRecords; }
@@ -108,4 +114,13 @@ private:
 	std::vector<Registration> registeredFCs;
 	std::vector<s100::sdb::CatalogueRecord> registeredPCRecords;
 	std::vector<Registration> registeredPCs;
+
+	struct Shipped
+	{
+		s100::sdb::CatalogueRecord record;
+		std::filesystem::path file;
+	};
+	std::vector<Shipped> shippedFCs;
+	std::vector<Shipped> shippedPCs;
+	static void keepShipped(std::vector<Shipped>& shipped, const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file);
 };

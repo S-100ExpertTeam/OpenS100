@@ -279,6 +279,44 @@ void CatalogManager::registerPortrayalCatalogue(const s100::sdb::CatalogueRecord
 	registeredPCs.push_back(Registration{ file });
 }
 
+void CatalogManager::keepShipped(std::vector<Shipped>& shipped, const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file)
+{
+	const auto found = std::find_if(shipped.begin(), shipped.end(), [&](const Shipped& known) {
+		return s100::sdb::productFromIdentifier(known.record.product) == s100::sdb::productFromIdentifier(record.product)
+			&& s100::sdb::compareVersions(known.record.version, record.version) == 0;
+	});
+	if (found != shipped.end())
+	{
+		*found = Shipped{ record, file };
+	}
+	else
+	{
+		shipped.push_back(Shipped{ record, file });
+	}
+}
+
+void CatalogManager::registerShippedFeatureCatalogue(const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file)
+{
+	const std::lock_guard<std::recursive_mutex> lock(mutex_);
+	keepShipped(shippedFCs, record, file);
+	// A catalogue of this product and version that is registered already (an installed one)
+	// stays the one in use.
+	if (indexOf(registeredFCRecords, record) == registeredFCRecords.size())
+	{
+		registerFeatureCatalogue(record, file);
+	}
+}
+
+void CatalogManager::registerShippedPortrayalCatalogue(const s100::sdb::CatalogueRecord& record, const std::filesystem::path& file)
+{
+	const std::lock_guard<std::recursive_mutex> lock(mutex_);
+	keepShipped(shippedPCs, record, file);
+	if (indexOf(registeredPCRecords, record) == registeredPCRecords.size())
+	{
+		registerPortrayalCatalogue(record, file);
+	}
+}
+
 void CatalogManager::registerInstalled(const s100::sdb::SystemDatabase& database, const s100::sdb::ResourceStore& store)
 {
 	const std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -290,9 +328,15 @@ void CatalogManager::registerInstalled(const s100::sdb::SystemDatabase& database
 	const auto installed = [](const std::vector<s100::sdb::CatalogueRecord>& records, const s100::sdb::CatalogueRecord& record) {
 		return indexOf(records, record) < records.size();
 	};
+	const auto isShipped = [](const std::vector<Shipped>& shipped, const s100::sdb::CatalogueRecord& record) {
+		return std::any_of(shipped.begin(), shipped.end(), [&](const Shipped& known) {
+			return s100::sdb::productFromIdentifier(known.record.product) == s100::sdb::productFromIdentifier(record.product)
+				&& s100::sdb::compareVersions(known.record.version, record.version) == 0;
+		});
+	};
 	for (std::size_t i = registeredFCRecords.size(); i-- > 0;)
 	{
-		if (!installed(featureCatalogues, registeredFCRecords[i]))
+		if (!installed(featureCatalogues, registeredFCRecords[i]) && !isShipped(shippedFCs, registeredFCRecords[i]))
 		{
 			registeredFCRecords.erase(registeredFCRecords.begin() + static_cast<std::ptrdiff_t>(i));
 			registeredFCs.erase(registeredFCs.begin() + static_cast<std::ptrdiff_t>(i));
@@ -300,7 +344,7 @@ void CatalogManager::registerInstalled(const s100::sdb::SystemDatabase& database
 	}
 	for (std::size_t i = registeredPCRecords.size(); i-- > 0;)
 	{
-		if (!installed(portrayalCatalogues, registeredPCRecords[i]))
+		if (!installed(portrayalCatalogues, registeredPCRecords[i]) && !isShipped(shippedPCs, registeredPCRecords[i]))
 		{
 			registeredPCRecords.erase(registeredPCRecords.begin() + static_cast<std::ptrdiff_t>(i));
 			registeredPCs.erase(registeredPCs.begin() + static_cast<std::ptrdiff_t>(i));
@@ -315,6 +359,22 @@ void CatalogManager::registerInstalled(const s100::sdb::SystemDatabase& database
 	{
 		registerPortrayalCatalogue(record, store.absolute(record.path));
 	}
+
+	// A shipped catalogue whose installed twin is gone is the one in use again.
+	for (const auto& shipped : shippedFCs)
+	{
+		if (!installed(featureCatalogues, shipped.record))
+		{
+			registerFeatureCatalogue(shipped.record, shipped.file);
+		}
+	}
+	for (const auto& shipped : shippedPCs)
+	{
+		if (!installed(portrayalCatalogues, shipped.record))
+		{
+			registerPortrayalCatalogue(shipped.record, shipped.file);
+		}
+	}
 }
 
 void CatalogManager::clearRegistrations()
@@ -324,6 +384,8 @@ void CatalogManager::clearRegistrations()
 	registeredFCs.clear();
 	registeredPCRecords.clear();
 	registeredPCs.clear();
+	shippedFCs.clear();
+	shippedPCs.clear();
 }
 
 FeatureCatalogue* CatalogManager::loadRegisteredFC(std::size_t index)
