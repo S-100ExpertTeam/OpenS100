@@ -13,6 +13,9 @@
 #include "ListedValue.h"
 #include "S101Cell.h"
 #include "S101Creator.h"
+#include "S10XGML.h"
+#include "S100Layer.h"
+#include <memory>
 #include "R_FeatureRecord.h"
 #include "R_InformationRecord.h"
 #include "ATTR.h"
@@ -482,6 +485,48 @@ protected:
 		return false;
 	}
 };
+
+// --- a layer of another product ------------------------------------------------------------------
+
+// The creator takes any feature catalogue. A layer made with the catalogue of a GML product is
+// written with the names of that product, and the GML reader reads it back.
+TEST(S101CreatorOtherProducts, ALayerOfAGmlProductIsWrittenAndReadBack)
+{
+	FeatureCatalogue fc;
+	ASSERT_TRUE(fc.Read((testpaths::repoRoot() / "ProgramData" / "FC" / "S-124_FC.xml").string()));
+
+	S101Creator creator;
+	std::unique_ptr<S100Layer> layer(creator.CreateLayer(std::wstring(L"124XX00NEW.gml"), &fc, nullptr));
+	ASSERT_NE(layer, nullptr);
+	auto* cell = static_cast<S101Cell*>(layer->GetSpatialObject());
+
+	auto part = creator.AddFeature(std::wstring(L"NavwarnPart"));
+	ASSERT_NE(part, nullptr);
+	ASSERT_TRUE(creator.SetPointGeometry(part, S101Creator::Position{ 129.5, 35.25 }));
+	auto area = creator.AddFeature(std::wstring(L"NavwarnPart"));
+	ASSERT_NE(area, nullptr);
+	ASSERT_TRUE(creator.SetSurfaceGeometry(area, { { 129.0, 35.0 }, { 129.2, 35.0 }, { 129.2, 35.2 }, { 129.0, 35.2 } }, {}));
+
+	const auto out = testpaths::tempDir() / "124XX00NEW.gml";
+	ASSERT_TRUE(cell->Save(out.wstring()));
+
+	pugi::xml_document document;
+	ASSERT_TRUE(document.load_file(out.c_str()));
+	EXPECT_STREQ(document.document_element().name(), "S124:Dataset");
+	EXPECT_STREQ(document.document_element().attribute("xmlns:S124").value(), "http://www.iho.int/S124/2.0");
+
+	S10XGML read;
+	read.SetFC(&fc);
+	ASSERT_TRUE(read.Open(out.wstring()));
+	ASSERT_EQ(read.GetFeatureCount(), 2);
+	for (int index = 0; index < 2; ++index)
+	{
+		auto* feature = read.GetFeatureTypeByIndex(index);
+		ASSERT_NE(feature, nullptr);
+		EXPECT_EQ(feature->GetCode(), "NavwarnPart");
+		EXPECT_NE(read.GetGeometry(feature->GetGeometryID()), nullptr) << index;
+	}
+}
 
 TEST_F(S101CreatorAssociations, AFeatureAssociationIsOneTheCatalogueBinds)
 {

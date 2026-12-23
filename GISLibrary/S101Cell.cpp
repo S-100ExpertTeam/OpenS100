@@ -2595,6 +2595,50 @@ bool S101Cell::SaveAsENC(std::wstring path)
 	return true;
 }
 
+namespace
+{
+	// "S-122" and "2.0.0" of the feature catalogue of a dataset give the GML names of its
+	// product: the prefix "S122" and the namespace "http://www.iho.int/S122/2.0". Empty for
+	// S-101 and without a catalogue: S-101 keeps the names it has been written with.
+	struct GmlProductNames
+	{
+		std::string number;    // "122"
+		std::string edition;   // "2.0"
+		std::string version;   // "2.0.0"
+		bool Other() const { return !number.empty(); }
+	};
+
+	GmlProductNames gmlProductNamesOf(FeatureCatalogue* fc)
+	{
+		GmlProductNames names;
+		if (fc == nullptr)
+		{
+			return names;
+		}
+		for (const char letter : fc->getProductId())
+		{
+			if (letter >= '0' && letter <= '9')
+			{
+				names.number += letter;
+			}
+		}
+		if (names.number.empty() || names.number == "101")
+		{
+			names.number.clear();
+			return names;
+		}
+		names.version = fc->GetVersionNumber();
+		const auto first = names.version.find('.');
+		const auto second = first == std::string::npos ? first : names.version.find('.', first + 1);
+		names.edition = names.version.substr(0, second);
+		if (names.edition.empty())
+		{
+			names.edition = "1.0";
+		}
+		return names;
+	}
+}
+
 bool S101Cell::SaveAsGML(std::wstring path)
 {
 	pugi::xml_document doc;
@@ -2603,13 +2647,20 @@ bool S101Cell::SaveAsGML(std::wstring path)
 	declarationNode.append_attribute("version") = "1.0";
 	declarationNode.append_attribute("encoding") = "UTF-8";
 
-	auto root = doc.append_child("S101:Dataset");
+	// The root and the namespace are those of the product of the feature catalogue.
+	const GmlProductNames product = gmlProductNamesOf(GetFC());
+	const std::string prefix = product.Other() ? "S" + product.number : std::string("S101");
+	const std::string productNamespace = product.Other()
+		? "http://www.iho.int/S" + product.number + "/" + product.edition
+		: std::string("http://www.iho.int/S101/gml/cs0/1.0");
+
+	auto root = doc.append_child((prefix + ":Dataset").c_str());
 	root.append_attribute("xmlns:xsi").set_value("http://www.w3.org/2001/XMLSchema-instance");
 	root.append_attribute("xmlns:xlink").set_value("http://www.w3.org/1999/xlink");
 	root.append_attribute("xmlns:gml").set_value("http://www.opengis.net/gml/3.2");
 	root.append_attribute("xmlns:S100").set_value("http://www.iho.int/s100gml/5.0");
-	root.append_attribute("xmlns:S101").set_value("http://www.iho.int/S101/gml/cs0/1.0");
-	root.append_attribute("xmlns").set_value("http://www.iho.int/S101/gml/cs0/1.0");
+	root.append_attribute(("xmlns:" + prefix).c_str()).set_value(productNamespace.c_str());
+	root.append_attribute("xmlns").set_value(productNamespace.c_str());
 	root.append_attribute("gml:id").set_value("ds");
 
 	if (m_pLayer)
@@ -3546,6 +3597,11 @@ S100GML::DatasetIdentificationInformation S101Cell::GetDatasetIdentificationInfo
 	result.encodingSpecificationEdition = "1.0";
 	result.productIdentifier = "INT.IHO.S-101.1.0";
 	result.productEdition = "1.0.0";
+	if (const GmlProductNames product = gmlProductNamesOf(GetFC()); product.Other())
+	{
+		result.productIdentifier = "INT.IHO.S-" + product.number + "." + product.edition;
+		result.productEdition = product.version;
+	}
 	result.applicationProfile = "1";
 	result.datasetFileIdentifier = s100::text::ToUtf8(GetFileName());
 	result.datasetTitle = s100::text::ToUtf8(s100::path::Stem(GetFilePath()));
