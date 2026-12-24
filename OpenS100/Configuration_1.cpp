@@ -66,6 +66,7 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_MAP_PROJECTION, m_projection);
 	DDX_Control(pDX, IDC_EDIT_PIXELS_PER_CM, m_pixelsPerCm);
 	DDX_Control(pDX, IDC_CHECK_SHOW_DATASET_COVERAGE, checkBoxDatasetCoverage);
+	DDX_Control(pDX, IDC_CHECK_SHOW_BACKGROUND, checkBoxBackground);
 }
 
 
@@ -102,6 +103,7 @@ BOOL CConfiguration_1::OnInitDialog()
 	pixelsPerCm.Format(L"%g", GetDotsPerCM());
 	m_pixelsPerCm.SetWindowText(pixelsPerCm);
 	checkBoxDatasetCoverage.SetCheck(ENCCommon::SHOW_DATASET_COVERAGE);
+	checkBoxBackground.SetCheck(ENCCommon::SHOW_BACKGROUND);
 
 	UpdateData(FALSE);
 

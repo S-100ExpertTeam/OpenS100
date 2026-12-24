@@ -51,6 +51,7 @@ namespace GISLibrary
 		// what lies under it; and the view is never refitted to what happens to be open.
 		drawer_->onIC = false;
 		drawer_->m_isScreenFitEnabled = false;
+		drawer_->m_drawsBackground = false;
 
 		layers_ = std::make_unique<DatasetLayerSet>(*drawer_,
 			[this](s100::sdb::RecordId dataset) { return OpenDataset(dataset); }, std::move(cache));

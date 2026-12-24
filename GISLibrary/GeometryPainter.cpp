@@ -54,7 +54,7 @@ namespace
 	}
 
 	// Every part filled on its own (a part inside another is not a hole), then all the edges.
-	void DrawPolygon(GeoPolygon& g, IRenderer& renderer, Scaler& scaler, double offset)
+	void DrawPolygon(GeoPolygon& g, IRenderer& renderer, Scaler& scaler, double offset, const GISLibrary::GeometryColors& colors)
 	{
 		Path edges;
 		for (int part = 0; part < g.NumParts; part++)
@@ -75,19 +75,19 @@ namespace
 
 			Path inside;
 			inside.figures.push_back(ring);
-			s100::render::Fill white;
-			white.color = { 1.0f, 1.0f, 1.0f, 1.0f };
-			renderer.FillPath(inside, white);
+			s100::render::Fill fill;
+			fill.color = colors.fill;
+			renderer.FillPath(inside, fill);
 			edges.figures.push_back(std::move(ring));
 		}
 		if (!edges.figures.empty())
 		{
-			renderer.StrokePath(edges, kBlack, Thin());
+			renderer.StrokePath(edges, colors.edge, Thin());
 		}
 	}
 
 	// Polyline with coarse clipping against the visible map extent, part by part.
-	void DrawPolyline(GeoPolyline& g, IRenderer& renderer, Scaler& scaler, double offset)
+	void DrawPolyline(GeoPolyline& g, IRenderer& renderer, Scaler& scaler, double offset, const ColorF& color)
 	{
 		// What the view shows, whichever way it is turned.
 		MBR visible = scaler.GetMap();
@@ -132,14 +132,14 @@ namespace
 		}
 		if (!path.figures.empty())
 		{
-			renderer.StrokePath(path, kBlack, Thin());
+			renderer.StrokePath(path, color, Thin());
 		}
 	}
 }
 
 namespace GISLibrary
 {
-	void DrawGeometry(IRenderer& renderer, Geometry& geometry, Scaler& scaler, double offset)
+	void DrawGeometry(IRenderer& renderer, Geometry& geometry, Scaler& scaler, double offset, const GeometryColors& colors)
 	{
 		renderer.SetTransform({});
 
@@ -173,11 +173,45 @@ namespace GISLibrary
 		}
 		else if (auto poly = dynamic_cast<GeoPolygon*>(&geometry))
 		{
-			DrawPolygon(*poly, renderer, scaler, offset);
+			DrawPolygon(*poly, renderer, scaler, offset, colors);
 		}
 		else if (auto line = dynamic_cast<GeoPolyline*>(&geometry))
 		{
-			DrawPolyline(*line, renderer, scaler, offset);
+			DrawPolyline(*line, renderer, scaler, offset, colors.edge);
+		}
+	}
+
+	void FillRings(IRenderer& renderer, Geometry& geometry, Scaler& scaler, double offset, const ColorF& color)
+	{
+		auto* g = dynamic_cast<GeoPolyline*>(&geometry);
+		if (!g)
+		{
+			return;
+		}
+		Path area;
+		for (int part = 0; part < g->NumParts; part++)
+		{
+			const int start = g->Parts[part];
+			const int end = (part == g->NumParts - 1) ? g->NumPoints : g->Parts[part + 1];
+			if (end - start < 3)
+			{
+				continue;
+			}
+			PathFigure ring;
+			ring.start = ToDevice(scaler, g->Points[start].x + offset, g->Points[start].y);
+			for (int i = start + 1; i < end; i++)
+			{
+				ring.lines.push_back(ToDevice(scaler, g->Points[i].x + offset, g->Points[i].y));
+			}
+			ring.closed = true;
+			area.figures.push_back(std::move(ring));
+		}
+		if (!area.figures.empty())
+		{
+			renderer.SetTransform({});
+			s100::render::Fill fill;
+			fill.color = color;
+			renderer.FillPath(area, fill);
 		}
 	}
 }

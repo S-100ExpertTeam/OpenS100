@@ -38,6 +38,8 @@
 #include "SCommonFuction.h"
 #include "CoverageDataset.h"
 #include "DrawingOrder.h"
+#include "GeometryPainter.h"
+#include "SHPFile.h"
 
 #include "../FeatureCatalog/FeatureCatalogue.h"
 
@@ -455,26 +457,69 @@ void LayerManager::CollectInstructions(S100Layer* layer)
 
 void LayerManager::DrawBackground(GISLibrary::ViewFrame& frame, int offset)
 {
-	if (m_baseMapOn)
+	// The view asked for with nothing under the charts, or the charts of a layer container.
+	if (!ENCCommon::SHOW_BACKGROUND || !m_drawsBackground)
 	{
-		if (backgroundLayer.IsOn())
+		return;
+	}
+	// The colours and the fill are those of the ENC catalogue, whatever is on the display.
+	PortrayalCatalogue* chart = catalogManager ? catalogManager->getPC("S-101") : nullptr;
+	if (chart && chart->getProduct() != "S-101")
+	{
+		chart = nullptr;
+	}
+	auto* land = (m_baseMapOn && backgroundLayer.IsOn() && MBR::CheckOverlap(scaler->GetMap(), backgroundLayer.m_mbr))
+		? dynamic_cast<SHPFile*>(backgroundLayer.m_spatialObject) : nullptr;
+	if ((!chart && !land) || !frame.Begin(*scaler))
+	{
+		return;
+	}
+	if (auto* renderer = frame.Renderer(chart))
+	{
+		GISLibrary::GeometryColors colors;
+		if (chart)
 		{
-			if (MBR::CheckOverlap(scaler->GetMap(), backgroundLayer.m_mbr))
+			// The whole view first: what no chart and no land covers stays the area of no data.
+			const ScreenRect screen = scaler->GetScreenRect();
+			const float left = static_cast<float>(std::min(0L, screen.left)) - 1.0f;
+			const float top = static_cast<float>(std::min(0L, screen.top)) - 1.0f;
+			const float right = static_cast<float>(screen.right) + 1.0f;
+			const float bottom = static_cast<float>(screen.bottom) + 1.0f;
+			s100::render::PathFigure view;
+			view.start = { left, top };
+			view.lines = { { right, top }, { right, bottom }, { left, bottom } };
+			view.closed = true;
+			s100::render::Path whole;
+			whole.figures.push_back(std::move(view));
+
+			renderer->SetTransform({});
+			s100::render::Fill noData;
+			noData.color = PortrayalRender::Color(chart, L"NODTA");
+			renderer->FillPath(whole, noData);
+			s100::render::Fill pattern;
+			pattern.kind = s100::render::Fill::Kind::AreaFill;
+			pattern.reference = "NODATA03";
+			renderer->FillPath(whole, pattern);
+
+			colors.fill = PortrayalRender::Color(chart, L"LANDA");
+			colors.edge = PortrayalRender::Color(chart, L"CHGRF");
+		}
+		if (land)
+		{
+			// Where the world goes round (Mercator): the copies a turn of longitude either side.
+			const bool goesRound = CurrentProjection().WrapPeriod() != 0;
+			if (goesRound)
 			{
-				// Where the world goes round (Mercator): the copies a turn of longitude either side.
-				const bool goesRound = CurrentProjection().WrapPeriod() != 0;
-				if (goesRound)
-				{
-					backgroundLayer.Draw(frame, scaler, offset - 360);
-				}
-				backgroundLayer.Draw(frame, scaler, offset);
-				if (goesRound)
-				{
-					backgroundLayer.Draw(frame, scaler, offset + 360);
-				}
+				land->DrawOn(*renderer, *scaler, offset - 360, colors, chart != nullptr);
+			}
+			land->DrawOn(*renderer, *scaler, offset, colors, chart != nullptr);
+			if (goesRound)
+			{
+				land->DrawOn(*renderer, *scaler, offset + 360, colors, chart != nullptr);
 			}
 		}
 	}
+	frame.End();
 }
 
 void LayerManager::DrawS100Datasets(GISLibrary::ViewFrame& frame, int offset)

@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -39,6 +40,7 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "TestPaths.h"
@@ -548,6 +550,54 @@ TEST(RenderSmoke, DrawsTheBackgroundMapOfTheWorld)
 	EXPECT_GT(nonWhite, 1000u) << "the coastlines are not drawn";
 }
 
+// With the ENC catalogue the display where no chart is is not white: the area of no data
+// (NODATA03 over NODTA) with the land of the background map in LANDA.
+TEST(RenderSmoke, DrawsTheAreaOfNoDataUnderTheCharts)
+{
+	const auto world = testpaths::repoRoot() / "ProgramData" / "World" / "World.shp";
+	if (!std::filesystem::exists(world))
+	{
+		GTEST_SKIP() << "no world map";
+	}
+	CGISLibraryApp gis;
+	auto* pc = gis.GetCatalogManager()->addPC(
+		(testpaths::repoRoot() / "ProgramData" / "PC" / "S101_Portrayal" / "portrayal_catalogue.xml").wstring());
+	ASSERT_NE(pc, nullptr);
+	const ScreenRect view{ 0, 0, kWidth, kHeight };
+	gis.SetScreen(view);
+	ASSERT_TRUE(gis.AddBackgroundLayer(world.wstring()));
+	MBR eastAsia(100.0, 20.0, 150.0, 50.0);   // degrees
+	projection(eastAsia);
+	gis.SetMap(eastAsia);
+
+	MemoryCanvas canvas(kWidth, kHeight);
+	ASSERT_TRUE(canvas.valid());
+	DrawOnDeviceContext(gis, canvas.dc());
+	::GdiFlush();
+	const auto png = OutputDirectory() / "background-no-data.png";
+	EXPECT_TRUE(canvas.SavePng(png)) << png.string();
+	std::cout << "[ background ] " << png.string() << std::endl;
+
+	const auto pixelOf = [&](const wchar_t* token) {
+		const auto color = PortrayalRender::Color(pc, token);
+		const auto byte = [](float part) { return static_cast<std::uint32_t>(std::lround(part * 255.0f)); };
+		return byte(color.r) << 16 | byte(color.g) << 8 | byte(color.b);
+	};
+	// The middle of China is land; the Pacific south-east of Japan is sea.
+	EXPECT_EQ(canvas.Pixel(300, 500), pixelOf(L"LANDA"));
+	std::set<std::uint32_t> sea;
+	for (int y = 800; y < 900; ++y)
+	{
+		for (int x = 1400; x < 1500; ++x)
+		{
+			sea.insert(canvas.Pixel(x, y));
+		}
+	}
+	EXPECT_TRUE(sea.contains(pixelOf(L"NODTA"))) << "the sea is not in the colour of no data";
+	EXPECT_FALSE(sea.contains(0x00FFFFFF)) << "the sea is left white";
+	EXPECT_GT(sea.size(), 1u) << "the fill of no data is not drawn over it";
+}
+
 // Opt-in: render the cells named in S100_RENDER_CELLS (';'-separated paths) for visual review.
 TEST(RenderSmoke, DrawsCellsFromEnvironment)
 {
@@ -887,11 +937,10 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 	EXPECT_EQ(chart->GetLayerSet().openCount(), 0u) << "nothing is opened at start-up";
 	EXPECT_TRUE(catalogues->FCs.empty()) << "nor is a catalogue read";
 
-	const auto drawAt = [&](double west, double south, double east, double north, const char* name) {
+	const auto drawOn = [&](MemoryCanvas& canvas, double west, double south, double east, double north, const char* name) {
 		MBR area(west, south, east, north);
 		projection(area);
 		gis.SetMap(area);
-		MemoryCanvas canvas(kWidth, kHeight);
 		DrawOnDeviceContext(gis, canvas.dc());
 		std::size_t nonWhite = 0;
 		std::size_t colours = 0;
@@ -902,7 +951,10 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 			<< chart->GetLayerSet().shownCount() << ", cached " << chart->GetLayerSet().cachedCount() << ", opened so far "
 			<< chart->GetLayerSet().openCount() << ", " << png.string() << std::endl;
 		EXPECT_GT(nonWhite, static_cast<std::size_t>(kWidth) * kHeight / 50) << name << ": the chart is (almost) blank";
-		return nonWhite;
+	};
+	const auto drawAt = [&](double west, double south, double east, double north, const char* name) {
+		MemoryCanvas canvas(kWidth, kHeight);
+		drawOn(canvas, west, south, east, north, name);
 	};
 
 	drawAt(129.00, 35.05, 129.10, 35.11, "busan-harbour");
@@ -924,10 +976,37 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 	{
 		~CoverageScope() { ENCCommon::SHOW_DATASET_COVERAGE = false; }
 	} coverageScope;
-	const std::size_t plain = drawAt(124.0, 32.0, 132.0, 39.0, "korea");
+	MemoryCanvas plain(kWidth, kHeight);
+	drawOn(plain, 124.0, 32.0, 132.0, 39.0, "korea");
 	ENCCommon::SHOW_DATASET_COVERAGE = true;
-	const std::size_t outlined = drawAt(124.0, 32.0, 132.0, 39.0, "korea-coverage");
-	EXPECT_GT(outlined, plain);
+	MemoryCanvas outlined(kWidth, kHeight);
+	drawOn(outlined, 124.0, 32.0, 132.0, 39.0, "korea-coverage");
+	// No pixel of the display is white under the area of no data: the pictures are compared.
+	EXPECT_GT(outlined.DifferingPixels(plain), 1000u);
+
+	// The land of the background map is seen where no chart is: the chart draws its datasets with
+	// a layer manager of its own, and that one lays no second area of no data over the land.
+	ENCCommon::SHOW_DATASET_COVERAGE = false;
+	const auto world = testpaths::repoRoot() / "ProgramData" / "World" / "World.shp";
+	if (std::filesystem::exists(world))
+	{
+		ASSERT_TRUE(gis.AddBackgroundLayer(world.wstring()));
+		MemoryCanvas withLand(kWidth, kHeight);
+		drawOn(withLand, 124.0, 32.0, 132.0, 39.0, "korea-land");
+		const auto color = PortrayalRender::Color(catalogues->getPC("S-101"), L"LANDA");
+		const auto byte = [](float part) { return static_cast<std::uint32_t>(std::lround(part * 255.0f)); };
+		const std::uint32_t landColour = byte(color.r) << 16 | byte(color.g) << 8 | byte(color.b);
+		// West of the charts of Korea is China.
+		std::size_t land = 0;
+		for (int y = 0; y < kHeight; ++y)
+		{
+			for (int x = 0; x < kWidth / 4; ++x)
+			{
+				land += withLand.Pixel(x, y) == landColour ? 1 : 0;
+			}
+		}
+		EXPECT_GT(land, 10000u) << "the land of the background map is not seen beside the charts";
+	}
 
 	session.detach();
 	EXPECT_TRUE(gis.GetLayerManager()->layers.empty());

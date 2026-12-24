@@ -217,6 +217,7 @@
 #define IDC_MAP_PROJECTION               1035
 #define IDC_EDIT_PIXELS_PER_CM           1385
 #define IDC_CHECK_SHOW_DATASET_COVERAGE  1386
+#define IDC_CHECK_SHOW_BACKGROUND        1387
 
 // Next default values for new objects
 // 

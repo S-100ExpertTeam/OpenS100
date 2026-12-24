@@ -40,6 +40,8 @@ public:
 	CEdit m_pixelsPerCm;
 	// Whether the installed datasets are outlined on the chart (ENCCommon::SHOW_DATASET_COVERAGE).
 	CButton checkBoxDatasetCoverage;
+	// Whether the background is drawn under the charts (ENCCommon::SHOW_BACKGROUND).
+	CButton checkBoxBackground;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

@@ -237,6 +237,13 @@ void CConfigrationDlg::OnBnClickedApply()
 		bMapRefresh = true;
 	}
 
+	const bool background = mainTab.checkBoxBackground.GetCheck() ? true : false;
+	if (ENCCommon::SHOW_BACKGROUND != background)
+	{
+		ENCCommon::SHOW_BACKGROUND = background;
+		bMapRefresh = true;
+	}
+
 	// S-102 / S-104: the depths are adjusted again and redrawn.
 	if (depthTab.Apply())
 	{

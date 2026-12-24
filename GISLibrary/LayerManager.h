@@ -46,6 +46,10 @@ public:
 	MBR mbr;
 
 	bool m_baseMapOn = true;
+	// Whether this one draws what is under the charts (DrawBackground). Off in the layer manager
+	// a layer container draws its datasets with: the background is of the view, drawn once, and a
+	// second area of no data would lie over the land of the first.
+	bool m_drawsBackground = true;
 	bool onIC = true;
 	// With onIC off: consecutive vector layers in the same group are drawn as one chart, every
 	// layer's drawing priority before the next priority, so a cell's area fills do not cover the
@@ -93,6 +97,10 @@ public:
 	void BuildPortrayalCatalogue(Layer* l);
 	void S101RebuildPortrayal();
 	void Draw(GISLibrary::ViewFrame& frame, int offset = 0);
+	// What is under the charts, as S-98 has the display where no chart covers it: the area of
+	// no data (the NODATA03 fill over NODTA) and the land of the background map in LANDA with
+	// its edge in CHGRF, in the palette of the S-101 catalogue. Without that catalogue the
+	// background map alone, white with a black edge.
 	void DrawBackground(GISLibrary::ViewFrame& frame, int offset = 0);
 
 	void DrawS100Datasets(GISLibrary::ViewFrame& frame, int offset = 0);

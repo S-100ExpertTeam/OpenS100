@@ -14,6 +14,9 @@ public:
 	// Whether the coverage of every installed dataset is outlined on the chart, at any scale, so
 	// that it is seen where the datasets are (SystemDatabaseChart).
 	static bool SHOW_DATASET_COVERAGE;
+	// Whether anything is drawn under the charts: the area of no data and the land of the
+	// background map (LayerManager::DrawBackground). Off, the charts are on an empty view.
+	static bool SHOW_BACKGROUND;
 
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;

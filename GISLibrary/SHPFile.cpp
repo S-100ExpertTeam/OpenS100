@@ -259,6 +259,24 @@ bool SHPFile::OpenMetadata(const std::wstring& /*_filepath*/)
 
 void SHPFile::Draw(GISLibrary::ViewFrame& frame, Scaler *scaler, double offset)
 {
+	if (CurrentProjection().WrapPeriod() == 0 && offset != 0)
+	{
+		return;
+	}
+	if (!scaler || !frame.Begin(*scaler))
+	{
+		return;
+	}
+	if (auto* renderer = frame.Renderer(nullptr))
+	{
+		DrawOn(*renderer, *scaler, offset);
+	}
+	frame.End();
+}
+
+void SHPFile::DrawOn(s100::render::IRenderer& renderer, Scaler& scaler, double offset, const GISLibrary::GeometryColors& colors,
+	bool areas)
+{
 	// The world a turn of longitude away (degrees): where the world goes round, x is the
 	// longitude in radians. Elsewhere there is no such copy.
 	if (CurrentProjection().WrapPeriod() == 0 && offset != 0)
@@ -267,17 +285,16 @@ void SHPFile::Draw(GISLibrary::ViewFrame& frame, Scaler *scaler, double offset)
 	}
 	offset *= ex;
 
-	if (!scaler || !frame.Begin(*scaler))
-	{
-		return;
-	}
-	if (auto* renderer = frame.Renderer(nullptr))
+	// Every area before any edge, so that no area lies over the edge of its neighbour.
+	if (areas && m_nShapeType == GEOPOLYGON)
 	{
 		for (unsigned int i = 0; i < m_nRecords; i++) {
-			GISLibrary::DrawGeometry(*renderer, *m_pSHPObject[i], *scaler, offset);
+			GISLibrary::FillRings(renderer, *m_pSHPObject[i], scaler, offset, colors.fill);
 		}
 	}
-	frame.End();
+	for (unsigned int i = 0; i < m_nRecords; i++) {
+		GISLibrary::DrawGeometry(renderer, *m_pSHPObject[i], scaler, offset, colors);
+	}
 }
 
 //transforms Big Endian and Little Endian into each other.
