@@ -586,16 +586,23 @@ TEST(RenderSmoke, DrawsTheAreaOfNoDataUnderTheCharts)
 	// The middle of China is land; the Pacific south-east of Japan is sea.
 	EXPECT_EQ(canvas.Pixel(300, 500), pixelOf(L"LANDA"));
 	std::set<std::uint32_t> sea;
+	int dashed = 0;   // rows of pixels a dash of the fill is on
 	for (int y = 800; y < 900; ++y)
 	{
+		bool dash = false;
 		for (int x = 1400; x < 1500; ++x)
 		{
 			sea.insert(canvas.Pixel(x, y));
+			dash = dash || canvas.Pixel(x, y) != pixelOf(L"NODTA");
 		}
+		dashed += dash ? 1 : 0;
 	}
 	EXPECT_TRUE(sea.contains(pixelOf(L"NODTA"))) << "the sea is not in the colour of no data";
 	EXPECT_FALSE(sea.contains(0x00FFFFFF)) << "the sea is left white";
 	EXPECT_GT(sea.size(), 1u) << "the fill of no data is not drawn over it";
+	// Every row of the lattice, 4.96 mm apart (about 25 pixels), and not only every other one:
+	// four rows of dashes cross a hundred pixels, each some three pixels thick.
+	EXPECT_GE(dashed, 10) << "the shifted rows of the fill are missing";
 }
 
 // Opt-in: render the cells named in S100_RENDER_CELLS (';'-separated paths) for visual review.

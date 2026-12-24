@@ -799,14 +799,14 @@ TEST(PatternTile, IsMadeFromTheLattice)
 	EXPECT_EQ(square.symbol, "SYMBOL");
 	EXPECT_FLOAT_EQ(square.width, 112.0f);    // 112.5 cut to whole pixels
 	EXPECT_FLOAT_EQ(square.height, 215.0f);   // 215.65
-	ASSERT_EQ(square.at.size(), 4u);
+	ASSERT_EQ(square.at.size(), 16u);   // the four corners, then the places round the tile
 	EXPECT_FLOAT_EQ(square.at[2].x, 112.5f);  // the places are not cut
 	EXPECT_FLOAT_EQ(square.at[2].y, 215.65f);
 
 	const auto staggered = s100::render::MakePatternTile("SYMBOL", { 10.0f, 0.0f }, { 5.0f, 4.0f }, { 1.0f, 2.0f }, 5.0f);
 	EXPECT_FLOAT_EQ(staggered.width, 50.0f);
 	EXPECT_FLOAT_EQ(staggered.height, 40.0f);   // two rows
-	ASSERT_EQ(staggered.at.size(), 5u);
+	ASSERT_EQ(staggered.at.size(), 32u);   // the corners and the middle, then the places round the tile
 	EXPECT_FLOAT_EQ(staggered.at[0].x, 5.0f);   // the offset moves every symbol
 	EXPECT_FLOAT_EQ(staggered.at[0].y, 10.0f);
 	EXPECT_FLOAT_EQ(staggered.at[2].x, 30.0f);  // the one in the middle: half a step along, one row down

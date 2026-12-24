@@ -12,6 +12,7 @@
 //   staggered  every other row is shifted half a step: the tile is v1.x by twice v2.y, a symbol
 //              at each corner and one in the middle
 // A symbol at a corner is cut by the tile; the four cuts make it whole when the tile repeats.
+// The places of the lattice round the tile are drawn too, for a symbol that lies beside its pivot.
 #include "DisplayListPainter.h"
 #include "IRenderer.h"
 

@@ -157,6 +157,27 @@ namespace s100::render
 			place(0.0f, height);
 			place(width, height);
 		}
+
+		// The places of the lattice round the tile as well: a symbol that lies beside its pivot
+		// (NODATA03P is wholly left of it) comes into the tile from a place outside it.
+		if (width > 0.0f && height > 0.0f)
+		{
+			for (int row = -1; row <= 2; row++)
+			{
+				for (int column = -1; column <= 2; column++)
+				{
+					const bool corner = (row == 0 || row == 1) && (column == 0 || column == 1);
+					if (!corner)
+					{
+						place(width * column, height * row);
+					}
+					if (!square && !(row == 0 && column == 0))
+					{
+						place(width * column + width / 2.0f, height * row + v2.y);
+					}
+				}
+			}
+		}
 		return tile;
 	}
 
