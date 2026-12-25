@@ -42,6 +42,8 @@ public:
 	CButton checkBoxDatasetCoverage;
 	// Whether the background is drawn under the charts (ENCCommon::SHOW_BACKGROUND).
 	CButton checkBoxBackground;
+	// How far either side of a planned route its check looks (ENCCommon::ROUTE_CHECK_DISTANCE).
+	CEdit m_routeCheckDistance;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

@@ -82,7 +82,12 @@ private:
 	GISLibrary::RouteCheckStyle style;
 	std::string styleOf;   // the palette `style` was read for
 
+	// The distance either side of the route that its legs have now, in nautical miles.
+	double distance = 0.5;
+
 	void Ensure(CGISLibraryApp& gis);
+	// Gives the route the check distance of the settings when that has changed.
+	void TakeCheckDistance();
 	void Recheck();
 	void DrawBox(s100::render::IRenderer& renderer, const CRect& view);
 };

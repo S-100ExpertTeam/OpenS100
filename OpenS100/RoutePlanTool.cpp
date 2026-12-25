@@ -15,6 +15,7 @@
 #include "../GISLibrary/S100Layer.h"
 #include "../GISLibrary/S100SpatialObject.h"
 #include "../GISLibrary/SkiaViewFrame.h"
+#include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
 
@@ -79,6 +80,8 @@ void RoutePlanTool::Ensure(CGISLibraryApp& gis)
 		return;
 	}
 	s100::route::RouteEditSession::Options options;
+	distance = ENCCommon::ROUTE_CHECK_DISTANCE;
+	options.defaults.xtl = distance;
 	CGISLibraryApp* view = &gis;
 	options.project = [view](s100::route::Position position)
 	{
@@ -274,6 +277,30 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 	Recheck();
 }
 
+void RoutePlanTool::TakeCheckDistance()
+{
+	if (!session || distance == ENCCommon::ROUTE_CHECK_DISTANCE)
+	{
+		return;
+	}
+	distance = ENCCommon::ROUTE_CHECK_DISTANCE;
+	s100::route::RouteDefaults defaults;
+	defaults.xtl = distance;
+	session->SetDefaults(defaults);
+	// The legs laid already take it too: the corridor drawn is the area checked.
+	s100::route::Route route = session->CurrentRoute();
+	for (auto& waypoint : route)
+	{
+		if (waypoint.type != s100::route::WaypointType::Start)
+		{
+			waypoint.xtlPort = distance;
+			waypoint.xtlStarboard = distance;
+		}
+	}
+	session->SetRoute(std::move(route));
+	Recheck();
+}
+
 void RoutePlanTool::Recheck()
 {
 	check = {};
@@ -289,6 +316,7 @@ void RoutePlanTool::Draw(CGISLibraryApp& gis, HDC deviceContext, const CRect& vi
 	{
 		return;
 	}
+	TakeCheckDistance();
 	Scaler* scaler = gis.GetScaler();
 	auto& frame = GISLibrary::SkiaViewFrame::Shared();
 	if (frame.Begin(*scaler))
@@ -356,12 +384,12 @@ void RoutePlanTool::DrawBox(s100::render::IRenderer& renderer, const CRect& view
 		}
 		else if (check.alerts.empty())
 		{
-			rows.push_back({ "Route check: clear", clear });
+			rows.push_back({ "Route check (" + s100::route::FormatRouteDistance(distance) + " either side): clear", clear });
 		}
 		else
 		{
 			const auto highest = check.highestPriority.value_or(s100::alert::AlertPriority::Indication);
-			rows.push_back({ "Route check: " + std::to_string(check.alerts.size()) + " found, highest "
+			rows.push_back({ "Route check (" + s100::route::FormatRouteDistance(distance) + " either side): " + std::to_string(check.alerts.size()) + " found, highest "
 				+ s100::alert::AlertPriorityName(highest), ColourOf(highest) });
 		}
 		for (const auto& leg : check.legs)

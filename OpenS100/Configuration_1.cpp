@@ -67,6 +67,7 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_EDIT_PIXELS_PER_CM, m_pixelsPerCm);
 	DDX_Control(pDX, IDC_CHECK_SHOW_DATASET_COVERAGE, checkBoxDatasetCoverage);
 	DDX_Control(pDX, IDC_CHECK_SHOW_BACKGROUND, checkBoxBackground);
+	DDX_Control(pDX, IDC_EDIT_ROUTE_CHECK_DISTANCE, m_routeCheckDistance);
 }
 
 
@@ -104,6 +105,9 @@ BOOL CConfiguration_1::OnInitDialog()
 	m_pixelsPerCm.SetWindowText(pixelsPerCm);
 	checkBoxDatasetCoverage.SetCheck(ENCCommon::SHOW_DATASET_COVERAGE);
 	checkBoxBackground.SetCheck(ENCCommon::SHOW_BACKGROUND);
+	CString routeCheckDistance;
+	routeCheckDistance.Format(L"%g", ENCCommon::ROUTE_CHECK_DISTANCE);
+	m_routeCheckDistance.SetWindowText(routeCheckDistance);
 
 	UpdateData(FALSE);
 

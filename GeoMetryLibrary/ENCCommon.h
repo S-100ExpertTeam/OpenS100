@@ -17,6 +17,9 @@ public:
 	// Whether anything is drawn under the charts: the area of no data and the land of the
 	// background map (LayerManager::DrawBackground). Off, the charts are on an empty view.
 	static bool SHOW_BACKGROUND;
+	// How far either side of a planned route its check looks, in nautical miles: the
+	// user-specified distance of S-98 11.9.6, and the cross-track limit of the route's legs.
+	static double ROUTE_CHECK_DISTANCE;
 
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;

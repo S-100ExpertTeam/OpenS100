@@ -32,6 +32,7 @@ double ENCCommon::DEEP_CONTOUR = 30;
 bool ENCCommon::FULL_SECTORS = false;
 bool ENCCommon::SHOW_DATASET_COVERAGE = false;
 bool ENCCommon::SHOW_BACKGROUND = true;
+double ENCCommon::ROUTE_CHECK_DISTANCE = 0.5;	// unit : nautical mile
 
 bool ENCCommon::Show_INFORM01 = true;
 
@@ -149,6 +150,11 @@ bool ENCCommon::Save(std::string filePath)
 
 	t = "SHOW_BACKGROUND\t";
 	ENCCommon::SHOW_BACKGROUND ? t.append(strTrue) : t.append(strFalse);
+	t.append("\n");
+	ofs.write(t.c_str(), t.size());
+
+	t = "ROUTE_CHECK_DISTANCE\t";
+	t.append(NumberToString(ENCCommon::ROUTE_CHECK_DISTANCE));
 	t.append("\n");
 	ofs.write(t.c_str(), t.size());
 
@@ -296,6 +302,18 @@ bool ENCCommon::Open(std::string filePath)
 					else if (token.compare(strFalse) == 0)
 					{
 						ENCCommon::SHOW_DATASET_COVERAGE = false;
+					}
+				}
+			}
+			else if (token.compare("ROUTE_CHECK_DISTANCE") == 0)
+			{
+				if (tokenizer.hasMoreTokens())
+				{
+					token = tokenizer.nextToken();
+					const double distance = atof(token.c_str());
+					if (distance >= 0.01 && distance <= 10.0)
+					{
+						ENCCommon::ROUTE_CHECK_DISTANCE = distance;
 					}
 				}
 			}

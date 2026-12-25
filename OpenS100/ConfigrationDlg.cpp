@@ -244,6 +244,26 @@ void CConfigrationDlg::OnBnClickedApply()
 		bMapRefresh = true;
 	}
 
+	// How far either side of a planned route its check looks: the route on the chart takes it
+	// when it is drawn next.
+	CString routeCheckDistanceText;
+	mainTab.m_routeCheckDistance.GetWindowText(routeCheckDistanceText);
+	const double routeCheckDistance = _wtof(routeCheckDistanceText);
+	if (routeCheckDistance >= 0.01 && routeCheckDistance <= 10.0)
+	{
+		if (routeCheckDistance != ENCCommon::ROUTE_CHECK_DISTANCE)
+		{
+			ENCCommon::ROUTE_CHECK_DISTANCE = routeCheckDistance;
+			bMapRefresh = true;
+		}
+	}
+	else
+	{
+		AfxMessageBox(L"The check distance of a route must be from 0.01 to 10 nautical miles. It was not changed.");
+		routeCheckDistanceText.Format(L"%g", ENCCommon::ROUTE_CHECK_DISTANCE);
+		mainTab.m_routeCheckDistance.SetWindowText(routeCheckDistanceText);
+	}
+
 	// S-102 / S-104: the depths are adjusted again and redrawn.
 	if (depthTab.Apply())
 	{
