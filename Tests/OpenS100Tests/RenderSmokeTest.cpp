@@ -59,6 +59,12 @@
 #include "../OpenS100/DeviceContextTarget.h"
 #include "S10XGML.h"
 #include "SystemDatabaseSession.h"
+#include "AlertCatalogue.h"
+#include "AlertDisplayList.h"
+#include "RouteCheck.h"
+#include "RouteCheckLayer.h"
+#include "RouteLayer.h"
+#include "../Route/Corridor.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 #include "../PortrayalCatalogue/Context.h"
 #include "../PortrayalCatalogue/ContextParameter.h"
@@ -2197,4 +2203,119 @@ TEST(RenderSmoke, ATurnedViewTurnsTheWholeChart)
 		EXPECT_LT(share, 0.25) << name;
 		EXPECT_GT(turned.DifferingPixels(north), static_cast<std::size_t>(side) * side / 100) << name << ": 30 degrees changed (almost) nothing";
 	}
+}
+
+// A route laid across a harbour cell, checked against what the cell flags, as a picture: the
+// chart, the corridor of each leg and, inside it, what the check found. The overlay is drawn
+// with the layers the viewer uses (RouteCheckLayer, RouteLayer).
+TEST(RenderSmoke, DrawsWhatARouteCheckFindsOverTheChart)
+{
+	const auto cellPath = testpaths::tdsRoot() / L"KOR_TDS" / L"S100_ROOT" / L"S-101" / L"DATASET_FILES" / L"101KR005G3B33" / L"101KR005G3B33.000";
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "reference cell not available: " << cellPath.string();
+	}
+	const auto portrayal = testpaths::repoRoot() / "ProgramData" / "PC" / "S101_Portrayal";
+
+	CGISLibraryApp gis;
+	auto cm = gis.GetCatalogManager();
+	ASSERT_NE(cm->addFC((testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml").string()), nullptr);
+	ASSERT_NE(cm->addPC((portrayal / "portrayal_catalogue.xml").wstring()), nullptr);
+	const ScreenRect view{ 0, 0, kWidth, kHeight };
+	gis.SetScreen(view);
+	ASSERT_TRUE(gis.AddLayer(cellPath.wstring()));
+	gis.SetViewMBR(view);
+
+	auto* layer = dynamic_cast<S100Layer*>(gis.GetLayerManager()->layers.front());
+	ASSERT_NE(layer, nullptr);
+	auto* dataset = dynamic_cast<S100SpatialObject*>(layer->m_spatialObject);
+	ASSERT_NE(dataset, nullptr);
+	ASSERT_TRUE(dataset->pcManager && dataset->pcManager->displayListSENC);
+	const auto catalogue = s100::alert::ReadAlertCatalogueOfPortrayal(portrayal);
+	ASSERT_TRUE(catalogue.has_value());
+	const std::vector<s100::alert::AlertSource> sources{ s100::alert::AlertSourceOf(
+		*dataset->pcManager->displayListSENC, "cell", "101KR005G3B33", &*catalogue) };
+
+	// The route, by where it lies in what the cell flags (west to east, south to north).
+	double west = 180, east = -180, south = 90, north = -90;
+	for (const auto& candidate : sources[0].candidates)
+	{
+		for (const auto& part : candidate.parts)
+		{
+			west = (std::min)(west, part.box.minLon);
+			east = (std::max)(east, part.box.maxLon);
+			south = (std::min)(south, part.box.minLat);
+			north = (std::max)(north, part.box.maxLat);
+		}
+	}
+	const auto at = [&](double x, double y) {
+		s100::route::Position position;
+		position.lon = west + (east - west) * x;
+		position.lat = south + (north - south) * y;
+		return position;
+	};
+	double routeAt[3][2] = { { 0.30, 0.30 }, { 0.55, 0.45 }, { 0.75, 0.72 } };
+	double limit = 0.05;
+	{
+		// S100_ROUTE_CHECK: "x1,y1,x2,y2,x3,y3,limit" to lay the route elsewhere.
+		char* value = nullptr;
+		size_t length = 0;
+		if (_dupenv_s(&value, &length, "S100_ROUTE_CHECK") == 0 && value)
+		{
+			double v[7]{};
+			if (sscanf_s(value, "%lf,%lf,%lf,%lf,%lf,%lf,%lf", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]) == 7)
+			{
+				for (int i = 0; i < 3; ++i) { routeAt[i][0] = v[i * 2]; routeAt[i][1] = v[i * 2 + 1]; }
+				limit = v[6];
+			}
+			free(value);
+		}
+	}
+	const s100::route::Route route{
+		s100::route::NewStartWaypoint(at(routeAt[0][0], routeAt[0][1])),
+		s100::route::NewIntermediateWaypoint(at(routeAt[1][0], routeAt[1][1]), 10.0, limit, limit, limit),
+		s100::route::NewEndWaypoint(at(routeAt[2][0], routeAt[2][1]), 10.0, limit, limit) };
+	const auto result = s100::route::CheckRoute(route, sources);
+	EXPECT_EQ(result.legs.size(), 2u);
+
+	// The view: the route with room about it.
+	{
+		double w = 180, e = -180, s = 90, n = -90;
+		for (const auto& waypoint : route)
+		{
+			w = (std::min)(w, waypoint.position.lon); e = (std::max)(e, waypoint.position.lon);
+			s = (std::min)(s, waypoint.position.lat); n = (std::max)(n, waypoint.position.lat);
+		}
+		const double roomX = (e - w) * 0.15, roomY = (n - s) * 0.15;
+		MBR area(w - roomX, s - roomY, e + roomX, n + roomY);
+		projection(area);
+		gis.SetMap(area);
+	}
+
+	MemoryCanvas canvas(kWidth, kHeight);
+	ASSERT_TRUE(canvas.valid());
+	DrawOnDeviceContext(gis, canvas.dc());
+	::GdiFlush();
+
+	// What the check found under the route, as the viewer draws them.
+	{
+		auto& frame = GISLibrary::SkiaViewFrame::Shared();
+		ASSERT_TRUE(frame.Begin(*gis.GetScaler()));
+		auto* renderer = frame.Renderer(nullptr);
+		ASSERT_NE(renderer, nullptr);
+		GISLibrary::DrawRouteCheck(*renderer, *gis.GetScaler(), result);
+		const auto scene = s100::route::BuildRouteScene(route);
+		GISLibrary::DrawRoute(*renderer, *gis.GetScaler(), scene);
+		frame.End(&SharedDeviceContextTarget(canvas.dc()));
+	}
+	for (const auto& leg : result.legs)
+	{
+		std::cout << "[ route check ] leg " << leg.legIndex << ": " << s100::route::LegIssueSummary(leg).value_or("clear") << std::endl;
+	}
+
+	::GdiFlush();
+	const auto png = OutputDirectory() / "route-check.png";
+	EXPECT_TRUE(canvas.SavePng(png)) << png.string();
+	std::cout << "[ route check ] " << png.string() << " 1:" << gis.GetScaler()->GetCurrentScale() << ", alerts " << result.alerts.size() << std::endl;
+	EXPECT_FALSE(result.alerts.empty());
 }

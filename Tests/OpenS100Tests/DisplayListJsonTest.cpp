@@ -173,7 +173,7 @@ TEST(DisplayListJson, SampleCellMatchesTheGoldenHash)
 	EXPECT_EQ(PortrayS101ToJson(cellPath), json);
 
 	// The same value the consumer example prints, on Windows and on Linux.
-	ExpectGoldenHash(json, "74cada0555afe32c", "10100AA_X01SE.json");
+	ExpectGoldenHash(json, "658b1a11aed1a951", "10100AA_X01SE.json");
 }
 
 // The other engine: a GML dataset portrayed by the XSLT rules of its catalogue.

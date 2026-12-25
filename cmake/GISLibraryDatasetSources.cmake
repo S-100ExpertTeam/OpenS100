@@ -19,8 +19,11 @@
 # ColorPalette gives the colours of their tokens; SymbolPicture is a symbol of the catalogue as
 # shapes and draws it on an IRenderer; PatternTile is the tile of a pattern fill and
 # LineStylePicture a line style laid along a line. They are here until they get a target of
-# their own.
+# their own. AlertCatalogue, AlertDetection and AreaClip find what an area on the chart touches
+# of the geometry the rules flagged with an alert, and AlertDisplayList takes that geometry out
+# of a display list.
 set(OPENS100_GISLIBRARY_PORTRAYAL_SOURCES
+    AlertCatalogue AlertDetection AlertDisplayList AreaClip
     ColorPalette DepthMaskStages DisplayListJson DisplayListPainter DrawingOrder LineStylePicture PCOutputSchemaManager PatternTile ProcessS101 S100LayerBuildPortrayal S100SpatialObjectPortrayal
     S101LuaScriptingReference host_data host_functions
     SENC_AreaInstruction SENC_AugmentedPath SENC_AugmentedRay SENC_Color SENC_ColorFill
@@ -35,7 +38,7 @@ set(OPENS100_GISLIBRARY_PORTRAYAL_SOURCES
 # a ViewFrame and name no backend (Documents/TechDocs/2026-11-24-r8-view-on-every-platform.md).
 set(OPENS100_GISLIBRARY_DISPLAY_SOURCES
     ChartMeasure CoverageDataset DatasetSummary ExchangeCatalogue FeaturePick GISLibrary GeometryPainter Inventory InventoryItem
-    LayerManager LayerOpen PortrayalRenderCache RouteLayer S100EditRender ShipLayer S100ExchangeCatalogue FeatureHighlight
+    LayerManager LayerOpen PortrayalRenderCache RouteCheck RouteCheckLayer RouteLayer S100EditRender ShipLayer S100ExchangeCatalogue FeatureHighlight
     S100LayerPortrayal S100Utilities SHPFile)
 
 # opens100::view-skia - the frame of a view on the Skia backend.

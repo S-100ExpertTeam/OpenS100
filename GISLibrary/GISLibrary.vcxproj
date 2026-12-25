@@ -622,6 +622,12 @@
     <ClCompile Include="DepthMaskStages.cpp" />
     <ClCompile Include="DrawingOrder.cpp" />
     <ClCompile Include="ChartMeasure.cpp" />
+    <ClCompile Include="AlertCatalogue.cpp" />
+    <ClCompile Include="AlertDetection.cpp" />
+    <ClCompile Include="AlertDisplayList.cpp" />
+    <ClCompile Include="AreaClip.cpp" />
+    <ClCompile Include="RouteCheck.cpp" />
+    <ClCompile Include="RouteCheckLayer.cpp" />
     <ClCompile Include="RouteLayer.cpp" />
     <ClCompile Include="ShipLayer.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
@@ -1035,6 +1041,13 @@
     <ClInclude Include="DepthMaskStages.h" />
     <ClInclude Include="DrawingOrder.h" />
     <ClInclude Include="ChartMeasure.h" />
+    <ClInclude Include="AlertCatalogue.h" />
+    <ClInclude Include="AlertDetection.h" />
+    <ClInclude Include="AlertDisplayList.h" />
+    <ClInclude Include="AlertGeometry.h" />
+    <ClInclude Include="AreaClip.h" />
+    <ClInclude Include="RouteCheck.h" />
+    <ClInclude Include="RouteCheckLayer.h" />
     <ClInclude Include="RouteLayer.h" />
     <ClInclude Include="ShipLayer.h" />
     <ClInclude Include="FeatureHighlight.h" />

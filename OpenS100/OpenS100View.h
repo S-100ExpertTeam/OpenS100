@@ -4,6 +4,7 @@
 #include "../GISLibrary/S101Creator.h"
 #include "../GISLibrary/ExchangeCatalogue.h"
 #include "../GISLibrary/CoverageDataset.h"
+#include "RoutePlanTool.h"
 
 class COpenS100Doc;
 class Layer;
@@ -77,6 +78,11 @@ public:
 	CDialogViewInformationType* dialogInformationType = nullptr;
 
 	S100EditRender s100EditRender;
+
+	// The route being planned on the chart and what its check found (R lays one).
+	RoutePlanTool routePlan;
+	// A waypoint or a leg of the route is being dragged: the map stays where it is.
+	bool routeDragging = false;
 	S101Creator* s101Creator = nullptr;
 
 protected:

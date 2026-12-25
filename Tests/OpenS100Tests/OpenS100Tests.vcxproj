@@ -116,6 +116,8 @@
     <ClCompile Include="RouteEditTest.cpp" />
     <ClCompile Include="RouteFileTest.cpp" />
     <ClCompile Include="RouteLayerTest.cpp" />
+    <ClCompile Include="AlertDetectionTest.cpp" />
+    <ClCompile Include="RouteCheckTest.cpp" />
     <ClCompile Include="ShipTest.cpp" />
     <ClCompile Include="ShipNmeaTest.cpp" />
     <ClCompile Include="ShipLayerTest.cpp" />

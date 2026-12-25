@@ -135,6 +135,23 @@ void PCOutputSchemaManager::GetSENCFromS100Common(S100_Instruction* tp, SENC_Ins
 	si->scaleMinimum = tp->GetScaleMinimum();
 	si->scaleMaximum = tp->GetScaleMaximum();
 
+	// The alert the rule flagged what it draws with.
+	if (tp->hasAlertReference())
+	{
+		auto flagged = tp->getAlertReference();
+		SENC_AlertReference alertReference;
+		alertReference.setReference(flagged.getReference());
+		if (auto plan = flagged.getPlan(); plan && !plan->empty())
+		{
+			alertReference.setPlan(*plan);
+		}
+		if (auto monitor = flagged.getMonitor(); monitor && !monitor->empty())
+		{
+			alertReference.setMonitoring(*monitor);
+		}
+		si->setAlertReference(alertReference);
+	}
+
 	auto spatialReference = tp->GetSpatialReference();
 	for (auto itor = spatialReference.begin(); itor != spatialReference.end(); itor++)
 	{

@@ -383,6 +383,27 @@ std::string ProcessS101::ProcessS100_XSLT(std::string inputXmlContent, std::stri
 	return result;
 }
 
+// "alertReference[,plan[,monitor]]": the alert of the catalogue and, when the rule names them,
+// the viewing groups of the instruction in the two modes.
+static S100_AlertReference ParseAlertReference(const std::string& parameters)
+{
+	S100_AlertReference alertReference;
+	const std::vector<std::string> fields = Split(parameters, ",");
+	if (fields.size() > 0)
+	{
+		alertReference.setReference(fields[0]);
+	}
+	if (fields.size() > 1 && !fields[1].empty())
+	{
+		alertReference.setPlan(fields[1]);
+	}
+	if (fields.size() > 2 && !fields[2].empty())
+	{
+		alertReference.setMonitor(fields[2]);
+	}
+	return alertReference;
+}
+
 bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std::string_view drawingCommands, PCOutputSchemaManager* pcm)
 {
 	std::vector<std::string_view> elements;
@@ -401,6 +422,12 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 	S100_Dash dash;
 
 	S100_LineStyle lineStyle;
+
+	// The alert in force: every instruction made from here on is flagged with it, until the
+	// next AlertReference. One without arguments ends it (S-100 Part 9a, 9a-11.2.9).
+	std::optional<S100_AlertReference> alertReference;
+	auto& madeInstructions = pcm->displayList->GetInstructionList();
+	std::size_t flaggedCount = madeInstructions.size();
 
 	for (auto i = elements.begin(); i != elements.end(); i++)
 	{
@@ -847,9 +874,14 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 			}
 			else if (di_splited[0].compare("AlertReference") == 0)
 			{
+				alertReference.reset();
 				if (splitedSize > 1)
 				{
 					stateCommands.alertReference.parse(cp[1]);
+					if (!cp[1].empty())
+					{
+						alertReference = ParseAlertReference(cp[1]);
+					}
 				}
 			}
 		}
@@ -1370,6 +1402,20 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 					// Unknown tag: ignored (was a debug trace "Lua Parser error - <tag>(<index>)").
 				}
 			}
+		}
+
+		// What this command drew is flagged with the alert in force.
+		if (madeInstructions.size() > flaggedCount)
+		{
+			if (alertReference)
+			{
+				auto made = madeInstructions.rbegin();
+				for (std::size_t count = madeInstructions.size() - flaggedCount; count > 0; count--, ++made)
+				{
+					(*made)->setAlertReference(*alertReference);
+				}
+			}
+			flaggedCount = madeInstructions.size();
 		}
 	}
 

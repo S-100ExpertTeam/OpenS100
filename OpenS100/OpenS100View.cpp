@@ -339,6 +339,11 @@ void COpenS100View::OnEndPrinting(CDC* /*pDC*/, CPrintInfo* /*pInfo*/)
 
 void COpenS100View::OnRButtonUp(UINT /* nFlags */, CPoint point)
 {
+	if (routePlan.RightClick(*theApp.gisLib, *this, point))
+	{
+		Invalidate(FALSE);
+		return;
+	}
 	s100EditRender.SelectByScreen(point.x, point.y);
 	Invalidate();
 	//ClientToScreen(&point);
@@ -781,6 +786,13 @@ void COpenS100View::OnLButtonDown(UINT nFlags, CPoint point)
 	m_ep = point;
 	isMoved = false;
 
+	if (m_Icon == MOVE && routePlan.ButtonDown(*theApp.gisLib, point))
+	{
+		routeDragging = true;
+		CView::OnLButtonDown(nFlags, point);
+		return;
+	}
+
 	switch (m_Icon)
 	{
 	case ZOOM_AREA:
@@ -797,6 +809,15 @@ void COpenS100View::OnLButtonDown(UINT nFlags, CPoint point)
 void COpenS100View::OnLButtonUp(UINT nFlags, CPoint point)
 {
 	ReleaseCapture();
+
+	if (routeDragging)
+	{
+		routeDragging = false;
+		routePlan.DragEnd(*theApp.gisLib, point);
+		Invalidate(FALSE);
+		CView::OnLButtonUp(nFlags, point);
+		return;
+	}
 
 	CRect cr;
 	GetClientRect(&cr);
@@ -815,7 +836,8 @@ void COpenS100View::OnLButtonUp(UINT nFlags, CPoint point)
 		(m_Icon == MEASURE_AREA)
 		))
 	{
-		if (isMoved == false)
+		// A click on the chart is the route's while one is laid, and on a waypoint of it.
+		if (isMoved == false && !routePlan.Click(*theApp.gisLib, point))
 		{
 			SetPick();
 			PickReport(calc_point);
@@ -973,6 +995,19 @@ void COpenS100View::OnMouseMove(UINT nFlags, CPoint point)
 	);
 
 	AfxGetMainWnd()->SetFont(&mFont3);
+
+	if (routeDragging)
+	{
+		routePlan.DragMove(*theApp.gisLib, point);
+		Invalidate(FALSE);
+		CView::OnMouseMove(nFlags, point);
+		return;
+	}
+	if (!(nFlags & MK_LBUTTON))
+	{
+		routePlan.PointerMove(*theApp.gisLib, point);
+	}
+
 	m_ep = point;
 	
 	if (!(beModifyWaypoint ||
@@ -1080,6 +1115,9 @@ void COpenS100View::DrawFromMapRefresh(CDC* pDC, CRect& rect)
 	}
 
 	m_bMapRefesh = false;
+
+	// The cells on the chart are what a planned route is checked against.
+	routePlan.ChartsMayHaveChanged(*theApp.gisLib);
 
 	// The System Database chart picks its datasets while drawing; the layer list shows them.
 	if (auto* layerList = theApp.m_pDockablePaneLayerManager.pDlg; layerList && layerList->GetSafeHwnd())
@@ -1237,6 +1275,7 @@ void COpenS100View::DrawFromInvalidate(CDC* pDC, CRect& rect)
 	HDC hdc = pDC->GetSafeHdc();
 
 	DrawZoomArea(pDC);
+	routePlan.Draw(*theApp.gisLib, hdc, rect);
 	DrawPickReport(hdc);
 	DrawCoveragePickReport(pDC, rect);
 
@@ -1407,7 +1446,30 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 		MapRefresh();
 		break;
 	case VK_ESCAPE:
+		if (routePlan.Key(*theApp.gisLib, s100::route::RouteEditKey::Escape))
+		{
+			Invalidate(FALSE);
+			break;
+		}
 		ESC();
+		break;
+	case VK_BACK:
+		if (routePlan.Key(*theApp.gisLib, s100::route::RouteEditKey::Backspace))
+		{
+			Invalidate(FALSE);
+		}
+		break;
+	case 'R':
+		// R lays a route (or stops laying it); with Shift the route is taken off.
+		if (::GetKeyState(VK_SHIFT) < 0)
+		{
+			routePlan.Clear(*theApp.gisLib);
+		}
+		else
+		{
+			routePlan.ToggleLaying(*theApp.gisLib);
+		}
+		Invalidate(FALSE);
 		break;
 	case VK_ADD:
 		MapPlus();
@@ -1452,6 +1514,11 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 		TestGISLibrary::TestSave();
 		break;
 	case VK_DELETE:
+		if (routePlan.Key(*theApp.gisLib, s100::route::RouteEditKey::Delete))
+		{
+			Invalidate(FALSE);
+			break;
+		}
 		DeleteSelectedFeature();
 		MapRefresh();
 		break;
