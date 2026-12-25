@@ -695,3 +695,56 @@ TEST(AlertDisplayList, ChecksARouteAcrossACellOfTheReferenceData)
 		std::cout << "[alerts] leg " << leg.legIndex << ": " << s100::route::LegIssueSummary(leg).value_or("clear") << '\n';
 	}
 }
+
+// S-98 D-3.4: alerts are worked out from the data of the largest scale.
+TEST(DetectAlerts, LeavesOutWhatACellOfALargerScaleCovers)
+{
+	// A general cell flags a wreck ahead that the harbour cell, compiled later and larger, does
+	// not have; the harbour cell covers the water ahead.
+	auto general = Source({ { "old wreck", "Wreck", "NavHazard", PointGeometry(Near(0.5, 0)) } });
+	general.id = "general";
+	general.coverage = { { 90000, { Square(-30, -30, 60), {} } } };
+	auto harbour = Source({ { "rock", "UnderwaterAwashRock", "NavHazard", PointGeometry(Near(0.7, 0)) } });
+	harbour.id = "harbour";
+	harbour.coverage = { { 22000, { Square(-2, -2, 4), {} } } };
+
+	const auto area = AheadOfShip();
+	const std::vector<AlertSource> both{ general, harbour };
+	EXPECT_EQ(Features(DetectAlerts(area, both)), std::vector<std::string>{ "rock" });
+
+	// Alone, the general cell is what there is.
+	EXPECT_EQ(Features(DetectAlerts(area, std::span<const AlertSource>(&general, 1))), std::vector<std::string>{ "old wreck" });
+
+	// A harbour cell that does not reach the wreck leaves it.
+	harbour.coverage = { { 22000, { Square(0.6, -2, 4), {} } } };
+	const std::vector<AlertSource> apart{ general, harbour };
+	EXPECT_EQ(Features(DetectAlerts(area, apart)).size(), 2u);
+
+	// A hole in the coverage of the harbour cell is not covered.
+	harbour.coverage = { { 22000, { Square(-2, -2, 4), { Square(0.4, -0.1, 0.2) } } } };
+	const std::vector<AlertSource> holed{ general, harbour };
+	EXPECT_EQ(Features(DetectAlerts(area, holed)).size(), 2u);
+
+	// A cell that says no scale is never left out, and leaves nothing out.
+	general.coverage.clear();
+	harbour.coverage = { { 22000, { Square(-2, -2, 4), {} } } };
+	const std::vector<AlertSource> unknown{ general, harbour };
+	EXPECT_EQ(Features(DetectAlerts(area, unknown)).size(), 2u);
+}
+
+TEST(DetectAlerts, KeepsAnAreaThatReachesOutOfTheCoverageOfTheLargerScale)
+{
+	// The depth area of the general cell runs on past the harbour cell inside the area searched.
+	auto general = Source({ { "shoal", "DepthArea", "SafetyContour", SurfaceOf(Square(0.2, -5, 10)) } });
+	general.coverage = { { 90000, { Square(-30, -30, 60), {} } } };
+	auto harbour = Source({});
+	harbour.coverage = { { 22000, { Square(-2, -2, 2.5), {} } } };
+	const auto area = AheadOfShip();
+	const std::vector<AlertSource> both{ general, harbour };
+	EXPECT_EQ(Features(DetectAlerts(area, both)), std::vector<std::string>{ "shoal" });
+
+	// Covered all the way, it is the harbour cell's to flag.
+	harbour.coverage = { { 22000, { Square(-2, -2, 4), {} } } };
+	const std::vector<AlertSource> covered{ general, harbour };
+	EXPECT_TRUE(DetectAlerts(area, covered).empty());
+}

@@ -201,6 +201,7 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 	struct Cell
 	{
 		S100Layer* layer;
+		S100SpatialObject* dataset;
 		SENC_DisplayList* displayList;
 	};
 	std::vector<Cell> cells;
@@ -230,7 +231,7 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 			{
 				continue;
 			}
-			cells.push_back({ chart, dataset->pcManager->displayListSENC });
+			cells.push_back({ chart, dataset, dataset->pcManager->displayListSENC });
 			now.emplace_back(dataset->pcManager->displayListSENC, cells.size());
 		}
 	};
@@ -260,6 +261,8 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 		}
 		const std::string name = Narrow(cell.layer->GetLayerName());
 		sources.push_back(s100::alert::AlertSourceOf(*cell.displayList, name, name, catalogue));
+		// Where a cell of a larger scale has data, what this one flags is left out.
+		sources.back().coverage = s100::alert::AlertCoverageOf(*cell.dataset);
 	}
 	Recheck();
 }

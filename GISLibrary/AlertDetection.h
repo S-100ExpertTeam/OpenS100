@@ -76,6 +76,14 @@ namespace s100::alert
 		std::vector<AlertPart> parts;
 	};
 
+	// Where a dataset has data, and how large its scale is there (a DataCoverage of S-101).
+	struct AlertCoverage
+	{
+		// The denominator of the scale the data is compiled for: 22000 for 1:22 000.
+		int scale = 0;
+		Patch area;
+	};
+
 	// One dataset's flagged geometry, and the catalogue that says what the flags mean.
 	struct AlertSource
 	{
@@ -86,6 +94,12 @@ namespace s100::alert
 		// Null when the portrayal catalogue ships none: its alerts are reported as cautions,
 		// with the reference for a message. The catalogue outlives the source.
 		const AlertCatalogue* catalogue = nullptr;
+		// Where the dataset has data, when the host knows. Alerts are worked out from the data of
+		// the largest scale (S-98 D-3.4): what a dataset flags is left out where the part of it
+		// inside the area searched lies wholly within the coverage of a dataset of a larger
+		// scale. A part that reaches out of that coverage is kept whole, and so is everything
+		// of a dataset that gives no coverage: rather an alert twice than none.
+		std::vector<AlertCoverage> coverage;
 	};
 
 	// A piece of flagged geometry with its box worked out.

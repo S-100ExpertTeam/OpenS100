@@ -2,6 +2,7 @@
 #include "AlertDisplayList.h"
 
 #include "GF_FeatureType.h"
+#include "S100SpatialObject.h"
 #include "SCompositeCurve.h"
 #include "SCurve.h"
 #include "SENC_DisplayList.h"
@@ -310,5 +311,48 @@ namespace s100::alert
 			source.candidates[found->second].parts.push_back(MakeAlertPart(std::move(*geometry)));
 		}
 		return source;
+	}
+}
+
+namespace s100::alert
+{
+	std::vector<AlertCoverage> AlertCoverageOf(S100SpatialObject& dataset)
+	{
+		std::vector<AlertCoverage> coverages;
+		const int count = dataset.GetFeatureCount();
+		for (int i = 0; i < count; ++i)
+		{
+			GF::FeatureType* feature = dataset.GetFeatureTypeByIndex(i);
+			if (!feature || dataset.GetFeatureTypeCodeByID(feature->GetID()) != L"DataCoverage")
+			{
+				continue;
+			}
+			int optimum = 0;
+			int maximum = 0;
+			const int attributes = feature->GetAttributeCount();
+			for (int a = 0; a < attributes; ++a)
+			{
+				const std::string code = dataset.GetFeatureAttributeCode(feature->GetID(), a);
+				if (code == "optimumDisplayScale")
+				{
+					optimum = std::atoi(feature->GetAttributeValue(a).c_str());
+				}
+				else if (code == "maximumDisplayScale")
+				{
+					maximum = std::atoi(feature->GetAttributeValue(a).c_str());
+				}
+			}
+			const int scale = optimum > 0 ? optimum : maximum;
+			const auto geometry = GeometryOf(feature->GetGeometry());
+			if (scale <= 0 || !geometry || geometry->type != GeometryType::Surface)
+			{
+				continue;
+			}
+			for (const Patch& patch : geometry->patches)
+			{
+				coverages.push_back({ scale, patch });
+			}
+		}
+		return coverages;
 	}
 }

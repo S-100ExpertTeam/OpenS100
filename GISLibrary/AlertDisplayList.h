@@ -9,6 +9,7 @@
 
 class SENC_DisplayList;
 class SGeometry;
+class S100SpatialObject;
 
 namespace s100::alert
 {
@@ -16,6 +17,11 @@ namespace s100::alert
 	// The list does not change once built, so this is asked once per portrayal of a dataset.
 	[[nodiscard]] AlertSource AlertSourceOf(SENC_DisplayList& displayList, std::string id, std::string name,
 		const AlertCatalogue* catalogue);
+
+	// Where a dataset has data and at what scale: its DataCoverage features, with the optimum
+	// display scale of each (the maximum where there is no optimum). A coverage without a scale
+	// is left out.
+	[[nodiscard]] std::vector<AlertCoverage> AlertCoverageOf(S100SpatialObject& dataset);
 
 	// The geometry of a feature in degrees; nothing for a geometry there is no shape of
 	// (a coverage) or none at all.

@@ -40,6 +40,68 @@ namespace s100::alert
 			return box;
 		}
 
+		// A coverage in longitude and latitude as plane coordinates: near enough for asking
+		// whether a position is inside it.
+		struct CoverageRings
+		{
+			int scale = 0;
+			std::vector<planar::Point> exterior;
+			std::vector<std::vector<planar::Point>> interiors;
+		};
+
+		std::vector<planar::Point> RingOf(const Path& path)
+		{
+			std::vector<planar::Point> ring;
+			ring.reserve(path.size());
+			for (const Position& position : path)
+			{
+				ring.push_back({ position.lon, position.lat });
+			}
+			return ring;
+		}
+
+		bool Covers(const CoverageRings& coverage, const Position& position)
+		{
+			const planar::Point point{ position.lon, position.lat };
+			if (!planar::InRing(point, coverage.exterior))
+			{
+				return false;
+			}
+			return std::none_of(coverage.interiors.begin(), coverage.interiors.end(),
+				[&](const std::vector<planar::Point>& hole) { return planar::InRing(point, hole); });
+		}
+
+		// True when every position of the pieces lies within one coverage of a scale larger
+		// than `scale` (a smaller denominator).
+		bool CoveredAtALargerScale(const std::vector<Geometry>& pieces, int scale, const std::vector<CoverageRings>& coverages)
+		{
+			if (pieces.empty())
+			{
+				return false;
+			}
+			for (const CoverageRings& coverage : coverages)
+			{
+				if (coverage.scale >= scale)
+				{
+					continue;
+				}
+				bool all = true;
+				bool any = false;
+				for (const Geometry& piece : pieces)
+				{
+					ForEachPosition(piece, [&](const Position& position) {
+						any = true;
+						all = all && Covers(coverage, position);
+					});
+				}
+				if (any && all)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		bool BoxesMeet(const BoundingBox& a, const BoundingBox& b)
 		{
 			return a.minLon <= b.maxLon && b.minLon <= a.maxLon && a.minLat <= b.maxLat && b.minLat <= a.maxLat;
@@ -355,8 +417,45 @@ namespace s100::alert
 		// The quick rejection is on raw longitudes, which an area across the date line would defeat.
 		const bool acrossDateLine = areaBox.maxLon - areaBox.minLon > 180.0;
 
+		// The coverages of every source, for leaving out what a larger scale covers.
+		std::vector<CoverageRings> coverages;
 		for (const AlertSource& source : sources)
 		{
+			for (const AlertCoverage& coverage : source.coverage)
+			{
+				if (coverage.scale <= 0 || coverage.area.exterior.size() < 4)
+				{
+					continue;
+				}
+				CoverageRings rings;
+				rings.scale = coverage.scale;
+				rings.exterior = RingOf(coverage.area.exterior);
+				for (const Path& interior : coverage.area.interiors)
+				{
+					rings.interiors.push_back(RingOf(interior));
+				}
+				coverages.push_back(std::move(rings));
+			}
+		}
+
+		for (const AlertSource& source : sources)
+		{
+			// The largest scale of the source itself; nothing is left out of a source without one.
+			int ownScale = 0;
+			for (const AlertCoverage& coverage : source.coverage)
+			{
+				if (coverage.scale > 0 && (ownScale == 0 || coverage.scale < ownScale))
+				{
+					ownScale = coverage.scale;
+				}
+			}
+			const bool hasLargerScale = ownScale > 0 && std::any_of(coverages.begin(), coverages.end(),
+				[&](const CoverageRings& coverage) { return coverage.scale < ownScale; });
+			const auto superseded = [&](const Geometry& geometry) {
+				return hasLargerScale
+					&& CoveredAtALargerScale(ClipGeometryToPlanarArea(geometry, planarArea, projection), ownScale, coverages);
+			};
+
 			for (const AlertCandidate& candidate : source.candidates)
 			{
 				const std::optional<int> group = options.mode == AlertMode::RouteMonitor ? candidate.monitor : candidate.plan;
@@ -375,12 +474,12 @@ namespace s100::alert
 					if (byBoundary && part.geometry.type == GeometryType::Surface)
 					{
 						Geometry outline = BoundaryOf(part.geometry);
-						if (GeometryMeetsArea(outline, planarArea, projection))
+						if (GeometryMeetsArea(outline, planarArea, projection) && !superseded(outline))
 						{
 							geometries.push_back(std::move(outline));
 						}
 					}
-					else if (GeometryMeetsArea(part.geometry, planarArea, projection))
+					else if (GeometryMeetsArea(part.geometry, planarArea, projection) && !superseded(part.geometry))
 					{
 						geometries.push_back(part.geometry);
 					}
