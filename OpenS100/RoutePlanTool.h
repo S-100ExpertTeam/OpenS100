@@ -17,6 +17,7 @@
 #include "../GISLibrary/AlertCatalogue.h"
 #include "../GISLibrary/IRenderer.h"
 #include "../GISLibrary/RouteCheck.h"
+#include "../GISLibrary/RouteCheckLayer.h"
 #include "../Route/RouteEdit.h"
 
 #include <map>
@@ -27,6 +28,7 @@
 
 class CGISLibraryApp;
 class CWnd;
+class PortrayalCatalogue;
 
 class RoutePlanTool
 {
@@ -73,6 +75,12 @@ private:
 	std::vector<std::pair<const void*, std::size_t>> sourcesOf;
 	// The alert catalogue of each portrayal catalogue, by its folder. Nodes of a map stay put.
 	std::map<std::string, std::optional<s100::alert::AlertCatalogue>> catalogues;
+
+	// The portrayal catalogue of the cells checked: the highlights are drawn with its symbols
+	// and in the colours of its palette. Null with no cell on the chart.
+	PortrayalCatalogue* portrayal = nullptr;
+	GISLibrary::RouteCheckStyle style;
+	std::string styleOf;   // the palette `style` was read for
 
 	void Ensure(CGISLibraryApp& gis);
 	void Recheck();

@@ -4,6 +4,7 @@
 #include "DeviceContextTarget.h"
 
 #include "../GISLibrary/AlertDisplayList.h"
+#include "../GISLibrary/ColorPalette.h"
 #include "../GISLibrary/GISLibrary.h"
 #include "../GISLibrary/Layer.h"
 #include "../GISLibrary/LayerContainer.h"
@@ -243,8 +244,14 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 	sourcesOf = std::move(now);
 
 	sources.clear();
+	portrayal = nullptr;
+	styleOf.clear();
 	for (const Cell& cell : cells)
 	{
+		if (!portrayal)
+		{
+			portrayal = cell.layer->GetPC();
+		}
 		const s100::alert::AlertCatalogue* catalogue = nullptr;
 		if (auto* portrayal = cell.layer->GetPC())
 		{
@@ -286,12 +293,30 @@ void RoutePlanTool::Draw(CGISLibraryApp& gis, HDC deviceContext, const CRect& vi
 	auto& frame = GISLibrary::SkiaViewFrame::Shared();
 	if (frame.Begin(*scaler))
 	{
-		if (auto* renderer = frame.Renderer(nullptr))
+		if (auto* renderer = frame.Renderer(portrayal))
 		{
+			// The highlights in the colours of the palette in use, with the catalogue's own
+			// indication highlight.
+			if (portrayal)
+			{
+				const std::string palette = portrayal->GetCurrentPaletteName();
+				if (styleOf != palette || styleOf.empty())
+				{
+					s100::render::ColorPalette colours;
+					style = colours.Read(*portrayal, palette) ? GISLibrary::RouteCheckStyleOf(colours) : GISLibrary::RouteCheckStyle{};
+					style.indicationSymbol = "INDHLT01";
+					style.indicationLineStyle = "INDHLT02";
+					styleOf = palette;
+				}
+			}
+			else
+			{
+				style = {};
+			}
 			// While something is dragged the route drawn is the preview, which was not checked.
 			if (!session->Drag())
 			{
-				GISLibrary::DrawRouteCheck(*renderer, *scaler, check);
+				GISLibrary::DrawRouteCheck(*renderer, *scaler, check, style);
 			}
 			GISLibrary::RouteDrawOptions options;
 			options.selected = session->SelectedIndex();

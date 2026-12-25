@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "RouteCheckLayer.h"
 
+#include "ColorPalette.h"
+
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 #include "../GeoMetryLibrary/Scaler.h"
 
@@ -58,8 +60,10 @@ namespace
 		return started && !figure.lines.empty();
 	}
 
-	void DrawHighlight(IRenderer& renderer, Scaler& scaler, const s100::alert::Geometry& geometry, const ColorF& colour)
+	void DrawHighlight(IRenderer& renderer, Scaler& scaler, const s100::alert::Geometry& geometry,
+		const GISLibrary::RouteCheckStyle& style, bool alarm)
 	{
+		const ColorF& colour = alarm ? style.alarm : style.caution;
 		switch (geometry.type)
 		{
 		case s100::alert::GeometryType::Point:
@@ -74,6 +78,12 @@ namespace
 				const PointF at = OnScreen(scaler, position);
 				if (!std::isfinite(at.x) || !std::isfinite(at.y))
 				{
+					continue;
+				}
+				if (!alarm && !style.indicationSymbol.empty())
+				{
+					renderer.SetTransform({});
+					renderer.DrawSymbol(style.indicationSymbol, at, 0.0f, style.symbolScale);
 					continue;
 				}
 				renderer.SetTransform({ TransformStep::Translate(at.x, at.y) });
@@ -93,7 +103,27 @@ namespace
 					path.figures.push_back(std::move(figure));
 				}
 			}
-			if (!path.figures.empty())
+			if (path.figures.empty())
+			{
+				break;
+			}
+			if (alarm)
+			{
+				// The boundary of a danger highlight.
+				Stroke stroke;
+				stroke.width = 3.0f;
+				renderer.StrokePath(path, Faded(colour, 0.9f), stroke);
+			}
+			else if (!style.indicationLineStyle.empty())
+			{
+				for (const PathFigure& figure : path.figures)
+				{
+					std::vector<PointF> points{ figure.start };
+					points.insert(points.end(), figure.lines.begin(), figure.lines.end());
+					renderer.StrokeLineStyle(style.indicationLineStyle, points, &colour);
+				}
+			}
+			else
 			{
 				Stroke stroke;
 				stroke.width = 7.0f;
@@ -126,7 +156,7 @@ namespace
 			{
 				Fill fill;
 				fill.kind = Fill::Kind::Color;
-				fill.color = Faded(colour, 0.14f);
+				fill.color = Faded(colour, alarm ? 0.22f : 0.14f);
 				fill.smooth = true;
 				renderer.FillPath(path, fill);
 			}
@@ -138,7 +168,21 @@ namespace
 
 namespace GISLibrary
 {
-	void DrawRouteCheck(IRenderer& renderer, Scaler& scaler, const s100::route::RouteCheckResult& check, const RouteCheckColours& colours)
+	RouteCheckStyle RouteCheckStyleOf(const s100::render::ColorPalette& palette)
+	{
+		RouteCheckStyle style;
+		if (palette.Has(L"DNGHL"))
+		{
+			style.alarm = palette.Color(L"DNGHL");
+		}
+		if (palette.Has(L"CHYLW"))
+		{
+			style.caution = palette.Color(L"CHYLW");
+		}
+		return style;
+	}
+
+	void DrawRouteCheck(IRenderer& renderer, Scaler& scaler, const s100::route::RouteCheckResult& check, const RouteCheckStyle& style)
 	{
 		renderer.SetTransform({});
 		for (const auto& leg : check.legs)
@@ -150,10 +194,10 @@ namespace GISLibrary
 				{
 					continue;
 				}
-				const ColorF& colour = alert->highlightStyle == "AlarmHighlight" ? colours.alarm : colours.caution;
+				const bool alarm = alert->highlightStyle == "AlarmHighlight";
 				for (const auto& geometry : alert->withinArea)
 				{
-					DrawHighlight(renderer, scaler, geometry, colour);
+					DrawHighlight(renderer, scaler, geometry, style, alarm);
 				}
 			}
 		}
