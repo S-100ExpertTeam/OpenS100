@@ -2,6 +2,7 @@
 #include "RouteCheck.h"
 
 #include "../Route/Corridor.h"
+#include "../Route/RouteMonitor.h"
 
 #include <algorithm>
 #include <array>
@@ -9,12 +10,79 @@
 
 namespace s100::route
 {
+	namespace
+	{
+		using AlertKey = std::tuple<std::string, std::string, std::string>;
+
+		// Once per feature and alert, in the order they were first met, the more urgent kept.
+		void Merge(std::vector<alert::DetectedAlert>& all, std::vector<AlertKey>& keys, const std::vector<alert::DetectedAlert>& found)
+		{
+			for (const alert::DetectedAlert& one : found)
+			{
+				const AlertKey key = std::make_tuple(one.sourceId, one.featureId, one.reference);
+				const auto seen = std::find(keys.begin(), keys.end(), key);
+				if (seen == keys.end())
+				{
+					keys.push_back(key);
+					all.push_back(one);
+				}
+				else if (one.priority < all[seen - keys.begin()].priority)
+				{
+					all[seen - keys.begin()] = one;
+				}
+			}
+		}
+
+		void Finish(RouteCheckResult& result)
+		{
+			std::stable_sort(result.alerts.begin(), result.alerts.end(),
+				[](const alert::DetectedAlert& a, const alert::DetectedAlert& b) { return a.priority < b.priority; });
+			result.highestPriority = alert::HighestAlertPriority(result.alerts);
+		}
+	}
+
+	RouteMonitorCheck CheckRouteMonitoring(std::span<const Waypoint> route, std::optional<std::size_t> activeLeg,
+		const OwnShipFix& fix, std::span<const alert::AlertSource> sources, const RouteMonitorCheckOptions& options)
+	{
+		RouteMonitorCheck monitor;
+		std::vector<AlertKey> keys;
+
+		alert::AlertDetectionOptions detection;
+		detection.from = fix.position;
+		detection.priorities = options.priorities;
+		detection.hiddenViewingGroups = options.hiddenViewingGroups;
+		detection.boundaryAlerts = options.boundaryAlerts;
+
+		// Ahead of the ship first: what is met there and on a leg is kept at the priority it has under way.
+		monitor.lookAhead = alert::LookAheadArea(fix.position, fix.cog, fix.sog, options.lookAhead);
+		detection.mode = alert::AlertMode::RouteMonitor;
+		monitor.ahead = alert::DetectAlerts(monitor.lookAhead, sources, detection);
+		Merge(monitor.check.alerts, keys, monitor.ahead);
+
+		detection.mode = alert::AlertMode::RoutePlan;
+		for (LegCorridor& leg : RouteMonitorAreas(route, activeLeg))
+		{
+			if (leg.legIndex == 0 || leg.legIndex >= route.size() || !route[leg.legIndex].HasLeg())
+			{
+				continue;
+			}
+			LegCheck check;
+			check.legIndex = leg.legIndex;
+			check.alerts = alert::DetectAlerts(leg.ring, sources, detection);
+			check.area = std::move(leg.ring);
+			Merge(monitor.check.alerts, keys, check.alerts);
+			monitor.check.legs.push_back(std::move(check));
+		}
+		Finish(monitor.check);
+		return monitor;
+	}
+
 	RouteCheckResult CheckRoute(std::span<const Waypoint> route, std::span<const alert::AlertSource> sources,
 		const RouteCheckOptions& options)
 	{
 		RouteCheckResult result;
 		// In the order they were first met, as the web keeps them.
-		std::vector<std::tuple<std::string, std::string, std::string>> keys;
+		std::vector<AlertKey> keys;
 
 		RouteCorridor corridor = RouteCorridorOf(route);
 		for (LegCorridor& leg : corridor.legs)
@@ -28,32 +96,18 @@ namespace s100::route
 			detection.from = route[leg.legIndex - 1].position;
 			detection.priorities = options.priorities;
 			detection.hiddenViewingGroups = options.hiddenViewingGroups;
+			detection.boundaryAlerts = options.boundaryAlerts;
 
 			LegCheck check;
 			check.legIndex = leg.legIndex;
 			check.alerts = alert::DetectAlerts(leg.ring, sources, detection);
 			check.area = std::move(leg.ring);
 
-			for (const alert::DetectedAlert& found : check.alerts)
-			{
-				const auto key = std::make_tuple(found.sourceId, found.featureId, found.reference);
-				const auto seen = std::find(keys.begin(), keys.end(), key);
-				if (seen == keys.end())
-				{
-					keys.push_back(key);
-					result.alerts.push_back(found);
-				}
-				else if (found.priority < result.alerts[seen - keys.begin()].priority)
-				{
-					result.alerts[seen - keys.begin()] = found;
-				}
-			}
+			Merge(result.alerts, keys, check.alerts);
 			result.legs.push_back(std::move(check));
 		}
 
-		std::stable_sort(result.alerts.begin(), result.alerts.end(),
-			[](const alert::DetectedAlert& a, const alert::DetectedAlert& b) { return a.priority < b.priority; });
-		result.highestPriority = alert::HighestAlertPriority(result.alerts);
+		Finish(result);
 		return result;
 	}
 

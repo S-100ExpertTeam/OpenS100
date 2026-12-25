@@ -14,11 +14,13 @@
 #include "../GISLibrary/RouteLayer.h"
 #include "../GISLibrary/S100Layer.h"
 #include "../GISLibrary/S100SpatialObject.h"
+#include "../GISLibrary/ShipLayer.h"
 #include "../GISLibrary/SkiaViewFrame.h"
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
 
+#include <cmath>
 #include <filesystem>
 #include <functional>
 
@@ -56,6 +58,26 @@ namespace
 		std::string utf8(static_cast<std::size_t>(length), '\0');
 		::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), length, nullptr, nullptr);
 		return utf8;
+	}
+
+	// How many times faster than the clock the simulated ship sails.
+	constexpr double kSimulationRate = 60.0;
+	const s100::route::ShipHandling kHandling;
+
+	// Minutes and seconds, or hours and minutes for a long time.
+	std::string Duration(double seconds)
+	{
+		const long total = std::lround(seconds);
+		char text[32];
+		if (total >= 3600)
+		{
+			std::snprintf(text, sizeof(text), "%ldh %02ldm", total / 3600, (total % 3600) / 60);
+		}
+		else
+		{
+			std::snprintf(text, sizeof(text), "%ldm %02lds", total / 60, total % 60);
+		}
+		return text;
 	}
 
 	s100::render::ColorF ColourOf(s100::alert::AlertPriority priority)
@@ -121,6 +143,7 @@ void RoutePlanTool::ToggleLaying(CGISLibraryApp& gis)
 void RoutePlanTool::Clear(CGISLibraryApp& gis)
 {
 	Ensure(gis);
+	StopMonitoring();
 	session->SetMode(RouteEditMode::None);
 	session->SetRoute({});
 	Recheck();
@@ -308,6 +331,185 @@ void RoutePlanTool::Recheck()
 	{
 		check = s100::route::CheckRoute(session->CurrentRoute(), sources);
 	}
+	if (tracker)
+	{
+		// The route changed under the ship: she makes for the same waypoint of the new one.
+		const auto target = tracker->TargetIndex();
+		if (!session || !target || *target >= session->CurrentRoute().size())
+		{
+			StopMonitoring();
+		}
+		else
+		{
+			tracker = std::make_unique<s100::route::RouteTracker>(session->CurrentRoute(), kHandling, s100::route::RouteTrackerSettings{}, *target);
+			Watch();
+		}
+	}
+}
+
+bool RoutePlanTool::ToggleMonitoring(CGISLibraryApp& gis)
+{
+	if (tracker)
+	{
+		StopMonitoring();
+		return true;
+	}
+	if (!session || session->CurrentRoute().size() < 2)
+	{
+		return false;
+	}
+	ChartsMayHaveChanged(gis);
+	session->SetMode(RouteEditMode::Edit);
+	const auto& route = session->CurrentRoute();
+	tracker = std::make_unique<s100::route::RouteTracker>(route, kHandling);
+	fix = {};
+	fix.position = route[0].position;
+	fix.cog = s100::route::RhumbLegBetween(route[0].position, route[1].position).bearing;
+	fix.heading = fix.cog;
+	fix.sog = route[1].speed;
+	fix.rot = 0.0;
+	rateOfTurnLimit.reset();
+	arrived = false;
+	Watch();
+	return true;
+}
+
+void RoutePlanTool::StopMonitoring()
+{
+	tracker.reset();
+	watch.reset();
+	ahead = {};
+	arrived = false;
+}
+
+bool RoutePlanTool::Tick(double seconds)
+{
+	if (!tracker || arrived)
+	{
+		return false;
+	}
+	// A second of the ship's time at a step: she steers what the tracker orders, no faster
+	// than the turn allows.
+	double left = seconds * kSimulationRate;
+	while (left > 0.0 && !arrived)
+	{
+		const double step = (std::min)(left, 1.0);
+		left -= step;
+		const auto order = tracker->Update(fix);
+		if (order.arrived)
+		{
+			arrived = true;
+			fix.sog = 0.0;
+			fix.rot = 0.0;
+			break;
+		}
+		if (order.commandedRateOfTurnLimit)
+		{
+			rateOfTurnLimit = order.commandedRateOfTurnLimit;
+		}
+		if (order.commandedSpeed && *order.commandedSpeed > 0.0)
+		{
+			fix.sog = *order.commandedSpeed;
+		}
+		double turned = 0.0;
+		if (order.commandedHeading)
+		{
+			const double off = std::remainder(*order.commandedHeading - fix.cog, 360.0);
+			const double most = rateOfTurnLimit.value_or(kHandling.maxRateOfTurn) * step / 60.0;
+			turned = std::clamp(off, -most, most);
+		}
+		fix.cog = std::fmod(fix.cog + turned + 360.0, 360.0);
+		fix.heading = fix.cog;
+		fix.rot = turned * 60.0 / step;
+		fix.position = s100::route::RhumbDestination(fix.position, fix.cog, fix.sog * step / 3600.0);
+		fix.time += step;
+	}
+	Watch();
+	return true;
+}
+
+void RoutePlanTool::Watch()
+{
+	watch.reset();
+	ahead = {};
+	if (!tracker || !session)
+	{
+		return;
+	}
+	const auto& route = tracker->TrackedRoute();
+	const auto target = tracker->TargetIndex();
+	s100::route::RouteMonitorInput input;
+	input.fix = fix;
+	input.targetIndex = target;
+	input.alteringCourse = tracker->AlteringCourse();
+	if (target && *target + 1 < route.size())
+	{
+		const auto& waypoint = route[*target];
+		const double wheelOver = s100::route::WheelOverDistance(waypoint.speed, waypoint.radius, kHandling,
+			route[*target - 1].position, waypoint.position, route[*target + 1].position);
+		input.distanceToWheelOver = (std::max)(0.0, s100::route::RhumbLegBetween(fix.position, waypoint.position).distance - wheelOver);
+	}
+	watch = s100::route::MonitorRoute(route, input);
+	ahead = s100::route::CheckRouteMonitoring(route, target, fix, sources);
+}
+
+void RoutePlanTool::DrawMonitoring(s100::render::IRenderer& renderer, Scaler& scaler)
+{
+	// The area searched in front of the ship.
+	const auto project = GISLibrary::RouteProjectionOf(scaler);
+	s100::render::PathFigure ring;
+	bool started = false;
+	for (const auto& position : ahead.lookAhead)
+	{
+		const auto pixel = project(position);
+		if (!pixel)
+		{
+			continue;
+		}
+		const s100::render::PointF point{ static_cast<float>(pixel->x), static_cast<float>(pixel->y) };
+		if (!started)
+		{
+			ring.start = point;
+			started = true;
+		}
+		else
+		{
+			ring.lines.push_back(point);
+		}
+	}
+	if (started && ring.lines.size() >= 2)
+	{
+		ring.closed = true;
+		s100::render::Path path;
+		path.figures.push_back(std::move(ring));
+		const auto worst = s100::alert::HighestAlertPriority(ahead.ahead);
+		s100::render::ColorF colour = worst ? ColourOf(*worst) : s100::render::ColorF{ 0.0f, 0.47f, 0.16f, 1.0f };
+		renderer.SetTransform({});
+		s100::render::Fill fill;
+		fill.color = { colour.r, colour.g, colour.b, 0.12f };
+		renderer.FillPath(path, fill);
+		s100::render::Stroke stroke;
+		stroke.width = 2.0f;
+		stroke.dashes = { 4.0f, 3.0f };
+		renderer.StrokePath(path, colour, stroke);
+	}
+
+	// Own ship over it.
+	s100::ship::OwnShip own;
+	own.position = { fix.position.lon, fix.position.lat };
+	own.hasPosition = true;
+	own.motion.heading = fix.heading;
+	own.motion.course = fix.cog;
+	own.motion.speed = fix.sog;
+	own.motion.rateOfTurn = fix.rot;
+	own.length = 120.0;
+	own.beam = 20.0;
+	own.time = fix.time;
+	if (const auto figure = s100::ship::OwnShipFigure(own))
+	{
+		GISLibrary::ShipDrawOptions options;
+		GISLibrary::DrawShips(renderer, scaler, std::span<const s100::ship::ShipFigure>(&*figure, 1), options);
+	}
 }
 
 void RoutePlanTool::Draw(CGISLibraryApp& gis, HDC deviceContext, const CRect& view)
@@ -344,15 +546,25 @@ void RoutePlanTool::Draw(CGISLibraryApp& gis, HDC deviceContext, const CRect& vi
 			// While something is dragged the route drawn is the preview, which was not checked.
 			if (!session->Drag())
 			{
-				GISLibrary::DrawRouteCheck(*renderer, *scaler, check, style);
+				// Under way what is highlighted is what the ship is bound for: the leg she is
+				// on, the next, and what lies in front of her.
+				GISLibrary::DrawRouteCheck(*renderer, *scaler, tracker ? ahead.check : check, style);
 			}
 			GISLibrary::RouteDrawOptions options;
 			options.selected = session->SelectedIndex();
+			if (tracker)
+			{
+				options.activeLeg = tracker->TargetIndex();
+			}
 			const auto scene = session->Scene();
 			GISLibrary::DrawRoute(*renderer, *scaler, scene, options);
 			if (const auto& guide = session->Guide())
 			{
 				GISLibrary::DrawRouteGuide(*renderer, *scaler, *guide, options);
+			}
+			if (tracker)
+			{
+				DrawMonitoring(*renderer, *scaler);
 			}
 			DrawBox(*renderer, view);
 		}
@@ -376,7 +588,51 @@ void RoutePlanTool::DrawBox(s100::render::IRenderer& renderer, const CRect& view
 	{
 		rows.push_back({ "Route: click to put waypoints down; R, Esc or right click to stop", { 0.0f, 0.35f, 0.78f, 1.0f } });
 	}
-	if (route.size() >= 2)
+	if (tracker)
+	{
+		const ColorF alarm = ColourOf(s100::alert::AlertPriority::Alarm);
+		char text[200];
+		if (arrived)
+		{
+			rows.push_back({ "Route monitoring: arrived at the last waypoint (M to stop)", clear });
+		}
+		else if (watch)
+		{
+			std::snprintf(text, sizeof(text), "Route monitoring (simulated own ship, x%.0f): leg %zu to WP %zu, course %s, %.1f kn",
+				kSimulationRate, watch->activeLeg, watch->activeLeg + 1, s100::route::FormatRouteBearing(watch->course).c_str(), fix.sog);
+			rows.push_back({ text, ink });
+			const bool off = std::find(watch->alarms.begin(), watch->alarms.end(), s100::route::RouteAlarm::OffTrack) != watch->alarms.end();
+			std::snprintf(text, sizeof(text), "XTE %.0f m to %s (limit %.0f m)   DTW %s   BTW %s   TTG %s",
+				std::abs(watch->xte), watch->xte < 0.0 ? "port" : "starboard", watch->xteLimit,
+				s100::route::FormatRouteDistance(watch->dtw).c_str(), s100::route::FormatRouteBearing(watch->btw).c_str(),
+				watch->ttg ? Duration(*watch->ttg).c_str() : "-");
+			rows.push_back({ text, off ? alarm : ink });
+			for (const auto raised : watch->alarms)
+			{
+				rows.push_back({ std::string("Route: ") + s100::route::RouteAlarmName(raised),
+					raised == s100::route::RouteAlarm::OffTrack ? alarm : ColourOf(s100::alert::AlertPriority::Warning) });
+			}
+		}
+		if (sources.empty())
+		{
+			rows.push_back({ "Charts: no S-101 cell on the chart", ink });
+		}
+		else
+		{
+			s100::route::LegCheck front;
+			front.alerts = ahead.ahead;
+			const auto worst = s100::alert::HighestAlertPriority(ahead.ahead);
+			rows.push_back({ "Ahead of own ship: " + s100::route::LegIssueSummary(front).value_or("clear"), worst ? ColourOf(*worst) : clear });
+			for (const auto& leg : ahead.check.legs)
+			{
+				const auto summary = s100::route::LegIssueSummary(leg);
+				const auto priority = s100::alert::HighestAlertPriority(leg.alerts);
+				rows.push_back({ std::string(watch && leg.legIndex == watch->activeLeg ? "This leg" : "Next leg") + " (WP " + std::to_string(leg.legIndex)
+					+ " - WP " + std::to_string(leg.legIndex + 1) + "): " + summary.value_or("clear"), priority ? ColourOf(*priority) : clear });
+			}
+		}
+	}
+	else if (route.size() >= 2)
 	{
 		if (sources.empty())
 		{

@@ -262,7 +262,9 @@
     <ClCompile Include="RouteEdit.cpp" />
     <ClCompile Include="RouteFile.cpp" />
     <ClCompile Include="RouteHitTest.cpp" />
+    <ClCompile Include="RouteMonitor.cpp" />
     <ClCompile Include="RouteScene.cpp" />
+    <ClCompile Include="RouteTracker.cpp" />
     <ClCompile Include="RtzReader.cpp" />
     <ClCompile Include="RtzWriter.cpp" />
     <ClCompile Include="S421Reader.cpp" />
@@ -272,12 +274,15 @@
   <ItemGroup>
     <ClInclude Include="ActionPoint.h" />
     <ClInclude Include="Corridor.h" />
+    <ClInclude Include="OwnShipFix.h" />
     <ClInclude Include="Route.h" />
     <ClInclude Include="RouteEdit.h" />
     <ClInclude Include="RouteFile.h" />
     <ClInclude Include="RouteHitTest.h" />
+    <ClInclude Include="RouteMonitor.h" />
     <ClInclude Include="RouteScene.h" />
     <ClInclude Include="RouteStyle.h" />
+    <ClInclude Include="RouteTracker.h" />
     <ClInclude Include="RtzModel.h" />
     <ClInclude Include="RtzReader.h" />
     <ClInclude Include="RtzWriter.h" />

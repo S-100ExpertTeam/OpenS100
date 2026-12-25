@@ -6,28 +6,40 @@
 //   click        a waypoint to select it; Delete or Backspace takes it off
 //   right click  on a waypoint or a leg: the same on a menu
 //   Shift+R      takes the route off the chart
+//   M            sails the route with a simulated own ship and monitors it; M again stops
 //
 // Every change to the route checks it again (GISLibrary/RouteCheck.h): the corridor of each leg
 // is searched for what the portrayal rules of the open cells flagged with an alert. What was
 // found is highlighted inside the corridor and listed leg by leg in a box at the corner of the
 // view.
 //
-// The view turns its mouse and key messages into the calls here and draws with Draw.
+// While the route is monitored (Route/RouteTracker.h, RouteMonitor.h) the box reads the leg, the
+// cross-track error, the distance, bearing and time to the waypoint and the alarms of the route;
+// the charts are checked in the corridors of the leg sailed and of the next, and in the area in
+// front of the ship, where the safety contour is an alarm (S-98 11.9.6). The viewer has no
+// sensors: own ship is a simulated one that steers what the tracker orders, many times faster
+// than the clock.
+//
+// The view turns its mouse, key and timer messages into the calls here and draws with Draw.
 
 #include "../GISLibrary/AlertCatalogue.h"
 #include "../GISLibrary/IRenderer.h"
 #include "../GISLibrary/RouteCheck.h"
 #include "../GISLibrary/RouteCheckLayer.h"
 #include "../Route/RouteEdit.h"
+#include "../Route/RouteMonitor.h"
+#include "../Route/RouteTracker.h"
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 class CGISLibraryApp;
 class CWnd;
+class Scaler;
 class PortrayalCatalogue;
 
 class RoutePlanTool
@@ -59,6 +71,14 @@ public:
 	// True when the key was used.
 	bool Key(CGISLibraryApp& gis, s100::route::RouteEditKey key);
 
+	// M: own ship is put at the first waypoint and sails the route, or the monitoring stops.
+	// False when there is no route to sail.
+	bool ToggleMonitoring(CGISLibraryApp& gis);
+	[[nodiscard]] bool Monitoring() const { return tracker != nullptr; }
+	// So much time went by on the clock: the simulated ship sails on and is watched again.
+	// True when there is something new to draw.
+	bool Tick(double seconds);
+
 	// The cells on the chart may have changed, or been portrayed again: the route is checked
 	// again when they have.
 	void ChartsMayHaveChanged(CGISLibraryApp& gis);
@@ -84,6 +104,19 @@ private:
 
 	// The distance either side of the route that its legs have now, in nautical miles.
 	double distance = 0.5;
+
+	// Monitoring: the tracker is there while the route is monitored.
+	std::unique_ptr<s100::route::RouteTracker> tracker;
+	s100::route::OwnShipFix fix;
+	std::optional<double> rateOfTurnLimit;
+	bool arrived = false;
+	std::optional<s100::route::RouteMonitorState> watch;
+	s100::route::RouteMonitorCheck ahead;
+
+	void StopMonitoring();
+	// Reads the ship against the route and the charts where she is now.
+	void Watch();
+	void DrawMonitoring(s100::render::IRenderer& renderer, Scaler& scaler);
 
 	void Ensure(CGISLibraryApp& gis);
 	// Gives the route the check distance of the settings when that has changed.

@@ -120,6 +120,7 @@ BEGIN_MESSAGE_MAP(COpenS100View, CView)
 	ON_WM_NCMOUSEHOVER()
 	ON_WM_MOUSELEAVE()
 	ON_WM_KEYDOWN()
+	ON_WM_TIMER()
 	ON_MESSAGE(WM_CHARTS_READY, &COpenS100View::OnChartsReady)
 END_MESSAGE_MAP()
 
@@ -1425,6 +1426,30 @@ void COpenS100View::ESC()
 	MapRefresh(); 
 }
 
+namespace
+{
+	// The timer that sails the simulated own ship of a monitored route.
+	constexpr UINT_PTR kRouteMonitorTimer = 0x5201;
+	constexpr UINT kRouteMonitorTimerMilliseconds = 200;
+}
+
+void COpenS100View::OnTimer(UINT_PTR nIDEvent)
+{
+	if (nIDEvent == kRouteMonitorTimer)
+	{
+		if (!routePlan.Monitoring())
+		{
+			KillTimer(kRouteMonitorTimer);
+		}
+		else if (routePlan.Tick(kRouteMonitorTimerMilliseconds / 1000.0))
+		{
+			Invalidate(FALSE);
+		}
+		return;
+	}
+	CView::OnTimer(nIDEvent);
+}
+
 void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 {
 	switch (nChar)
@@ -1470,6 +1495,21 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 			routePlan.ToggleLaying(*theApp.gisLib);
 		}
 		Invalidate(FALSE);
+		break;
+	case 'M':
+		// M sails the route with a simulated own ship and monitors it; M again stops.
+		if (routePlan.ToggleMonitoring(*theApp.gisLib))
+		{
+			if (routePlan.Monitoring())
+			{
+				SetTimer(kRouteMonitorTimer, kRouteMonitorTimerMilliseconds, nullptr);
+			}
+			else
+			{
+				KillTimer(kRouteMonitorTimer);
+			}
+			Invalidate(FALSE);
+		}
 		break;
 	case VK_ADD:
 		MapPlus();
