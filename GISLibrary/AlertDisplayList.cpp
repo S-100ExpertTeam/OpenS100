@@ -248,8 +248,10 @@ namespace s100::alert
 
 			std::optional<Geometry> geometry;
 			std::string named;
-			// 2: a line instruction.
-			if (instruction->type == 2 && instruction->HasSpatialReference())
+			// An instruction that names curves of the feature flags those curves, whatever it
+			// draws: between the line of a safety contour and the end of its alert the rule
+			// also places the labels of the contour, and those are not the depth area.
+			if (instruction->HasSpatialReference())
 			{
 				std::vector<unsigned int> references;
 				for (const SENC_SpatialReference* reference : instruction->spatialReference)
