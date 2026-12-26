@@ -77,6 +77,8 @@
 #include "../GISLibrary/ChartFurniture.h"
 #include "../GISLibrary/ColorPalette.h"
 #include "../GISLibrary/ViewingDate.h"
+#include "../GISLibrary/Chart1.h"
+#include "../GISLibrary/AlertDisplayList.h"
 
 
 using namespace LatLonUtility;
@@ -1405,6 +1407,141 @@ void COpenS100View::UpdateLegend()
 	legend = GISLibrary::ChartLegendOf(chart, legendLon, legendLat, display);
 }
 
+namespace
+{
+	// Where the Chart 1 datasets are looked for: where they are installed, then the sample data
+	// of a source tree.
+	std::vector<GISLibrary::Chart1Page> Chart1Pages()
+	{
+		for (const wchar_t* folder : { L"..\\ProgramData\\Chart1", L"..\\SampleData\\chart1" })
+		{
+			auto pages = GISLibrary::Chart1PagesIn(folder);
+			if (!pages.empty())
+			{
+				return pages;
+			}
+		}
+		return {};
+	}
+}
+
+void COpenS100View::Chart1Menu()
+{
+	const auto pages = Chart1Pages();
+	if (pages.empty())
+	{
+		AfxMessageBox(L"No ECDIS Chart 1 datasets were found.\n\n"
+			L"Copy the Chart 1 datasets of the IHO S-164 test data (101AA005C1AB1.000 and the others) to ProgramData\\Chart1.");
+		return;
+	}
+	CMenu menu;
+	menu.CreatePopupMenu();
+	const UINT first = 1;
+	for (std::size_t i = 0; i < pages.size(); i++)
+	{
+		if (pages[i].colourTest && i > 0)
+		{
+			menu.AppendMenu(MF_SEPARATOR);
+		}
+		const std::wstring text = pugi::as_wide(pages[i].title + "\t" + pages[i].name);
+		const bool open = std::filesystem::path(chart1Open) == std::filesystem::absolute(pages[i].path);
+		menu.AppendMenu(MF_STRING | (open ? MF_CHECKED : 0), first + static_cast<UINT>(i), text.c_str());
+	}
+	const UINT close = first + static_cast<UINT>(pages.size());
+	menu.AppendMenu(MF_SEPARATOR);
+	menu.AppendMenu(MF_STRING | (chart1Open.empty() ? MF_GRAYED : 0), close, L"Close ECDIS Chart 1");
+
+	CPoint at;
+	::GetCursorPos(&at);
+	CRect window;
+	GetWindowRect(&window);
+	if (!window.PtInRect(at))
+	{
+		at = window.TopLeft() + CSize(40, 40);
+	}
+	const UINT chosen = static_cast<UINT>(menu.TrackPopupMenu(TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, at.x, at.y, this));
+	if (chosen == close)
+	{
+		CloseChart1();
+	}
+	else if (chosen >= first && chosen < close)
+	{
+		OpenChart1Page(std::filesystem::absolute(pages[chosen - first].path).wstring());
+	}
+}
+
+void COpenS100View::OpenChart1Page(const std::wstring& path)
+{
+	if (!theApp.gisLib || path == chart1Open)
+	{
+		return;
+	}
+	// The view the mariner was at is kept for when Chart 1 is closed.
+	if (!chart1ViewKept)
+	{
+		theApp.gisLib->GetMap(&chart1ViewBefore);
+		chart1ViewKept = true;
+	}
+	if (!chart1Open.empty())
+	{
+		theApp.gisLib->DeleteLayer(chart1Open);
+		chart1Open.clear();
+	}
+	CWaitCursor wait;
+	if (!theApp.gisLib->AddLayer(path))
+	{
+		theApp.m_pDockablePaneLayerManager.UpdateList();
+		MapRefresh();
+		AfxMessageBox((L"The Chart 1 dataset could not be read:\n" + path).c_str());
+		return;
+	}
+	chart1Open = path;
+	theApp.m_pDockablePaneLayerManager.UpdateList();
+
+	auto* layers = theApp.gisLib->GetLayerManager();
+	Layer* layer = layers->LayerCount() > 0 ? layers->GetLayer(layers->LayerCount() - 1) : nullptr;
+	if (layer)
+	{
+		// The page fills the view at the scale it is made for (S-98 18.6.1).
+		MBR area = layer->GetMBR();
+		if (area.IsEmpty())
+		{
+			area.Extent(0.001);
+		}
+		theApp.gisLib->SetMap(area);
+		int optimum = 0;
+		if (auto* dataset = dynamic_cast<S100SpatialObject*>(layer->m_spatialObject))
+		{
+			for (const auto& coverage : s100::alert::AlertCoverageOf(*dataset))
+			{
+				optimum = optimum == 0 ? coverage.scale : (std::min)(optimum, coverage.scale);
+			}
+		}
+		if (optimum > 0)
+		{
+			theApp.gisLib->SetScale(optimum);
+		}
+	}
+	MapRefresh();
+}
+
+void COpenS100View::CloseChart1()
+{
+	if (!theApp.gisLib || chart1Open.empty())
+	{
+		return;
+	}
+	theApp.gisLib->DeleteLayer(chart1Open);
+	chart1Open.clear();
+	theApp.m_pDockablePaneLayerManager.UpdateList();
+	if (chart1ViewKept)
+	{
+		theApp.gisLib->SetMap(chart1ViewBefore);
+		chart1ViewKept = false;
+	}
+	MapRefresh();
+}
+
 void COpenS100View::DrawLegend(HDC& _hdc)
 {
 	if (!legendOn || !theApp.gisLib)
@@ -1463,6 +1600,10 @@ void COpenS100View::DrawChartFurniture(HDC& _hdc)
 		// While the chart is not that of today, it says so (S-98 11.7.2).
 		GISLibrary::DrawViewingDateIndication(*renderer, *scaler,
 			GISLibrary::ViewingDateIndication(GISLibrary::CurrentViewingDates(), GISLibrary::TodayDate()));
+		if (blackAdjustOn)
+		{
+			GISLibrary::DrawBlackAdjustSymbol(*renderer, *scaler);
+		}
 	}
 	frame.End(&SharedDeviceContextTarget(_hdc));
 }
@@ -1604,6 +1745,15 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 		{
 			routePlan.ToggleLaying(*theApp.gisLib);
 		}
+		Invalidate(FALSE);
+		break;
+	case '1':
+		// 1 lists the pages of ECDIS Chart 1 and the colour test diagram.
+		Chart1Menu();
+		break;
+	case 'B':
+		// B shows the black-adjust symbol and takes it off.
+		blackAdjustOn = !blackAdjustOn;
 		Invalidate(FALSE);
 		break;
 	case 'L':

@@ -183,6 +183,19 @@ public:
 	// Reads the legend again: the position, the charts or the settings changed.
 	void UpdateLegend();
 	void DrawLegend(HDC& _hdc);
+
+	// ECDIS Chart 1 and the colour test diagram (S-98 18.5, 18.6): the key 1 lists the pages there are
+	// and shows the one chosen, at the scale it is made for; the view goes back to where it
+	// was when Chart 1 is closed. The datasets are those of the S-164 test data, read from
+	// ProgramData\Chart1.
+	std::wstring chart1Open;
+	bool chart1ViewKept = false;
+	MBR chart1ViewBefore;
+	void Chart1Menu();
+	void OpenChart1Page(const std::wstring& path);
+	void CloseChart1();
+	// The black-adjust symbol (18.6.4): B shows it and takes it off.
+	bool blackAdjustOn = false;
 	void ClearPickReport();
 	void PickReport(CPoint _point);
 	void PickReport(CPoint _point, int layerIndex);

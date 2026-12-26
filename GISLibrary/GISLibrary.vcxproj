@@ -632,6 +632,7 @@
     <ClCompile Include="ShipLayer.cpp" />
     <ClCompile Include="ChartFurniture.cpp" />
     <ClCompile Include="ChartLegend.cpp" />
+    <ClCompile Include="Chart1.cpp" />
     <ClCompile Include="ViewingDate.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
@@ -1055,6 +1056,7 @@
     <ClInclude Include="ShipLayer.h" />
     <ClInclude Include="ChartFurniture.h" />
     <ClInclude Include="ChartLegend.h" />
+    <ClInclude Include="Chart1.h" />
     <ClInclude Include="ViewingDate.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />

@@ -24,7 +24,7 @@
 # of a display list.
 set(OPENS100_GISLIBRARY_PORTRAYAL_SOURCES
     AlertCatalogue AlertDetection AlertDisplayList AreaClip
-    ColorPalette DepthMaskStages DisplayListJson DisplayListPainter DrawingOrder LineStylePicture PCOutputSchemaManager PatternTile ProcessS101 S100LayerBuildPortrayal S100SpatialObjectPortrayal ViewingDate
+    ColorPalette DepthMaskStages DisplayListJson DisplayListPainter DrawingOrder LineStylePicture PCOutputSchemaManager PatternTile ProcessS101 S100LayerBuildPortrayal S100SpatialObjectPortrayal ViewingDate Chart1
     S101LuaScriptingReference host_data host_functions
     SENC_AreaInstruction SENC_AugmentedPath SENC_AugmentedRay SENC_Color SENC_ColorFill
     SENC_ColorProfile SENC_CompositeLineStyle SENC_DisplayList SENC_Element SENC_Font SENC_Hatch
