@@ -170,6 +170,8 @@ public:
 
 
 	void DrawPickReport(HDC& _hdc, int offsetX = 0, int offsetY = 0);
+	// The scale bar (or the latitude scale) and the north arrow, over everything else.
+	void DrawChartFurniture(HDC& _hdc);
 	void ClearPickReport();
 	void PickReport(CPoint _point);
 	void PickReport(CPoint _point, int layerIndex);

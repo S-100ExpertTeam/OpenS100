@@ -73,6 +73,9 @@
 #include "../GISLibrary/LayerContainer.h"
 #include "../GISLibrary/CoverageDataset.h"
 #include "../GISLibrary/FeaturePick.h"
+#include "../GISLibrary/CatalogManager.h"
+#include "../GISLibrary/ChartFurniture.h"
+#include "../GISLibrary/ColorPalette.h"
 
 
 using namespace LatLonUtility;
@@ -1279,6 +1282,7 @@ void COpenS100View::DrawFromInvalidate(CDC* pDC, CRect& rect)
 	routePlan.Draw(*theApp.gisLib, hdc, rect);
 	DrawPickReport(hdc);
 	DrawCoveragePickReport(pDC, rect);
+	DrawChartFurniture(hdc);
 
 	
 }
@@ -1353,6 +1357,46 @@ void COpenS100View::DrawPickReport(HDC& _hdc, int offsetX, int offsetY)
 			s100EditRender.ShowPoint();
 			s100EditRender.renderer = nullptr;
 		}
+	}
+	frame.End(&SharedDeviceContextTarget(_hdc));
+}
+
+void COpenS100View::DrawChartFurniture(HDC& _hdc)
+{
+	if (!theApp.gisLib)
+	{
+		return;
+	}
+	auto scaler = theApp.gisLib->GetScaler();
+	// The symbol and the colours are those of the ENC portrayal catalogue, in the palette in use.
+	auto* catalogues = theApp.gisLib->GetCatalogManager();
+	PortrayalCatalogue* portrayal = catalogues ? catalogues->getPC("S-101") : nullptr;
+	static GISLibrary::ChartFurnitureStyle style;
+	static std::string styleOf;
+	static PortrayalCatalogue* styleFrom = nullptr;
+	if (!portrayal)
+	{
+		style = {};
+		styleOf.clear();
+	}
+	else if (const std::string palette = portrayal->GetCurrentPaletteName(); styleFrom != portrayal || styleOf != palette)
+	{
+		s100::render::ColorPalette colours;
+		style = colours.Read(*portrayal, palette) ? GISLibrary::ChartFurnitureStyleOf(colours) : GISLibrary::ChartFurnitureStyle{};
+		style.northArrowSymbol = "NORTHAR1";
+		styleOf = palette;
+	}
+	styleFrom = portrayal;
+
+	auto& frame = GISLibrary::SkiaViewFrame::Shared();
+	if (!frame.Begin(*scaler))
+	{
+		return;
+	}
+	if (auto* renderer = frame.Renderer(portrayal))
+	{
+		GISLibrary::DrawScaleBar(*renderer, *scaler, style);
+		GISLibrary::DrawNorthArrow(*renderer, *scaler, style);
 	}
 	frame.End(&SharedDeviceContextTarget(_hdc));
 }
