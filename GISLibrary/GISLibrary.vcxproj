@@ -631,6 +631,7 @@
     <ClCompile Include="RouteLayer.cpp" />
     <ClCompile Include="ShipLayer.cpp" />
     <ClCompile Include="ChartFurniture.cpp" />
+    <ClCompile Include="ChartLegend.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
     <ClCompile Include="DatasetSummary.cpp" />
@@ -1052,6 +1053,7 @@
     <ClInclude Include="RouteLayer.h" />
     <ClInclude Include="ShipLayer.h" />
     <ClInclude Include="ChartFurniture.h" />
+    <ClInclude Include="ChartLegend.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />
     <ClInclude Include="DatasetSummary.h" />

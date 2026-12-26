@@ -1120,6 +1120,9 @@ void COpenS100View::DrawFromMapRefresh(CDC* pDC, CRect& rect)
 
 	m_bMapRefesh = false;
 
+	// The legend is of the chart that is in use at its position now.
+	UpdateLegend();
+
 	// The cells on the chart are what a planned route is checked against.
 	routePlan.ChartsMayHaveChanged(*theApp.gisLib);
 
@@ -1283,6 +1286,7 @@ void COpenS100View::DrawFromInvalidate(CDC* pDC, CRect& rect)
 	DrawPickReport(hdc);
 	DrawCoveragePickReport(pDC, rect);
 	DrawChartFurniture(hdc);
+	DrawLegend(hdc);
 
 	
 }
@@ -1357,6 +1361,64 @@ void COpenS100View::DrawPickReport(HDC& _hdc, int offsetX, int offsetY)
 			s100EditRender.ShowPoint();
 			s100EditRender.renderer = nullptr;
 		}
+	}
+	frame.End(&SharedDeviceContextTarget(_hdc));
+}
+
+void COpenS100View::UpdateLegend()
+{
+	if (!legendOn || !theApp.gisLib)
+	{
+		return;
+	}
+	auto scaler = theApp.gisLib->GetScaler();
+	// The ENC in use at the position: the topmost that has data there.
+	double x = legendLon;
+	double y = legendLat;
+	projection(x, y);
+	long deviceX = 0;
+	long deviceY = 0;
+	scaler->WorldToDevice(x, y, &deviceX, &deviceY);
+	const auto area = GISLibrary::pickArea(*scaler, deviceX, deviceY);
+	S100SpatialObject* chart = nullptr;
+	auto& layers = theApp.gisLib->GetLayerManager()->layers;
+	for (auto layer = layers.rbegin(); layer != layers.rend() && !chart; ++layer)
+	{
+		if (!*layer || !(*layer)->IsOn())
+		{
+			continue;
+		}
+		for (const auto& picked : GISLibrary::PickFeatures(*layer, area))
+		{
+			if (picked.dataset && picked.dataset->GetProductNumber() == 101 && !picked.features.empty())
+			{
+				chart = picked.dataset;
+				break;
+			}
+		}
+	}
+	GISLibrary::LegendDisplay display;
+	display.scale = scaler->GetCurrentScale();
+	display.safetyContour = ENCCommon::SAFETY_CONTOUR;
+	display.projection = GISLibrary::ProjectionNameOf(GetMapProjection());
+	legend = GISLibrary::ChartLegendOf(chart, legendLon, legendLat, display);
+}
+
+void COpenS100View::DrawLegend(HDC& _hdc)
+{
+	if (!legendOn || !theApp.gisLib)
+	{
+		return;
+	}
+	auto scaler = theApp.gisLib->GetScaler();
+	auto& frame = GISLibrary::SkiaViewFrame::Shared();
+	if (!frame.Begin(*scaler))
+	{
+		return;
+	}
+	if (auto* renderer = frame.Renderer(nullptr))
+	{
+		GISLibrary::DrawChartLegend(*renderer, *scaler, legend, legendLon, legendLat);
 	}
 	frame.End(&SharedDeviceContextTarget(_hdc));
 }
@@ -1537,6 +1599,25 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 		else
 		{
 			routePlan.ToggleLaying(*theApp.gisLib);
+		}
+		Invalidate(FALSE);
+		break;
+	case 'L':
+		// L shows the legend of the chart where the pointer is; with Shift it is taken off.
+		if (::GetKeyState(VK_SHIFT) < 0)
+		{
+			legendOn = false;
+			legend.clear();
+		}
+		else if (theApp.gisLib)
+		{
+			CRect client;
+			GetClientRect(&client);
+			const CPoint at = client.PtInRect(m_ptCurrent) ? m_ptCurrent : client.CenterPoint();
+			theApp.gisLib->GetScaler()->DeviceToWorld(at.x, at.y, &legendLon, &legendLat);
+			inverseProjection(legendLon, legendLat);
+			legendOn = true;
+			UpdateLegend();
 		}
 		Invalidate(FALSE);
 		break;

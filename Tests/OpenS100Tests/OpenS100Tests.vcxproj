@@ -124,6 +124,7 @@
     <ClCompile Include="ShipNmeaTest.cpp" />
     <ClCompile Include="ShipLayerTest.cpp" />
     <ClCompile Include="ChartFurnitureTest.cpp" />
+    <ClCompile Include="ChartLegendTest.cpp" />
     <ClCompile Include="FeaturePickTest.cpp" />
     <ClCompile Include="DatasetSummaryTest.cpp" />
     <ClCompile Include="NavigationalWarningTest.cpp" />

@@ -5,6 +5,7 @@
 #include "../GISLibrary/ExchangeCatalogue.h"
 #include "../GISLibrary/CoverageDataset.h"
 #include "RoutePlanTool.h"
+#include "../GISLibrary/ChartLegend.h"
 
 class COpenS100Doc;
 class Layer;
@@ -172,6 +173,16 @@ public:
 	void DrawPickReport(HDC& _hdc, int offsetX = 0, int offsetY = 0);
 	// The scale bar (or the latitude scale) and the north arrow, over everything else.
 	void DrawChartFurniture(HDC& _hdc);
+
+	// The legend of the chart at a position (S-98 11.10): L shows it for where the pointer is,
+	// Shift+L takes it off.
+	bool legendOn = false;
+	double legendLon = 0.0;
+	double legendLat = 0.0;
+	std::vector<GISLibrary::LegendItem> legend;
+	// Reads the legend again: the position, the charts or the settings changed.
+	void UpdateLegend();
+	void DrawLegend(HDC& _hdc);
 	void ClearPickReport();
 	void PickReport(CPoint _point);
 	void PickReport(CPoint _point, int layerIndex);
