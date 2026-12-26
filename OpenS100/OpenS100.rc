@@ -426,10 +426,12 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,211,217,200,10
     CONTROL         "Draw the background under the charts (no data area, land)",IDC_CHECK_SHOW_BACKGROUND,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,211,231,240,10
-    GROUPBOX        "Route",IDC_STATIC,10,165,179,46
+    GROUPBOX        "Route",IDC_STATIC,10,165,179,62
     LTEXT           "Check distance (NM):",IDC_STATIC,20,181,72,8
     EDITTEXT        IDC_EDIT_ROUTE_CHECK_DISTANCE,96,178,40,14,ES_AUTOHSCROLL
     LTEXT           "either side of a planned route (0.01 to 10)",IDC_STATIC,20,197,165,8
+    CONTROL         "Uncertainty: widen by the chart's accuracy",IDC_CHECK_ROUTE_UNCERTAINTY,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,20,211,165,10
 END
 
 IDD_DIALOG_CONFIG_4 DIALOGEX 0, 0, 493, 287

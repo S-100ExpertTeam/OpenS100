@@ -7,6 +7,7 @@
 //   right click  on a waypoint or a leg: the same on a menu
 //   Shift+R      takes the route off the chart
 //   M            sails the route with a simulated own ship and monitors it; M again stops
+//   U            the Uncertainty selector on and off (also in the settings)
 //
 // Every change to the route checks it again (GISLibrary/RouteCheck.h): the corridor of each leg
 // is searched for what the portrayal rules of the open cells flagged with an alert. What was
@@ -19,6 +20,11 @@
 // front of the ship, where the safety contour is an alarm (S-98 11.9.6). The viewer has no
 // sensors: own ship is a simulated one that steers what the tracker orders, many times faster
 // than the clock.
+//
+// With the Uncertainty selector on (S-98 11.9.10) the corridors and the area in front of the
+// ship are made wider by as much as the charts say their positions may be out - the zone of
+// confidence of the QualityOfBathymetricData under them. The wider corridors are drawn dashed
+// and the box says by how much.
 //
 // The view turns its mouse, key and timer messages into the calls here and draws with Draw.
 
@@ -104,6 +110,8 @@ private:
 
 	// The distance either side of the route that its legs have now, in nautical miles.
 	double distance = 0.5;
+	// The Uncertainty selector as the route was last checked with it.
+	bool uncertainty = false;
 
 	// Monitoring: the tracker is there while the route is monitored.
 	std::unique_ptr<s100::route::RouteTracker> tracker;
@@ -119,8 +127,12 @@ private:
 	void DrawMonitoring(s100::render::IRenderer& renderer, Scaler& scaler);
 
 	void Ensure(CGISLibraryApp& gis);
-	// Gives the route the check distance of the settings when that has changed.
+	// Gives the route the check distance and the Uncertainty selector of the settings when
+	// they have changed.
 	void TakeCheckDistance();
+	[[nodiscard]] s100::route::RouteMonitorCheckOptions Options() const;
+	// The wider corridors searched with the Uncertainty selector on.
+	void DrawExtended(s100::render::IRenderer& renderer, Scaler& scaler, const s100::route::RouteCheckResult& result);
 	void Recheck();
 	void DrawBox(s100::render::IRenderer& renderer, const CRect& view);
 };

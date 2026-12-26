@@ -23,6 +23,12 @@ namespace s100::alert
 	// is left out.
 	[[nodiscard]] std::vector<AlertCoverage> AlertCoverageOf(S100SpatialObject& dataset);
 
+	// How far out the positions of a dataset may be, and where: its QualityOfBathymetricData
+	// features. The horizontal position uncertainty of the zone of confidence where it is given,
+	// else what the category of the zone stands for (S-98 11.9.10.1); of several zones of one
+	// feature (they differ by date) the worst. A feature that says neither counts as unassessed.
+	[[nodiscard]] std::vector<UncertaintyArea> UncertaintyAreasOf(S100SpatialObject& dataset);
+
 	// The geometry of a feature in degrees; nothing for a geometry there is no shape of
 	// (a coverage) or none at all.
 	[[nodiscard]] std::optional<Geometry> GeometryOf(SGeometry* geometry);

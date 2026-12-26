@@ -296,12 +296,29 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 		sources.push_back(s100::alert::AlertSourceOf(*cell.displayList, name, name, catalogue));
 		// Where a cell of a larger scale has data, what this one flags is left out.
 		sources.back().coverage = s100::alert::AlertCoverageOf(*cell.dataset);
+		// How far out its positions may be, for the Uncertainty selector.
+		sources.back().uncertainty = s100::alert::UncertaintyAreasOf(*cell.dataset);
 	}
 	Recheck();
 }
 
+s100::route::RouteMonitorCheckOptions RoutePlanTool::Options() const
+{
+	s100::route::RouteMonitorCheckOptions options;
+	options.uncertainty = uncertainty;
+	return options;
+}
+
 void RoutePlanTool::TakeCheckDistance()
 {
+	if (session && uncertainty != ENCCommon::ROUTE_CHECK_UNCERTAINTY)
+	{
+		uncertainty = ENCCommon::ROUTE_CHECK_UNCERTAINTY;
+		if (distance == ENCCommon::ROUTE_CHECK_DISTANCE)
+		{
+			Recheck();
+		}
+	}
 	if (!session || distance == ENCCommon::ROUTE_CHECK_DISTANCE)
 	{
 		return;
@@ -329,7 +346,7 @@ void RoutePlanTool::Recheck()
 	check = {};
 	if (session && session->CurrentRoute().size() >= 2)
 	{
-		check = s100::route::CheckRoute(session->CurrentRoute(), sources);
+		check = s100::route::CheckRoute(session->CurrentRoute(), sources, Options());
 	}
 	if (tracker)
 	{
@@ -450,7 +467,53 @@ void RoutePlanTool::Watch()
 		input.distanceToWheelOver = (std::max)(0.0, s100::route::RhumbLegBetween(fix.position, waypoint.position).distance - wheelOver);
 	}
 	watch = s100::route::MonitorRoute(route, input);
-	ahead = s100::route::CheckRouteMonitoring(route, target, fix, sources);
+	ahead = s100::route::CheckRouteMonitoring(route, target, fix, sources, Options());
+}
+
+void RoutePlanTool::DrawExtended(s100::render::IRenderer& renderer, Scaler& scaler, const s100::route::RouteCheckResult& result)
+{
+	const auto project = GISLibrary::RouteProjectionOf(scaler);
+	s100::render::Path path;
+	for (const auto& leg : result.legs)
+	{
+		for (const auto& ring : leg.extended)
+		{
+			s100::render::PathFigure figure;
+			bool started = false;
+			for (const auto& position : ring)
+			{
+				const auto pixel = project(position);
+				if (!pixel)
+				{
+					continue;
+				}
+				const s100::render::PointF point{ static_cast<float>(pixel->x), static_cast<float>(pixel->y) };
+				if (!started)
+				{
+					figure.start = point;
+					started = true;
+				}
+				else
+				{
+					figure.lines.push_back(point);
+				}
+			}
+			if (started && figure.lines.size() >= 2)
+			{
+				figure.closed = true;
+				path.figures.push_back(std::move(figure));
+			}
+		}
+	}
+	if (path.figures.empty())
+	{
+		return;
+	}
+	renderer.SetTransform({});
+	s100::render::Stroke stroke;
+	stroke.width = 1.5f;
+	stroke.dashes = { 6.0f, 4.0f };
+	renderer.StrokePath(path, { 0.55f, 0.0f, 0.55f, 1.0f }, stroke);
 }
 
 void RoutePlanTool::DrawMonitoring(s100::render::IRenderer& renderer, Scaler& scaler)
@@ -549,6 +612,7 @@ void RoutePlanTool::Draw(CGISLibraryApp& gis, HDC deviceContext, const CRect& vi
 				// Under way what is highlighted is what the ship is bound for: the leg she is
 				// on, the next, and what lies in front of her.
 				GISLibrary::DrawRouteCheck(*renderer, *scaler, tracker ? ahead.check : check, style);
+				DrawExtended(*renderer, *scaler, tracker ? ahead.check : check);
 			}
 			GISLibrary::RouteDrawOptions options;
 			options.selected = session->SelectedIndex();
@@ -654,6 +718,41 @@ void RoutePlanTool::DrawBox(s100::render::IRenderer& renderer, const CRect& view
 			const auto priority = s100::alert::HighestAlertPriority(leg.alerts);
 			rows.push_back({ "Leg " + std::to_string(leg.legIndex) + " (WP " + std::to_string(leg.legIndex) + " - WP "
 				+ std::to_string(leg.legIndex + 1) + "): " + summary.value_or("clear"), priority ? ColourOf(*priority) : clear });
+		}
+	}
+	if (route.size() >= 2 && !sources.empty())
+	{
+		// The Uncertainty selector, and what it did to the areas searched.
+		if (!uncertainty)
+		{
+			rows.push_back({ "Uncertainty: off (U turns it on)", ink });
+		}
+		else
+		{
+			const bool known = std::any_of(sources.begin(), sources.end(),
+				[](const s100::alert::AlertSource& source) { return !source.uncertainty.empty(); });
+			std::string text = known ? "Uncertainty: on" : "Uncertainty: on - the charts give no zone of confidence";
+			if (tracker && ahead.lookAheadUncertainty > 0.0)
+			{
+				char more[60];
+				std::snprintf(more, sizeof(more), ", ahead +%.0f m", ahead.lookAheadUncertainty);
+				text += more;
+			}
+			for (const auto& leg : (tracker ? ahead.check : check).legs)
+			{
+				double worst = 0.0;
+				for (const auto& stretch : leg.uncertainty)
+				{
+					worst = (std::max)(worst, stretch.metres);
+				}
+				if (worst > 0.0)
+				{
+					char more[60];
+					std::snprintf(more, sizeof(more), ", leg %zu +%.0f m", leg.legIndex, worst);
+					text += more;
+				}
+			}
+			rows.push_back({ text, { 0.55f, 0.0f, 0.55f, 1.0f } });
 		}
 	}
 	if (rows.empty())

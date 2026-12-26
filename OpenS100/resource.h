@@ -219,6 +219,7 @@
 #define IDC_CHECK_SHOW_DATASET_COVERAGE  1386
 #define IDC_CHECK_SHOW_BACKGROUND        1387
 #define IDC_EDIT_ROUTE_CHECK_DISTANCE    1388
+#define IDC_CHECK_ROUTE_UNCERTAINTY      1389
 
 // Next default values for new objects
 // 

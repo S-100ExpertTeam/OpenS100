@@ -33,6 +33,7 @@ bool ENCCommon::FULL_SECTORS = false;
 bool ENCCommon::SHOW_DATASET_COVERAGE = false;
 bool ENCCommon::SHOW_BACKGROUND = true;
 double ENCCommon::ROUTE_CHECK_DISTANCE = 0.5;	// unit : nautical mile
+bool ENCCommon::ROUTE_CHECK_UNCERTAINTY = false;	// the Uncertainty selector of S-98 11.9.10
 
 bool ENCCommon::Show_INFORM01 = true;
 
@@ -155,6 +156,11 @@ bool ENCCommon::Save(std::string filePath)
 
 	t = "ROUTE_CHECK_DISTANCE\t";
 	t.append(NumberToString(ENCCommon::ROUTE_CHECK_DISTANCE));
+	t.append("\n");
+	ofs.write(t.c_str(), t.size());
+
+	t = "ROUTE_CHECK_UNCERTAINTY\t";
+	ENCCommon::ROUTE_CHECK_UNCERTAINTY ? t.append(strTrue) : t.append(strFalse);
 	t.append("\n");
 	ofs.write(t.c_str(), t.size());
 
@@ -314,6 +320,21 @@ bool ENCCommon::Open(std::string filePath)
 					if (distance >= 0.01 && distance <= 10.0)
 					{
 						ENCCommon::ROUTE_CHECK_DISTANCE = distance;
+					}
+				}
+			}
+			else if (token.compare("ROUTE_CHECK_UNCERTAINTY") == 0)
+			{
+				if (tokenizer.hasMoreTokens())
+				{
+					token = tokenizer.nextToken();
+					if (token.compare(strTrue) == 0)
+					{
+						ENCCommon::ROUTE_CHECK_UNCERTAINTY = true;
+					}
+					else if (token.compare(strFalse) == 0)
+					{
+						ENCCommon::ROUTE_CHECK_UNCERTAINTY = false;
 					}
 				}
 			}

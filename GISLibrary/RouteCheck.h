@@ -30,14 +30,34 @@ namespace s100::route
 		// prohibited areas and the areas with special conditions (MSC.530(106) 11.3.7, 11.4.4).
 		// A route through a wide caution area is flagged where it crosses into or out of it.
 		std::set<std::string> boundaryAlerts{ "ProhAre" };
+		// The Uncertainty selector of S-98 11.9.10 (MSC.530(106) 11.3.8, 11.4.9): the areas
+		// searched are made wider by as much as the positions of the chart may be out
+		// (`AlertSource::uncertainty`). The extension changes where the area as it is without
+		// it crosses from one zone of confidence into another (11.9.10.3).
+		bool uncertainty = false;
+	};
+
+	// A stretch of a leg and how far the chart's positions may be out beside it.
+	struct LegUncertainty
+	{
+		// Nautical miles from the start of the leg.
+		double from = 0.0;
+		double to = 0.0;
+		// Metres the corridor is made wider by, either side; the worst across the corridor.
+		double metres = 0.0;
 	};
 
 	struct LegCheck
 	{
 		// Index of the waypoint the leg reaches.
 		std::size_t legIndex = 0;
-		// The corridor searched.
+		// The corridor of the leg. It is what was searched unless `extended` says otherwise.
 		std::vector<Position> area;
+		// With the Uncertainty selector on, and the charts saying anything: the stretches of
+		// the leg, in order, and the wider corridors searched in place of `area`, closed rings.
+		// Both are empty for a leg nothing is extended on.
+		std::vector<LegUncertainty> uncertainty;
+		std::vector<std::vector<Position>> extended;
 		// Most urgent first; range and bearing are from the start of the leg.
 		std::vector<alert::DetectedAlert> alerts;
 	};
@@ -66,6 +86,9 @@ namespace s100::route
 		RouteCheckResult check;
 		// The area searched in front of the ship, a closed ring.
 		std::vector<Position> lookAhead;
+		// Metres that area was made longer and, either side, wider by: the worst uncertainty of
+		// the charts in the area as it is without. Zero with the Uncertainty selector off.
+		double lookAheadUncertainty = 0.0;
 		// What lies in it, at the priorities of the route monitoring mode.
 		std::vector<alert::DetectedAlert> ahead;
 	};

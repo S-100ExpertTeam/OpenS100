@@ -264,6 +264,13 @@ void CConfigrationDlg::OnBnClickedApply()
 		mainTab.m_routeCheckDistance.SetWindowText(routeCheckDistanceText);
 	}
 
+	const bool routeUncertainty = mainTab.checkBoxRouteUncertainty.GetCheck() ? true : false;
+	if (ENCCommon::ROUTE_CHECK_UNCERTAINTY != routeUncertainty)
+	{
+		ENCCommon::ROUTE_CHECK_UNCERTAINTY = routeUncertainty;
+		bMapRefresh = true;
+	}
+
 	// S-102 / S-104: the depths are adjusted again and redrawn.
 	if (depthTab.Apply())
 	{

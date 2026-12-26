@@ -631,3 +631,104 @@ namespace s100::alert
 		return highest;
 	}
 }
+
+namespace s100::alert
+{
+	std::optional<double> ZoneOfConfidenceUncertainty(int category)
+	{
+		switch (category)
+		{
+		case 1: return 5.0;     // A1
+		case 2: return 20.0;    // A2
+		case 3: return 50.0;    // B
+		case 4:                 // C
+		case 5:                 // D
+		case 6: return 500.0;   // U
+		default: return std::nullopt;
+		}
+	}
+
+	UncertaintyLookup::UncertaintyLookup(std::span<const AlertSource> sources)
+	{
+		for (const AlertSource& source : sources)
+		{
+			int scale = 0;
+			for (const AlertCoverage& coverage : source.coverage)
+			{
+				if (coverage.scale > 0 && (scale == 0 || coverage.scale < scale))
+				{
+					scale = coverage.scale;
+				}
+			}
+			for (const UncertaintyArea& area : source.uncertainty)
+			{
+				if (area.area.exterior.size() < 4 || !(area.metres >= 0.0))
+				{
+					continue;
+				}
+				Entry entry;
+				entry.scale = scale;
+				entry.metres = area.metres;
+				entry.minLon = entry.maxLon = area.area.exterior.front().lon;
+				entry.minLat = entry.maxLat = area.area.exterior.front().lat;
+				for (const Position& position : area.area.exterior)
+				{
+					entry.minLon = std::min(entry.minLon, position.lon);
+					entry.maxLon = std::max(entry.maxLon, position.lon);
+					entry.minLat = std::min(entry.minLat, position.lat);
+					entry.maxLat = std::max(entry.maxLat, position.lat);
+					entry.exterior.push_back({ position.lon, position.lat });
+				}
+				for (const Path& interior : area.area.interiors)
+				{
+					std::vector<planar::Point> ring;
+					ring.reserve(interior.size());
+					for (const Position& position : interior)
+					{
+						ring.push_back({ position.lon, position.lat });
+					}
+					entry.interiors.push_back(std::move(ring));
+				}
+				entries.push_back(std::move(entry));
+			}
+		}
+	}
+
+	double UncertaintyLookup::At(Position position) const
+	{
+		const planar::Point point{ position.lon, position.lat };
+		// A dataset of a scale not known says only where no other does.
+		const auto rank = [](int scale) { return scale > 0 ? scale : (std::numeric_limits<int>::max)(); };
+		int best = 0;
+		double metres = 0.0;
+		bool found = false;
+		for (const Entry& entry : entries)
+		{
+			if (position.lon < entry.minLon || position.lon > entry.maxLon || position.lat < entry.minLat || position.lat > entry.maxLat)
+			{
+				continue;
+			}
+			if (found && rank(entry.scale) > best)
+			{
+				continue;
+			}
+			if (!planar::InRing(point, entry.exterior)
+				|| std::any_of(entry.interiors.begin(), entry.interiors.end(),
+					[&](const std::vector<planar::Point>& hole) { return planar::InRing(point, hole); }))
+			{
+				continue;
+			}
+			if (!found || rank(entry.scale) < best)
+			{
+				best = rank(entry.scale);
+				metres = entry.metres;
+				found = true;
+			}
+			else
+			{
+				metres = std::max(metres, entry.metres);
+			}
+		}
+		return metres;
+	}
+}

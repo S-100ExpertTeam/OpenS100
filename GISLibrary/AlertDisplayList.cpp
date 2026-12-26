@@ -358,3 +358,71 @@ namespace s100::alert
 		return coverages;
 	}
 }
+
+namespace s100::alert
+{
+	std::vector<UncertaintyArea> UncertaintyAreasOf(S100SpatialObject& dataset)
+	{
+		// Unassessed, as the category U.
+		const double unassessed = ZoneOfConfidenceUncertainty(6).value_or(500.0);
+		const auto number = [](const std::vector<std::string>& values) -> std::optional<double>
+		{
+			for (const std::string& value : values)
+			{
+				char* end = nullptr;
+				const double read = std::strtod(value.c_str(), &end);
+				if (end != value.c_str())
+				{
+					return read;
+				}
+			}
+			return std::nullopt;
+		};
+
+		std::vector<UncertaintyArea> areas;
+		const int count = dataset.GetFeatureCount();
+		for (int i = 0; i < count; ++i)
+		{
+			GF::FeatureType* feature = dataset.GetFeatureTypeByIndex(i);
+			if (!feature || dataset.GetFeatureTypeCodeByID(feature->GetID()) != L"QualityOfBathymetricData")
+			{
+				continue;
+			}
+			std::optional<double> metres;
+			const int zones = feature->getAttributeCount("zoneOfConfidence");
+			for (int zone = 1; zone <= zones; ++zone)
+			{
+				const std::string path = "zoneOfConfidence:" + std::to_string(zone);
+				std::optional<double> one;
+				if (feature->getComplexAttributeCount(path, "horizontalPositionUncertainty") > 0)
+				{
+					one = number(feature->getSimpleAttributeValues(path + ";horizontalPositionUncertainty:1", "uncertaintyFixed"));
+				}
+				if (!one || !(*one >= 0.0))
+				{
+					one.reset();
+					for (const char* code : { "categoryOfZoneOfConfidenceInData", "categoryOfZoneOfConfidence" })
+					{
+						if (const auto category = number(feature->getSimpleAttributeValues(path, code)))
+						{
+							one = ZoneOfConfidenceUncertainty(static_cast<int>(*category));
+							break;
+						}
+					}
+				}
+				const double value = one.value_or(unassessed);
+				metres = metres ? (std::max)(*metres, value) : value;
+			}
+			const auto geometry = GeometryOf(feature->GetGeometry());
+			if (!geometry || geometry->type != GeometryType::Surface)
+			{
+				continue;
+			}
+			for (const Patch& patch : geometry->patches)
+			{
+				areas.push_back({ metres.value_or(unassessed), patch });
+			}
+		}
+		return areas;
+	}
+}

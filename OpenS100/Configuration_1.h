@@ -44,6 +44,9 @@ public:
 	CButton checkBoxBackground;
 	// How far either side of a planned route its check looks (ENCCommon::ROUTE_CHECK_DISTANCE).
 	CEdit m_routeCheckDistance;
+	// The Uncertainty selector: the areas checked are made wider by as much as the positions
+	// of the chart may be out (ENCCommon::ROUTE_CHECK_UNCERTAINTY).
+	CButton checkBoxRouteUncertainty;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

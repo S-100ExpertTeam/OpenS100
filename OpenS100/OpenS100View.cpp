@@ -1496,6 +1496,14 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 		}
 		Invalidate(FALSE);
 		break;
+	case 'U':
+		// U turns the Uncertainty selector of the route check on and off.
+		if (routePlan.HasRoute())
+		{
+			ENCCommon::ROUTE_CHECK_UNCERTAINTY = !ENCCommon::ROUTE_CHECK_UNCERTAINTY;
+			Invalidate(FALSE);
+		}
+		break;
 	case 'M':
 		// M sails the route with a simulated own ship and monitors it; M again stops.
 		if (routePlan.ToggleMonitoring(*theApp.gisLib))

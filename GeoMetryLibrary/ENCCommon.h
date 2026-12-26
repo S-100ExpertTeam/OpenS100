@@ -20,6 +20,7 @@ public:
 	// How far either side of a planned route its check looks, in nautical miles: the
 	// user-specified distance of S-98 11.9.6, and the cross-track limit of the route's legs.
 	static double ROUTE_CHECK_DISTANCE;
+	static bool ROUTE_CHECK_UNCERTAINTY;
 
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;

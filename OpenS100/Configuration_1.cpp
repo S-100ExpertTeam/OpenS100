@@ -68,6 +68,7 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK_SHOW_DATASET_COVERAGE, checkBoxDatasetCoverage);
 	DDX_Control(pDX, IDC_CHECK_SHOW_BACKGROUND, checkBoxBackground);
 	DDX_Control(pDX, IDC_EDIT_ROUTE_CHECK_DISTANCE, m_routeCheckDistance);
+	DDX_Control(pDX, IDC_CHECK_ROUTE_UNCERTAINTY, checkBoxRouteUncertainty);
 }
 
 
@@ -108,6 +109,7 @@ BOOL CConfiguration_1::OnInitDialog()
 	CString routeCheckDistance;
 	routeCheckDistance.Format(L"%g", ENCCommon::ROUTE_CHECK_DISTANCE);
 	m_routeCheckDistance.SetWindowText(routeCheckDistance);
+	checkBoxRouteUncertainty.SetCheck(ENCCommon::ROUTE_CHECK_UNCERTAINTY);
 
 	UpdateData(FALSE);
 
