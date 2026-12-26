@@ -60,6 +60,8 @@ public:
 	~RoutePlanTool();
 
 	[[nodiscard]] bool HasRoute() const;
+	// The route there is, or null.
+	[[nodiscard]] const s100::route::Route* CurrentRoute() const;
 	[[nodiscard]] bool Laying() const;
 	[[nodiscard]] const s100::route::RouteCheckResult& Check() const { return check; }
 

@@ -122,6 +122,9 @@
     <ClInclude Include="ProtectedDataDlg.h">
       <Filter>Dialog</Filter>
     </ClInclude>
+    <ClInclude Include="UpdateStatusReportDlg.h">
+      <Filter>Dialog</Filter>
+    </ClInclude>
     <ClInclude Include="LegacyDatasetManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -209,6 +212,9 @@
       <Filter>Dialog</Filter>
     </ClCompile>
     <ClCompile Include="ProtectedDataDlg.cpp">
+      <Filter>Dialog</Filter>
+    </ClCompile>
+    <ClCompile Include="UpdateStatusReportDlg.cpp">
       <Filter>Dialog</Filter>
     </ClCompile>
     <ClCompile Include="LegacyDatasetManager.cpp">

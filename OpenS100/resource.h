@@ -199,6 +199,7 @@
 #define ID_FILE_LOADPROTECTED           32781
 #define ID_FILE_SHOWONCHART             32782
 #define IDD_DIALOG_CONFIG_DEPTH         372
+#define IDD_DIALOG_UPDATE_STATUS        373
 #define IDC_DEPTH_ESC                   1020
 #define IDC_DEPTH_UNCERTAINTY           1021
 #define IDC_DEPTH_WLA_METHOD            1022
@@ -222,12 +223,14 @@
 #define IDC_CHECK_ROUTE_UNCERTAINTY      1389
 #define IDC_EDIT_VIEWING_DATE_FROM      1390
 #define IDC_EDIT_VIEWING_DATE_TO        1391
+#define IDC_EDIT_UPDATE_STATUS          1392
+#define IDC_BUTTON_SAVE_REPORT          1393
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        373
+#define _APS_NEXT_RESOURCE_VALUE        374
 #define _APS_NEXT_COMMAND_VALUE         32783
 #define _APS_NEXT_CONTROL_VALUE         1036
 #define _APS_NEXT_SYMED_VALUE           316

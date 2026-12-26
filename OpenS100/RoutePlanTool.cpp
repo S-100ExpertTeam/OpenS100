@@ -129,6 +129,11 @@ bool RoutePlanTool::HasRoute() const
 	return session && !session->CurrentRoute().empty();
 }
 
+const s100::route::Route* RoutePlanTool::CurrentRoute() const
+{
+	return HasRoute() ? &session->CurrentRoute() : nullptr;
+}
+
 bool RoutePlanTool::Laying() const
 {
 	return session && session->Mode() == RouteEditMode::Append;

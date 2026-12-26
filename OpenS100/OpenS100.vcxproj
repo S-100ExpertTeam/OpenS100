@@ -319,6 +319,7 @@
     <ClInclude Include="CDlg_Portrayal.h" />
     <ClInclude Include="DatasetManagerUi.h" />
     <ClInclude Include="ProtectedDataDlg.h" />
+    <ClInclude Include="UpdateStatusReportDlg.h" />
     <ClInclude Include="LegacyDatasetManager.h" />
     <ClInclude Include="DATASET_SUPPORTdlg.h" />
     <ClInclude Include="DialogDatasetManager.h" />
@@ -358,6 +359,7 @@
     <ClCompile Include="CDlg_Portrayal.cpp" />
     <ClCompile Include="DatasetManagerUi.cpp" />
     <ClCompile Include="ProtectedDataDlg.cpp" />
+    <ClCompile Include="UpdateStatusReportDlg.cpp" />
     <ClCompile Include="LegacyDatasetManager.cpp" />
     <ClCompile Include="DATASET_SUPPORTdlg.cpp" />
     <ClCompile Include="DialogDatasetManager.cpp" />

@@ -78,6 +78,8 @@
 #include "../GISLibrary/ColorPalette.h"
 #include "../GISLibrary/ViewingDate.h"
 #include "../GISLibrary/Chart1.h"
+#include "../GISLibrary/SystemDatabaseSession.h"
+#include "UpdateStatusReportDlg.h"
 #include "../GISLibrary/AlertDisplayList.h"
 
 
@@ -1425,6 +1427,49 @@ namespace
 	}
 }
 
+void COpenS100View::UpdateStatusReportMenu()
+{
+	if (!theApp.systemDatabase)
+	{
+		AfxMessageBox(L"The System Database is not open: there is nothing to report.");
+		return;
+	}
+	const s100::route::Route* route = routePlan.CurrentRoute();
+	const UINT alongRoute = (route && route->size() >= 2) ? 0 : MF_GRAYED;
+	CMenu menu;
+	menu.CreatePopupMenu();
+	menu.AppendMenu(MF_STRING, 1, L"ENC Update Status Report: System Database");
+	menu.AppendMenu(MF_STRING | alongRoute, 2, L"ENC Update Status Report: along the route");
+	menu.AppendMenu(MF_SEPARATOR);
+	menu.AppendMenu(MF_STRING, 3, L"ENP Update Status Report: System Database");
+	menu.AppendMenu(MF_STRING | alongRoute, 4, L"ENP Update Status Report: along the route");
+
+	CPoint at;
+	::GetCursorPos(&at);
+	CRect window;
+	GetWindowRect(&window);
+	if (!window.PtInRect(at))
+	{
+		at = window.TopLeft() + CSize(40, 40);
+	}
+	const UINT chosen = static_cast<UINT>(menu.TrackPopupMenu(TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, at.x, at.y, this));
+	if (chosen < 1 || chosen > 4)
+	{
+		return;
+	}
+	const auto kind = chosen <= 2 ? s100::sdb::UpdateReportKind::Enc : s100::sdb::UpdateReportKind::Enp;
+	try
+	{
+		CWaitCursor wait;
+		ShowUpdateStatusReport(this, theApp.systemDatabase->database(), kind, chosen % 2 == 0 ? route : nullptr,
+			ENCCommon::ROUTE_CHECK_DISTANCE);
+	}
+	catch (const std::exception& error)
+	{
+		AfxMessageBox(CString(L"The report could not be made: ") + CString(CA2W(error.what(), CP_UTF8)));
+	}
+}
+
 void COpenS100View::Chart1Menu()
 {
 	const auto pages = Chart1Pages();
@@ -1750,6 +1795,10 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 	case '1':
 		// 1 lists the pages of ECDIS Chart 1 and the colour test diagram.
 		Chart1Menu();
+		break;
+	case 'S':
+		// S lists the Update Status Reports.
+		UpdateStatusReportMenu();
 		break;
 	case 'B':
 		// B shows the black-adjust symbol and takes it off.

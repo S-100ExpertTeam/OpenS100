@@ -267,6 +267,7 @@
     <ClCompile Include="Importer.cpp" />
     <ClCompile Include="ProtectedImport.cpp" />
     <ClCompile Include="Records.cpp" />
+    <ClCompile Include="UpdateStatusReport.cpp" />
     <ClCompile Include="ResourceStore.cpp" />
     <ClCompile Include="Schema.cpp" />
     <ClCompile Include="Sha256.cpp" />
@@ -289,6 +290,7 @@
     <ClInclude Include="LruCache.h" />
     <ClInclude Include="ProtectedImport.h" />
     <ClInclude Include="Records.h" />
+    <ClInclude Include="UpdateStatusReport.h" />
     <ClInclude Include="ResourceStore.h" />
     <ClInclude Include="Schema.h" />
     <ClInclude Include="Sha256.h" />

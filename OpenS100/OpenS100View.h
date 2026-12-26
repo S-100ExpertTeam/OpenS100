@@ -194,6 +194,9 @@ public:
 	void Chart1Menu();
 	void OpenChart1Page(const std::wstring& path);
 	void CloseChart1();
+	// The ECDIS Update Status Reports (S-98 Appendix C): S lists them, of the charts or of the
+	// publications, of the whole System Database or of the datasets along the route.
+	void UpdateStatusReportMenu();
 	// The black-adjust symbol (18.6.4): B shows it and takes it off.
 	bool blackAdjustOn = false;
 	void ClearPickReport();
