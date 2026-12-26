@@ -76,6 +76,7 @@
 #include "../GISLibrary/CatalogManager.h"
 #include "../GISLibrary/ChartFurniture.h"
 #include "../GISLibrary/ColorPalette.h"
+#include "../GISLibrary/ViewingDate.h"
 
 
 using namespace LatLonUtility;
@@ -1459,6 +1460,9 @@ void COpenS100View::DrawChartFurniture(HDC& _hdc)
 	{
 		GISLibrary::DrawScaleBar(*renderer, *scaler, style);
 		GISLibrary::DrawNorthArrow(*renderer, *scaler, style);
+		// While the chart is not that of today, it says so (S-98 11.7.2).
+		GISLibrary::DrawViewingDateIndication(*renderer, *scaler,
+			GISLibrary::ViewingDateIndication(GISLibrary::CurrentViewingDates(), GISLibrary::TodayDate()));
 	}
 	frame.End(&SharedDeviceContextTarget(_hdc));
 }

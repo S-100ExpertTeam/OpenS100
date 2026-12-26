@@ -69,6 +69,8 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK_SHOW_BACKGROUND, checkBoxBackground);
 	DDX_Control(pDX, IDC_EDIT_ROUTE_CHECK_DISTANCE, m_routeCheckDistance);
 	DDX_Control(pDX, IDC_CHECK_ROUTE_UNCERTAINTY, checkBoxRouteUncertainty);
+	DDX_Control(pDX, IDC_EDIT_VIEWING_DATE_FROM, m_viewingDateFrom);
+	DDX_Control(pDX, IDC_EDIT_VIEWING_DATE_TO, m_viewingDateTo);
 }
 
 
@@ -110,6 +112,17 @@ BOOL CConfiguration_1::OnInitDialog()
 	routeCheckDistance.Format(L"%g", ENCCommon::ROUTE_CHECK_DISTANCE);
 	m_routeCheckDistance.SetWindowText(routeCheckDistance);
 	checkBoxRouteUncertainty.SetCheck(ENCCommon::ROUTE_CHECK_UNCERTAINTY);
+	CString viewingDate;
+	if (ENCCommon::VIEWING_DATE_FROM > 0)
+	{
+		viewingDate.Format(L"%08d", ENCCommon::VIEWING_DATE_FROM);
+		m_viewingDateFrom.SetWindowText(viewingDate);
+	}
+	if (ENCCommon::VIEWING_DATE_TO > 0)
+	{
+		viewingDate.Format(L"%08d", ENCCommon::VIEWING_DATE_TO);
+		m_viewingDateTo.SetWindowText(viewingDate);
+	}
 
 	UpdateData(FALSE);
 

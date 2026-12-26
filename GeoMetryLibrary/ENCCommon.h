@@ -22,6 +22,12 @@ public:
 	static double ROUTE_CHECK_DISTANCE;
 	static bool ROUTE_CHECK_UNCERTAINTY;
 
+	// The date, or the first and the last date, the chart is looked at for (S-98 11.7), as
+	// 20130102 for 2 January 2013: date-dependent features are shown as they are in force
+	// then. 0 is today. Not kept in the settings file: a view starts with today's chart.
+	static int VIEWING_DATE_FROM;
+	static int VIEWING_DATE_TO;
+
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;
 

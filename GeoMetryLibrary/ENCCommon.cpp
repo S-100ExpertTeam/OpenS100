@@ -34,6 +34,8 @@ bool ENCCommon::SHOW_DATASET_COVERAGE = false;
 bool ENCCommon::SHOW_BACKGROUND = true;
 double ENCCommon::ROUTE_CHECK_DISTANCE = 0.5;	// unit : nautical mile
 bool ENCCommon::ROUTE_CHECK_UNCERTAINTY = false;	// the Uncertainty selector of S-98 11.9.10
+int ENCCommon::VIEWING_DATE_FROM = 0;	// today
+int ENCCommon::VIEWING_DATE_TO = 0;
 
 bool ENCCommon::Show_INFORM01 = true;
 

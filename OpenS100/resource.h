@@ -220,6 +220,8 @@
 #define IDC_CHECK_SHOW_BACKGROUND        1387
 #define IDC_EDIT_ROUTE_CHECK_DISTANCE    1388
 #define IDC_CHECK_ROUTE_UNCERTAINTY      1389
+#define IDC_EDIT_VIEWING_DATE_FROM      1390
+#define IDC_EDIT_VIEWING_DATE_TO        1391
 
 // Next default values for new objects
 // 

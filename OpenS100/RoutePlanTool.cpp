@@ -16,6 +16,7 @@
 #include "../GISLibrary/S100SpatialObject.h"
 #include "../GISLibrary/ShipLayer.h"
 #include "../GISLibrary/SkiaViewFrame.h"
+#include "../GISLibrary/ViewingDate.h"
 #include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
@@ -243,6 +244,9 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 	};
 	std::vector<Cell> cells;
 	std::vector<std::pair<const void*, std::size_t>> now;
+	// The flagged geometry is that in force on the viewing dates: other dates, other geometry.
+	const GISLibrary::ViewingDates dates = GISLibrary::CurrentViewingDates();
+	now.emplace_back(nullptr, static_cast<std::size_t>(dates.from) * 100000000u + static_cast<std::size_t>(dates.to));
 	const auto take = [&](Layer* layer)
 	{
 		auto* chart = dynamic_cast<S100Layer*>(layer);

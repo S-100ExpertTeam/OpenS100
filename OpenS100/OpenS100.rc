@@ -432,6 +432,11 @@ BEGIN
     LTEXT           "either side of a planned route (0.01 to 10)",IDC_STATIC,20,197,165,8
     CONTROL         "Uncertainty: widen by the chart's accuracy",IDC_CHECK_ROUTE_UNCERTAINTY,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,20,211,165,10
+    GROUPBOX        "Viewing date (YYYYMMDD; empty is today)",IDC_STATIC,10,229,179,29
+    LTEXT           "From:",IDC_STATIC,20,243,20,8
+    EDITTEXT        IDC_EDIT_VIEWING_DATE_FROM,42,240,50,14,ES_AUTOHSCROLL
+    LTEXT           "to:",IDC_STATIC,98,243,12,8
+    EDITTEXT        IDC_EDIT_VIEWING_DATE_TO,112,240,50,14,ES_AUTOHSCROLL
 END
 
 IDD_DIALOG_CONFIG_4 DIALOGEX 0, 0, 493, 287

@@ -47,6 +47,10 @@ public:
 	// The Uncertainty selector: the areas checked are made wider by as much as the positions
 	// of the chart may be out (ENCCommon::ROUTE_CHECK_UNCERTAINTY).
 	CButton checkBoxRouteUncertainty;
+	// The date or the range of dates the chart is looked at for (ENCCommon::VIEWING_DATE_FROM,
+	// VIEWING_DATE_TO); empty is today.
+	CEdit m_viewingDateFrom;
+	CEdit m_viewingDateTo;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

@@ -14,7 +14,9 @@ class S100SpatialObject;
 namespace s100::alert
 {
 	// The flagged geometry of one dataset. `catalogue` may be null and must outlive the source.
-	// The list does not change once built, so this is asked once per portrayal of a dataset.
+	// The list does not change once built, so this is asked once per portrayal of a dataset -
+	// and again when the viewing dates change (ViewingDate.h): what is not in force on them is
+	// left out.
 	[[nodiscard]] AlertSource AlertSourceOf(SENC_DisplayList& displayList, std::string id, std::string name,
 		const AlertCatalogue* catalogue);
 

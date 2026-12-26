@@ -15,6 +15,7 @@
 #include "../FeatureCatalog/FeatureCatalogue.h"
 
 #include <fstream>
+#include "../GISLibrary/ViewingDate.h"
 
 IMPLEMENT_DYNAMIC(CConfigrationDlg, CDialogEx)
 
@@ -269,6 +270,42 @@ void CConfigrationDlg::OnBnClickedApply()
 	{
 		ENCCommon::ROUTE_CHECK_UNCERTAINTY = routeUncertainty;
 		bMapRefresh = true;
+	}
+
+	// The dates the chart is looked at for: empty is today, anything else has to be a date.
+	{
+		const auto read = [](CEdit& edit, int& date) {
+			CString text;
+			edit.GetWindowText(text);
+			text.Trim();
+			if (text.IsEmpty())
+			{
+				date = 0;
+				return true;
+			}
+			const auto parsed = GISLibrary::ParseViewingDate(std::string(CT2A(text)));
+			if (!parsed)
+			{
+				return false;
+			}
+			date = *parsed;
+			return true;
+		};
+		int from = 0;
+		int to = 0;
+		if (read(mainTab.m_viewingDateFrom, from) && read(mainTab.m_viewingDateTo, to))
+		{
+			if (from != ENCCommon::VIEWING_DATE_FROM || to != ENCCommon::VIEWING_DATE_TO)
+			{
+				ENCCommon::VIEWING_DATE_FROM = from;
+				ENCCommon::VIEWING_DATE_TO = to;
+				bMapRefresh = true;
+			}
+		}
+		else
+		{
+			AfxMessageBox(L"A viewing date is written YYYYMMDD, as 20130102. The viewing dates were not changed.");
+		}
 	}
 
 	// S-102 / S-104: the depths are adjusted again and redrawn.

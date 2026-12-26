@@ -135,6 +135,12 @@ void PCOutputSchemaManager::GetSENCFromS100Common(S100_Instruction* tp, SENC_Ins
 	si->scaleMinimum = tp->GetScaleMinimum();
 	si->scaleMaximum = tp->GetScaleMaximum();
 
+	// When what the rule draws is in force (date-dependent features).
+	for (const S100_TM_Period& period : tp->getTimeValid())
+	{
+		si->addTimeValid(period);
+	}
+
 	// The alert the rule flagged what it draws with.
 	if (tp->hasAlertReference())
 	{

@@ -11,6 +11,7 @@
 #include "SMultiPoint.h"
 #include "SPoint.h"
 #include "SSurface.h"
+#include "ViewingDate.h"
 
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 
@@ -227,11 +228,18 @@ namespace s100::alert
 		std::set<std::tuple<std::string, std::string, std::string>> taken;
 		// The candidate of a feature and an alert, by its place in the source.
 		std::map<std::pair<std::string, std::string>, std::size_t> candidates;
+		// What is not in force on the dates the view looks at is not on the chart, and is no
+		// danger to a route planned for those dates (S-98 11.7.1).
+		const GISLibrary::ViewingDates dates = GISLibrary::CurrentViewingDates();
 
 		for (const auto& entry : displayList.displayInstructions)
 		{
 			SENC_Instruction* instruction = entry.second;
 			if (!instruction || !instruction->alertReference || !instruction->fr)
+			{
+				continue;
+			}
+			if (!instruction->timeValid.empty() && !GISLibrary::ValidWithin(instruction->timeValid, dates))
 			{
 				continue;
 			}

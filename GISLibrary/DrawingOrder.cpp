@@ -11,6 +11,7 @@
 #include "SENC_LineInstruction.h"
 #include "SENC_SpatialReference.h"
 #include "SGeometry.h"
+#include "ViewingDate.h"
 #include "SSurface.h"
 
 #include <list>
@@ -102,6 +103,8 @@ namespace s100::render
 		DrawingSet& drawingSet, std::set<int>& priorities)
 	{
 		std::vector<SENC_Instruction*> found;
+		// What is not in force on the dates the view looks at is left out (S-98 11.7).
+		const GISLibrary::ViewingDates dates = GISLibrary::CurrentViewingDates();
 		for (int priority = 0; priority < priorityCount; priority++)
 		{
 			bool any = false;
@@ -116,6 +119,10 @@ namespace s100::render
 				for (SENC_Instruction* instruction : found)
 				{
 					if (shown && !shown(instruction->code))
+					{
+						continue;
+					}
+					if (!instruction->timeValid.empty() && !GISLibrary::ValidWithin(instruction->timeValid, dates))
 					{
 						continue;
 					}

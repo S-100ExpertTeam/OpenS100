@@ -426,6 +426,12 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 	// The alert in force: every instruction made from here on is flagged with it, until the
 	// next AlertReference. One without arguments ends it (S-100 Part 9a, 9a-11.2.9).
 	std::optional<S100_AlertReference> alertReference;
+	// The periods of validity in force: every instruction made from here on has them, until
+	// ClearTime (S-100 Part 9a: Date sets the period, TimeValid adds it). Dates only; the rules
+	// of S-101 give no times of day.
+	std::optional<S100_TM_Instant> dateBegin;
+	std::optional<S100_TM_Instant> dateEnd;
+	std::vector<S100_TM_Period> timeValid;
 	auto& madeInstructions = pcm->displayList->GetInstructionList();
 	std::size_t flaggedCount = madeInstructions.size();
 
@@ -839,9 +845,24 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 			}
 			else if (di_splited[0].compare("Date") == 0)
 			{
+				dateBegin.reset();
+				dateEnd.reset();
 				if (splitedSize > 1)
 				{
 					stateCommands.date.parse(cp[1]);
+					// "begin", "begin,end" or ",end".
+					const std::string& period = cp[1];
+					const auto comma = period.find(',');
+					const std::string begin = period.substr(0, comma);
+					const std::string end = comma == std::string::npos ? std::string() : period.substr(comma + 1);
+					if (!begin.empty())
+					{
+						dateBegin = begin;
+					}
+					if (!end.empty())
+					{
+						dateEnd = end;
+					}
 				}
 			}
 			else if (di_splited[0].compare("Time") == 0)
@@ -860,13 +881,19 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 			}
 			else if (di_splited[0].compare("TimeValid") == 0)
 			{
+				S100_TM_Period period;
 				if (splitedSize > 1)
 				{
 					stateCommands.timeValid.parse(cp[1]);
+					period.closure = Part9a::Command::GetIntervalTypeFromString(cp[1]);
 				}
+				period.begin = dateBegin;
+				period.end = dateEnd;
+				timeValid.push_back(std::move(period));
 			}
 			else if (di_splited[0].compare("ClearTime") == 0)
 			{
+				timeValid.clear();
 				if (splitedSize > 1)
 				{
 					stateCommands.clearTime.parse(cp[1]);
@@ -1407,12 +1434,19 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 		// What this command drew is flagged with the alert in force.
 		if (madeInstructions.size() > flaggedCount)
 		{
-			if (alertReference)
+			if (alertReference || !timeValid.empty())
 			{
 				auto made = madeInstructions.rbegin();
 				for (std::size_t count = madeInstructions.size() - flaggedCount; count > 0; count--, ++made)
 				{
-					(*made)->setAlertReference(*alertReference);
+					if (alertReference)
+					{
+						(*made)->setAlertReference(*alertReference);
+					}
+					for (const S100_TM_Period& period : timeValid)
+					{
+						(*made)->addTimeValid(period);
+					}
 				}
 			}
 			flaggedCount = madeInstructions.size();
