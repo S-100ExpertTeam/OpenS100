@@ -247,6 +247,83 @@ namespace GISLibrary
 		});
 	}
 
+	std::vector<Layer*> DatasetLayerSet::hold(std::span<const DatasetId> datasets)
+	{
+		std::vector<Layer*> layers;
+		std::unordered_map<DatasetId, std::unique_ptr<Layer>> kept;
+		for (const DatasetId dataset : datasets)
+		{
+			if (const auto shown = shown_.find(dataset); shown != shown_.end())
+			{
+				layers.push_back(shown->second);
+				continue;
+			}
+			if (auto* cached = cache_.find(dataset))
+			{
+				layers.push_back(cached->get());
+				continue;
+			}
+			if (kept.contains(dataset))
+			{
+				continue;   // named twice
+			}
+			std::unique_ptr<Layer> layer;
+			if (const auto held = held_.find(dataset); held != held_.end())
+			{
+				layer = std::move(held->second);
+			}
+			else if (!failed_.contains(dataset))
+			{
+				layer = opener_ ? opener_(dataset) : nullptr;
+				++opened_;
+				if (!layer)
+				{
+					failed_.insert(dataset);
+				}
+			}
+			if (layer)
+			{
+				layers.push_back(layer.get());
+				kept.emplace(dataset, std::move(layer));
+			}
+		}
+		held_ = std::move(kept);
+		return layers;
+	}
+
+	std::vector<DatasetLayerSet::DatasetId> DatasetsWithin(std::span<const s100::sdb::SelectableCoverage> coverages,
+		std::span<const s100::sdb::BoundingBox> ground, std::size_t most, std::size_t& leftOut)
+	{
+		// The best (smallest denominator) scale of each dataset that meets the ground.
+		std::vector<std::pair<int, DatasetLayerSet::DatasetId>> found;
+		for (const auto& coverage : coverages)
+		{
+			const bool meets = std::ranges::any_of(ground,
+				[&coverage](const s100::sdb::BoundingBox& box) { return s100::sdb::boundsMeet(coverage.bounds, box); });
+			if (!meets)
+			{
+				continue;
+			}
+			const auto same = std::ranges::find(found, coverage.dataset, [](const auto& entry) { return entry.second; });
+			if (same == found.end())
+			{
+				found.emplace_back(coverage.optimumDisplayScale, coverage.dataset);
+			}
+			else
+			{
+				same->first = (std::min)(same->first, coverage.optimumDisplayScale);
+			}
+		}
+		std::ranges::stable_sort(found, {}, [](const auto& entry) { return entry.first; });
+		leftOut = found.size() > most ? found.size() - most : 0;
+		std::vector<DatasetLayerSet::DatasetId> datasets;
+		for (std::size_t i = 0; i < found.size() && i < most; ++i)
+		{
+			datasets.push_back(found[i].second);
+		}
+		return datasets;
+	}
+
 	void DatasetLayerSet::clear()
 	{
 		// The worker may be opening a dataset for this set, through the drawer: nothing of the set
@@ -261,6 +338,7 @@ namespace GISLibrary
 		}
 		shown_.clear();
 		cache_.clear();
+		held_.clear();
 		failed_.clear();
 	}
 
@@ -269,6 +347,7 @@ namespace GISLibrary
 		// What the worker is opening was portrayed with the settings before: asked for again.
 		forgetRequests();
 		cache_.clear();
+		held_.clear();
 	}
 
 	void DatasetLayerSet::forgetFailures()

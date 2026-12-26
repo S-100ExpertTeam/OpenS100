@@ -234,6 +234,17 @@ std::vector<std::shared_ptr<InventoryItem>> S100ExchangeCatalogue::ItemsOf(std::
     return items;
 }
 
+GISLibrary::LayerContainer::LayersBeyondView S100ExchangeCatalogue::LayersWithin(std::span<const s100::sdb::BoundingBox> ground, std::size_t most)
+{
+    LayersBeyondView result;
+    if (m_layers)
+    {
+        const auto datasets = GISLibrary::DatasetsWithin(m_selector.coverages(), ground, most, result.leftOut);
+        result.layers = m_layers->hold(datasets);
+    }
+    return result;
+}
+
 void S100ExchangeCatalogue::DrawFiles(Scaler* scaler, std::vector<std::shared_ptr<InventoryItem>>& item)
 {
     item.clear();

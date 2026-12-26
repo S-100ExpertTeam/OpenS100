@@ -66,6 +66,7 @@ namespace GISLibrary
 		LayerManager* GetInnerLayers() override { return drawer_.get(); }
 		void DropCachedLayers() override { layers_->dropCache(); }
 		bool ReloadLayers() override { Reload(); return true; }
+		LayersBeyondView LayersWithin(std::span<const s100::sdb::BoundingBox> ground, std::size_t limit) override;
 
 		[[nodiscard]] const DatasetLayerSet& GetLayerSet() const noexcept { return *layers_; }
 		[[nodiscard]] const s100::sdb::DatasetSelector& GetSelector() const noexcept { return selector_; }

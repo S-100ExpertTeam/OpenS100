@@ -26,6 +26,11 @@
 // confidence of the QualityOfBathymetricData under them. The wider corridors are drawn dashed
 // and the box says by how much.
 //
+// A chart that opens its cells as the view needs them (the System Database, an exchange set) is
+// asked for the cells along the whole route, so the legs off the screen are checked too, and
+// against the largest scale there is rather than the one the view happens to show. The box says
+// how many cells were opened for it.
+//
 // The view turns its mouse, key and timer messages into the calls here and draws with Draw.
 
 #include "../GISLibrary/AlertCatalogue.h"
@@ -107,6 +112,11 @@ private:
 	PortrayalCatalogue* portrayal = nullptr;
 	GISLibrary::RouteCheckStyle style;
 	std::string styleOf;   // the palette `style` was read for
+
+	// Cells checked that the view does not show, and those along the route left unopened
+	// because there were too many.
+	std::size_t beyondView = 0;
+	std::size_t leftOut = 0;
 
 	// The distance either side of the route that its legs have now, in nautical miles.
 	double distance = 0.5;

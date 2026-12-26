@@ -20,6 +20,7 @@
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <functional>
@@ -63,6 +64,12 @@ namespace
 	// How many times faster than the clock the simulated ship sails.
 	constexpr double kSimulationRate = 60.0;
 	const s100::route::ShipHandling kHandling;
+
+	// The most cells a chart is asked to give along a route: each one not on the screen is read
+	// and portrayed for it.
+	constexpr std::size_t kCellsAlongRoute = 24;
+	// Nautical miles: the most the Uncertainty selector widens a corridor (500 m).
+	constexpr double kRoomForUncertainty = 0.3;
 
 	// Minutes and seconds, or hours and minutes for a long time.
 	std::string Duration(double seconds)
@@ -167,6 +174,8 @@ void RoutePlanTool::DragEnd(CGISLibraryApp& gis, CPoint point)
 	if (session)
 	{
 		session->DragEnd(PointerAt(gis, point));
+		// The route may reach other cells now.
+		ChartsMayHaveChanged(gis);
 	}
 }
 
@@ -185,6 +194,7 @@ bool RoutePlanTool::Click(CGISLibraryApp& gis, CPoint point)
 		return false;
 	}
 	session->Click(PointerAt(gis, point));
+	ChartsMayHaveChanged(gis);
 	return session->Mode() == RouteEditMode::Append || session->SelectedIndex().has_value();
 }
 
@@ -233,6 +243,43 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 	};
 	std::vector<Cell> cells;
 	std::vector<std::pair<const void*, std::size_t>> now;
+	const auto take = [&](Layer* layer)
+	{
+		auto* chart = dynamic_cast<S100Layer*>(layer);
+		auto* dataset = chart ? dynamic_cast<S100SpatialObject*>(chart->m_spatialObject) : nullptr;
+		if (!dataset || !dataset->pcManager || !dataset->pcManager->displayListSENC)
+		{
+			return false;
+		}
+		const void* list = dataset->pcManager->displayListSENC;
+		if (std::any_of(now.begin(), now.end(), [list](const auto& entry) { return entry.first == list; }))
+		{
+			return false;
+		}
+		cells.push_back({ chart, dataset, dataset->pcManager->displayListSENC });
+		now.emplace_back(list, cells.size());
+		return true;
+	};
+	// Where the route goes: the box of each leg with its corridor, and room for the Uncertainty
+	// selector to widen it.
+	std::vector<s100::sdb::BoundingBox> ground;
+	if (session)
+	{
+		const auto& route = session->CurrentRoute();
+		for (std::size_t i = 1; i < route.size(); ++i)
+		{
+			const auto& from = route[i - 1].position;
+			const auto& to = route[i].position;
+			const double miles = (std::max)({ route[i].xtlPort, route[i].xtlStarboard, distance }) + kRoomForUncertainty;
+			const double north = miles / 60.0;
+			const double steepest = (std::min)(89.0, (std::max)(std::abs(from.lat), std::abs(to.lat)));
+			const double east = north / std::cos(steepest * 3.14159265358979323846 / 180.0);
+			ground.push_back({ (std::min)(from.lon, to.lon) - east, (std::min)(from.lat, to.lat) - north,
+				(std::max)(from.lon, to.lon) + east, (std::max)(from.lat, to.lat) + north });
+		}
+	}
+	std::size_t beyond = 0;
+	std::size_t unopened = 0;
 	// The cells opened one by one, and those a chart (of the System Database, of an exchange set)
 	// shows now.
 	const std::function<void(LayerManager*)> collect = [&](LayerManager* manager)
@@ -250,19 +297,21 @@ void RoutePlanTool::ChartsMayHaveChanged(CGISLibraryApp& gis)
 			if (auto* container = !layer->IsS100Layer() ? dynamic_cast<GISLibrary::LayerContainer*>(layer->m_spatialObject) : nullptr)
 			{
 				collect(container->GetInnerLayers());
+				// And the cells along the route that it does not show now.
+				const auto more = container->LayersWithin(ground, kCellsAlongRoute);
+				for (Layer* inner : more.layers)
+				{
+					beyond += take(inner) ? 1 : 0;
+				}
+				unopened += more.leftOut;
 				continue;
 			}
-			auto* chart = dynamic_cast<S100Layer*>(layer);
-			auto* dataset = chart ? dynamic_cast<S100SpatialObject*>(chart->m_spatialObject) : nullptr;
-			if (!dataset || !dataset->pcManager || !dataset->pcManager->displayListSENC)
-			{
-				continue;
-			}
-			cells.push_back({ chart, dataset, dataset->pcManager->displayListSENC });
-			now.emplace_back(dataset->pcManager->displayListSENC, cells.size());
+			(void)take(layer);
 		}
 	};
 	collect(gis.GetLayerManager());
+	beyondView = beyond;
+	leftOut = unopened;
 	if (now == sourcesOf)
 	{
 		return;
@@ -719,6 +768,15 @@ void RoutePlanTool::DrawBox(s100::render::IRenderer& renderer, const CRect& view
 			rows.push_back({ "Leg " + std::to_string(leg.legIndex) + " (WP " + std::to_string(leg.legIndex) + " - WP "
 				+ std::to_string(leg.legIndex + 1) + "): " + summary.value_or("clear"), priority ? ColourOf(*priority) : clear });
 		}
+	}
+	if (route.size() >= 2 && (beyondView > 0 || leftOut > 0))
+	{
+		std::string text = "Charts beyond the view: " + std::to_string(beyondView) + " checked";
+		if (leftOut > 0)
+		{
+			text += ", " + std::to_string(leftOut) + " not opened (too many along the route)";
+		}
+		rows.push_back({ text, leftOut > 0 ? ColourOf(s100::alert::AlertPriority::Caution) : ink });
 	}
 	if (route.size() >= 2 && !sources.empty())
 	{

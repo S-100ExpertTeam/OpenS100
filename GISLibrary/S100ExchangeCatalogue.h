@@ -65,6 +65,7 @@ public:
 	LayerManager* GetInnerLayers() override { return m_pLayerManager; }
 	void DropCachedLayers() override { if (m_layers) m_layers->dropCache(); }
 	bool ReloadLayers() override { return false; }
+	LayersBeyondView LayersWithin(std::span<const s100::sdb::BoundingBox> ground, std::size_t limit) override;
 
 	// The layers of the selected datasets and the cache of deselected ones; null before Open.
 	[[nodiscard]] const GISLibrary::DatasetLayerSet* GetLayerSet() const noexcept { return m_layers.get(); }

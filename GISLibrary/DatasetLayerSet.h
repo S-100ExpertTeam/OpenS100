@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../SystemDatabase/DatasetSelection.h"
 #include "../SystemDatabase/LruCache.h"
 #include "../SystemDatabase/Records.h"
 
@@ -11,6 +12,7 @@
 #include <span>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 class Layer;
 class LayerManager;
@@ -65,13 +67,20 @@ namespace GISLibrary
 		// forgetFailures().
 		void show(std::span<const DatasetId> datasets);
 
+		// The layers of these datasets for something other than drawing (a route checked beyond
+		// the view), in the order given and without those that cannot be opened. The layer shown
+		// or cached is given where there is one; the rest are opened here, never by the worker,
+		// and held until a later call leaves them out. The layers stay the set's.
+		[[nodiscard]] std::vector<Layer*> hold(std::span<const DatasetId> datasets);
+		[[nodiscard]] std::size_t heldCount() const noexcept { return held_.size(); }
+
 		// Datasets of the last selection the worker has not delivered yet.
 		[[nodiscard]] std::size_t pendingCount() const;
 
 		// Drops every layer, shown and cached (the installed datasets changed).
 		void clear();
-		// Drops the cached layers only (portrayal settings changed; shown layers are rebuilt by
-		// the drawer).
+		// Drops the cached and the held layers only (portrayal settings changed; shown layers are
+		// rebuilt by the drawer).
 		void dropCache();
 		// Lets datasets that failed to open be tried again (new catalogues were installed).
 		void forgetFailures();
@@ -115,7 +124,13 @@ namespace GISLibrary
 		Cost cost_;
 		std::unordered_map<DatasetId, Layer*> shown_;   // owned by the drawer's layer list
 		s100::sdb::LruCache<DatasetId, std::unique_ptr<Layer>> cache_;
+		std::unordered_map<DatasetId, std::unique_ptr<Layer>> held_;   // opened by hold()
 		std::unordered_set<DatasetId> failed_;
 		std::size_t opened_ = 0;
 	};
+
+	// The datasets with a coverage that meets one of the extents, each once, the larger scale
+	// first, and no more than `limit` of them; `leftOut` is how many more there were.
+	[[nodiscard]] std::vector<DatasetLayerSet::DatasetId> DatasetsWithin(std::span<const s100::sdb::SelectableCoverage> coverages,
+		std::span<const s100::sdb::BoundingBox> ground, std::size_t limit, std::size_t& leftOut);
 }

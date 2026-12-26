@@ -159,6 +159,84 @@ TEST_F(DatasetLayerSetTest, DoesNotRetryADatasetThatFailedToOpenUntilAsked)
 	EXPECT_EQ(opens[99], 2);
 }
 
+TEST_F(DatasetLayerSetTest, HoldsDatasetsThatAreNotShownWithoutDrawingThem)
+{
+	GISLibrary::DatasetLayerSet set(drawer, opener);
+	set.show(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 1 });
+
+	// 1 is shown, 2 and 3 are opened for the asking, 99 cannot be.
+	const auto layers = set.hold(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 1, 2, 99, 3 });
+	ASSERT_EQ(layers.size(), 3u);
+	EXPECT_EQ(static_cast<const CountedLayer*>(layers[0])->dataset, 1);
+	EXPECT_EQ(static_cast<const CountedLayer*>(layers[1])->dataset, 2);
+	EXPECT_EQ(static_cast<const CountedLayer*>(layers[2])->dataset, 3);
+	EXPECT_EQ(layers[0], set.layerOf(1));
+	EXPECT_EQ(drawOrder(), (std::vector<int>{ 1 }));
+	EXPECT_EQ(set.heldCount(), 2u);
+	EXPECT_EQ(opens[1], 1);
+
+	// Asked again: nothing is opened anew, the same layers are given.
+	const auto again = set.hold(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 1, 2, 99, 3 });
+	EXPECT_EQ(again, layers);
+	EXPECT_EQ(opens[2], 1);
+	EXPECT_EQ(opens[99], 1);
+
+	// What is no longer asked for goes.
+	(void)set.hold(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 3 });
+	EXPECT_EQ(set.heldCount(), 1u);
+	EXPECT_EQ(liveLayers, 2);
+	(void)set.hold({});
+	EXPECT_EQ(liveLayers, 1);
+}
+
+TEST_F(DatasetLayerSetTest, HoldingGivesTheCachedLayerRatherThanOpeningAnother)
+{
+	GISLibrary::DatasetLayerSet set(drawer, opener);
+	set.show(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 1 });
+	const Layer* shown = set.layerOf(1);
+	set.show(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 2 });   // 1 leaves the view for the cache
+
+	const auto layers = set.hold(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 1 });
+	ASSERT_EQ(layers.size(), 1u);
+	EXPECT_EQ(layers[0], shown);
+	EXPECT_EQ(opens[1], 1);
+	EXPECT_EQ(set.heldCount(), 0u);
+
+	// Settings that change the portrayal drop what is held with what is cached.
+	(void)set.hold(std::vector<GISLibrary::DatasetLayerSet::DatasetId>{ 3 });
+	set.dropCache();
+	EXPECT_EQ(set.heldCount(), 0u);
+	EXPECT_EQ(liveLayers, 1);
+}
+
+TEST(DatasetsWithin, TakesTheDatasetsThatMeetTheGroundTheLargerScaleFirst)
+{
+	const auto coverage = [](s100::sdb::RecordId dataset, int scale, double west, double south, double east, double north) {
+		s100::sdb::SelectableCoverage made;
+		made.dataset = dataset;
+		made.optimumDisplayScale = scale;
+		made.bounds = { west, south, east, north };
+		return made;
+	};
+	const std::vector<s100::sdb::SelectableCoverage> coverages = {
+		coverage(1, 350000, 120.0, 30.0, 130.0, 40.0),   // overview
+		coverage(2, 22000, 126.0, 34.0, 126.5, 34.5),    // harbour on the route
+		coverage(3, 22000, 128.0, 38.0, 128.5, 38.5),    // harbour away from it
+		coverage(4, 90000, 125.0, 33.0, 127.0, 35.0),    // coastal, two coverages
+		coverage(4, 45000, 126.0, 34.0, 127.0, 35.0),
+	};
+	const std::vector<s100::sdb::BoundingBox> ground = { { 126.1, 34.1, 126.2, 34.2 }, { 126.2, 34.2, 126.9, 34.3 } };
+
+	std::size_t leftOut = 0;
+	EXPECT_EQ(GISLibrary::DatasetsWithin(coverages, ground, 10, leftOut), (std::vector<s100::sdb::RecordId>{ 2, 4, 1 }));
+	EXPECT_EQ(leftOut, 0u);
+
+	EXPECT_EQ(GISLibrary::DatasetsWithin(coverages, ground, 2, leftOut), (std::vector<s100::sdb::RecordId>{ 2, 4 }));
+	EXPECT_EQ(leftOut, 1u);
+
+	EXPECT_TRUE(GISLibrary::DatasetsWithin(coverages, {}, 10, leftOut).empty());
+}
+
 TEST_F(DatasetLayerSetTest, ClearingAndDestroyingDeleteEveryLayer)
 {
 	{

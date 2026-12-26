@@ -312,6 +312,14 @@ namespace GISLibrary
 		}
 	}
 
+	LayerContainer::LayersBeyondView SystemDatabaseChart::LayersWithin(std::span<const s100::sdb::BoundingBox> ground, std::size_t most)
+	{
+		LayersBeyondView result;
+		const auto datasets = DatasetsWithin(selector_.coverages(), ground, most, result.leftOut);
+		result.layers = layers_->hold(datasets);
+		return result;
+	}
+
 	void SystemDatabaseChart::Reload()
 	{
 		layers_->clear();
