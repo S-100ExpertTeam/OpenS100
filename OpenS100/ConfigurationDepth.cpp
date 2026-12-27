@@ -69,6 +69,9 @@ void CConfigurationDepth::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_DEPTH_ESC, m_esc);
 	DDX_Control(pDX, IDC_DEPTH_UNCERTAINTY, m_uncertainty);
 	DDX_Control(pDX, IDC_DEPTH_IGNORE_DATUM, m_ignoreDatum);
+	DDX_Control(pDX, IDC_DEPTH_SUN, m_sun);
+	DDX_Control(pDX, IDC_DEPTH_SUN_AZIMUTH, m_sunAzimuth);
+	DDX_Control(pDX, IDC_DEPTH_SUN_ELEVATION, m_sunElevation);
 	DDX_Control(pDX, IDC_DEPTH_WLA_METHOD, m_method);
 	DDX_Control(pDX, IDC_DEPTH_WLA_DATE, m_atDate);
 	DDX_Control(pDX, IDC_DEPTH_WLA_TIME, m_atTime);
@@ -97,6 +100,12 @@ BOOL CConfigurationDepth::OnInitDialog()
 	m_esc.SetCheck(settings.enhancedSafetyContour ? BST_CHECKED : BST_UNCHECKED);
 	m_uncertainty.SetCheck(settings.adjustment.uncertainty ? BST_CHECKED : BST_UNCHECKED);
 	m_ignoreDatum.SetCheck(settings.adjustment.ignoreIncompatibleDatums ? BST_CHECKED : BST_UNCHECKED);
+	m_sun.SetCheck(settings.sunIllumination ? BST_CHECKED : BST_UNCHECKED);
+	CString degrees;
+	degrees.Format(L"%g", settings.sun.azimuth);
+	m_sunAzimuth.SetWindowText(degrees);
+	degrees.Format(L"%g", settings.sun.elevation);
+	m_sunElevation.SetWindowText(degrees);
 
 	const WlaMethod& wla = settings.adjustment.wla;
 	m_method.SetCurSel(wla.kind == WlaMethod::Kind::Instant ? MethodInstant : wla.kind == WlaMethod::Kind::Period ? MethodPeriod : MethodOff);
@@ -205,6 +214,23 @@ bool CConfigurationDepth::Apply()
 	settings.enhancedSafetyContour = m_esc.GetCheck() == BST_CHECKED;
 	settings.adjustment.uncertainty = m_uncertainty.GetCheck() == BST_CHECKED;
 	settings.adjustment.ignoreIncompatibleDatums = m_ignoreDatum.GetCheck() == BST_CHECKED;
+	settings.sunIllumination = m_sun.GetCheck() == BST_CHECKED;
+	{
+		// An azimuth is from 0 to 360 and an elevation from 5 to 90; anything else is not taken.
+		CString text;
+		m_sunAzimuth.GetWindowText(text);
+		const double azimuth = _wtof(text);
+		m_sunElevation.GetWindowText(text);
+		const double elevation = _wtof(text);
+		if (azimuth >= 0 && azimuth <= 360 && elevation >= 5 && elevation <= 90)
+		{
+			settings.sun = { azimuth, elevation };
+		}
+		else
+		{
+			AfxMessageBox(L"The sun's azimuth is from 0 to 360 degrees and its elevation from 5 to 90. They were not changed.");
+		}
+	}
 	switch (m_method.GetCurSel())
 	{
 	case MethodInstant:
@@ -220,6 +246,7 @@ bool CConfigurationDepth::Apply()
 	const auto& a = before.adjustment;
 	const auto& b = settings.adjustment;
 	const bool changed = before.enhancedSafetyContour != settings.enhancedSafetyContour || a.uncertainty != b.uncertainty
+		|| before.sunIllumination != settings.sunIllumination || !(before.sun == settings.sun)
 		|| a.ignoreIncompatibleDatums != b.ignoreIncompatibleDatums || a.wla.kind != b.wla.kind || a.wla.time != b.wla.time
 		|| a.wla.start != b.wla.start || a.wla.end != b.wla.end;
 	if (changed)

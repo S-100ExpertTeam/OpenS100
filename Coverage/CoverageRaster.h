@@ -75,8 +75,10 @@ namespace s100::coverage
         // A geographic grid gives an image as wide as the grid, its rows resampled to the
         // projection (north first; on Geographic, one image row per grid row); a grid on UTM is
         // warped into the projection at about its cell size.
+        // `shade`, when it has a number for each node, is the brightness of the nodes (sunShade):
+        // the red, green and blue of a node are multiplied by it.
         CoverageRaster(const RegularGrid& grid, std::span<const float> values, double fillValue, const CellColor& colorOf,
-            RasterProjection projection = RasterProjection::WebMercator);
+            RasterProjection projection = RasterProjection::WebMercator, std::span<const float> shade = {});
 
         [[nodiscard]] int width() const noexcept { return width_; }
         [[nodiscard]] int height() const noexcept { return height_; }

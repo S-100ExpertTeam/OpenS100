@@ -40,6 +40,10 @@ private:
 	CButton m_esc;
 	CButton m_uncertainty;
 	CButton m_ignoreDatum;
+	// Sun illumination of the depths (S-98 D-1.1) and where the sun is, in degrees.
+	CButton m_sun;
+	CEdit m_sunAzimuth;
+	CEdit m_sunElevation;
 	CComboBox m_method;
 	CDateTimeCtrl m_atDate, m_atTime;
 	CDateTimeCtrl m_fromDate, m_fromTime;

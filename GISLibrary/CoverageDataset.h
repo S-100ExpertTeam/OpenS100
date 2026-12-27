@@ -9,6 +9,7 @@
 #include "../Coverage/CoverageInstructions.h"
 #include "../Coverage/CoverageModel.h"
 #include "../Coverage/CoverageRaster.h"
+#include "../Coverage/SunIllumination.h"
 #include "../Coverage/DepthLines.h"
 #include "../Coverage/WaterLevelAdjustment.h"
 
@@ -78,8 +79,15 @@ namespace GISLibrary
 		{
 			bool enhancedSafetyContour = true;
 			s100::coverage::DepthAdjustmentSettings adjustment;
+			// Sun illumination of the depths (D-1.1): whether the mariner has it on, and where
+			// the sun is for everything drawn. It is not applied in Base or Standard Display.
+			bool sunIllumination = false;
+			s100::coverage::SunPosition sun;
 		};
 		[[nodiscard]] static const DepthSettings& GetDepthSettings() noexcept;
+		// Whether the depths are drawn lit by the sun now: selected, and the display is not Base
+		// or Standard.
+		[[nodiscard]] static bool SunIlluminationActive() noexcept;
 		// Every S-102 dataset is adjusted again (and redrawn) the next time it is drawn.
 		static void SetDepthSettings(const DepthSettings& settings);
 

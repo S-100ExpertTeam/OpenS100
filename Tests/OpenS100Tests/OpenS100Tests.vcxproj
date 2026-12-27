@@ -85,6 +85,7 @@
     <ClCompile Include="CoverageGridTest.cpp" />
     <ClCompile Include="CoverageHdf5Test.cpp" />
     <ClCompile Include="CoverageRasterTest.cpp" />
+    <ClCompile Include="CoverageSunIlluminationTest.cpp" />
     <ClCompile Include="CoverageWlaTest.cpp" />
     <ClCompile Include="DatasetCacheTest.cpp" />
     <ClCompile Include="DataProtectionTest.cpp" />

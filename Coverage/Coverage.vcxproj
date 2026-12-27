@@ -263,6 +263,7 @@
     <ClCompile Include="CoverageRaster.cpp" />
     <ClCompile Include="CoverageTime.cpp" />
     <ClCompile Include="DepthLines.cpp" />
+    <ClCompile Include="SunIllumination.cpp" />
     <ClCompile Include="Hdf5Coverage.cpp" />
     <ClCompile Include="RegularGrid.cpp" />
     <ClCompile Include="Utm.cpp" />
@@ -276,6 +277,7 @@
     <ClInclude Include="CoverageRaster.h" />
     <ClInclude Include="CoverageTime.h" />
     <ClInclude Include="DepthLines.h" />
+    <ClInclude Include="SunIllumination.h" />
     <ClInclude Include="Geo.h" />
     <ClInclude Include="Hdf5Coverage.h" />
     <ClInclude Include="RegularGrid.h" />

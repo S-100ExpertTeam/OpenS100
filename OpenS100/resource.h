@@ -227,6 +227,9 @@
 #define IDC_BUTTON_SAVE_REPORT          1393
 #define IDC_EDIT_VESSEL_NAME            1394
 #define IDC_EDIT_VESSEL_IDENTIFIER      1395
+#define IDC_DEPTH_SUN                   1396
+#define IDC_DEPTH_SUN_AZIMUTH           1397
+#define IDC_DEPTH_SUN_ELEVATION         1398
 
 // Next default values for new objects
 // 

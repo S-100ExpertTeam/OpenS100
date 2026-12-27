@@ -86,7 +86,7 @@ namespace s100::coverage
     }
 
     CoverageRaster::CoverageRaster(const RegularGrid& grid, std::span<const float> values, double fillValue, const CellColor& colorOf,
-        RasterProjection projection)
+        RasterProjection projection, std::span<const float> shade)
         : grid_(grid), projection_(projection)
     {
         // Latitude to the chart's northing, and back.
@@ -96,6 +96,7 @@ namespace s100::coverage
 
         const std::size_t count = grid.nodeCount();
         std::vector<std::uint32_t> cells(count, 0);
+        const bool shaded = shade.size() >= count;
         for (std::size_t i = 0; i < count && i < values.size(); ++i)
         {
             const float value = values[i];
@@ -103,8 +104,15 @@ namespace s100::coverage
             {
                 continue;
             }
-            if (const auto color = colorOf(value))
+            if (auto color = colorOf(value))
             {
+                if (shaded)
+                {
+                    const double brightness = shade[i];
+                    color->r = channel(color->r * brightness);
+                    color->g = channel(color->g * brightness);
+                    color->b = channel(color->b * brightness);
+                }
                 cells[i] = pack(*color);
             }
         }

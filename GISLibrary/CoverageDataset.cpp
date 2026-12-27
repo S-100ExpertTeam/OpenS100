@@ -533,6 +533,11 @@ namespace GISLibrary
 		return settings();
 	}
 
+	bool CoverageDataset::SunIlluminationActive() noexcept
+	{
+		return settings().sunIllumination && ENCCommon::DISPLAY_MODE == GeoMetryLibrary::DisplayModeTable::all;
+	}
+
 	void CoverageDataset::SetDepthSettings(const DepthSettings& value)
 	{
 		if (settings().enhancedSafetyContour != value.enhancedSafetyContour)
@@ -986,8 +991,11 @@ namespace GISLibrary
 			{
 				continue;   // digits alone, written below over the fills
 			}
-			const std::string key = std::format("{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
-				static_cast<int>(GetMapProjection()));
+			// The sun lights depths: the grids of S-102.
+			const bool sunlit = SunIlluminationActive() && isProduct(source, "S-102");
+			const auto& sun = settings().sun;
+			const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
+				static_cast<int>(GetMapProjection()), sunlit, sun.azimuth, sun.elevation);
 			Image& image = images_[fill.featureId];
 			if (image.key != key || !image.raster)
 			{
@@ -1002,8 +1010,10 @@ namespace GISLibrary
 				// Rows evenly spaced in latitude, one for each row of a geographic grid, so that no
 				// cell moves off its place: on Mercator the image is drawn in bands of rows
 				// (drawRowBands), and about a pole it is resampled when its bitmap is made.
+				const double fillValue = feature->components[*component].fillValue;
+				const std::vector<float> shade = sunlit ? s100::coverage::sunShade(feature->grid, *values, fillValue, sun) : std::vector<float>();
 				image.raster = std::make_unique<s100::coverage::CoverageRaster>(feature->grid, *values,
-					feature->components[*component].fillValue, colorOf, s100::coverage::RasterProjection::Geographic);
+					fillValue, colorOf, s100::coverage::RasterProjection::Geographic, shade);
 				image.key = key;
 			}
 			const auto& raster = *image.raster;

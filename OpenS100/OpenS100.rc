@@ -471,6 +471,12 @@ BEGIN
     GROUPBOX        "S-102 depths (S-98 Appendix D)",IDC_STATIC,10,8,470,50
     CONTROL         "Enhanced safety contour (D-1.4)",IDC_DEPTH_ESC,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,20,22,200,10
     CONTROL         "Subtract vertical uncertainty (D-1.5)",IDC_DEPTH_UNCERTAINTY,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,20,38,200,10
+    CONTROL         "Sun illumination (D-1.1; not in Base or Standard display)",IDC_DEPTH_SUN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,250,22,225,10
+    LTEXT           "Sun azimuth:",IDC_STATIC,250,40,44,8
+    EDITTEXT        IDC_DEPTH_SUN_AZIMUTH,296,37,30,14,ES_AUTOHSCROLL
+    LTEXT           "elevation:",IDC_STATIC,334,40,34,8
+    EDITTEXT        IDC_DEPTH_SUN_ELEVATION,370,37,30,14,ES_AUTOHSCROLL
+    LTEXT           "degrees",IDC_STATIC,404,40,30,8
     GROUPBOX        "Water level adjustment by S-104 (D-2), times in UTC",IDC_STATIC,10,66,470,118
     LTEXT           "Method",IDC_STATIC,20,82,60,8
     COMBOBOX        IDC_DEPTH_WLA_METHOD,90,80,120,60,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
