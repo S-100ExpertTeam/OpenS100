@@ -8,6 +8,7 @@
 
 namespace s100::sdb
 {
+	class ResourceStore;
 	class SystemDatabase;
 }
 
@@ -28,5 +29,6 @@ private:
 
 // Makes the report of a kind and shows it: of the whole database, or with a route of the
 // datasets whose coverage the route meets within `corridorMiles` either side.
-void ShowUpdateStatusReport(CWnd* parent, const s100::sdb::SystemDatabase& database, s100::sdb::UpdateReportKind kind,
+void ShowUpdateStatusReport(CWnd* parent, const s100::sdb::SystemDatabase& database, const s100::sdb::ResourceStore& store,
+	s100::sdb::UpdateReportKind kind,
 	const s100::route::Route* route, double corridorMiles);

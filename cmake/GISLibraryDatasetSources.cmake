@@ -52,7 +52,7 @@ set(OPENS100_GISLIBRARY_DISPLAY_CLIENT_SOURCES
 
 # Needs the System Database module (opens100::sdb).
 set(OPENS100_GISLIBRARY_SDB_SOURCES
-    CatalogManager SdbReaders SystemDatabaseChart SystemDatabaseSession)
+    CatalogManager S128Catalogue SdbReaders SystemDatabaseChart SystemDatabaseSession)
 
 # Base64 through OpenSSL; nothing in the dataset set calls it.
 set(OPENS100_GISLIBRARY_OTHER_SOURCES

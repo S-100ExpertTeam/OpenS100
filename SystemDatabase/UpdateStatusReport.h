@@ -47,6 +47,8 @@ namespace s100::sdb
         int edition = 0;
         int updateNumber = 0;
         bool withdrawn = false;
+        // The issue date of the S-128 dataset that says so; empty: that of the reference.
+        std::string referenceDate;
     };
 
     // The services put together: the latest date of their S-128 datasets, and their datasets.
@@ -55,6 +57,11 @@ namespace s100::sdb
         std::string issueDate;
         std::vector<ServiceDataset> datasets;
     };
+
+    // S-128 datasets put together: of a dataset several speak of, what the latest says; the
+    // date is the latest of them all. A dataset keeps the date of the one that speaks of it,
+    // so that a later S-128 of one product does not make the others look newer than they are.
+    [[nodiscard]] UpdateReference CombineUpdateReferences(std::span<const UpdateReference> references);
 
     struct UpdateReportRoute
     {

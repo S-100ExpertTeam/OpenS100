@@ -633,6 +633,7 @@
     <ClCompile Include="ChartFurniture.cpp" />
     <ClCompile Include="ChartLegend.cpp" />
     <ClCompile Include="Chart1.cpp" />
+    <ClCompile Include="S128Catalogue.cpp" />
     <ClCompile Include="ViewingDate.cpp" />
     <ClCompile Include="FeatureHighlight.cpp" />
     <ClCompile Include="FeaturePick.cpp" />
@@ -1057,6 +1058,7 @@
     <ClInclude Include="ChartFurniture.h" />
     <ClInclude Include="ChartLegend.h" />
     <ClInclude Include="Chart1.h" />
+    <ClInclude Include="S128Catalogue.h" />
     <ClInclude Include="ViewingDate.h" />
     <ClInclude Include="FeatureHighlight.h" />
     <ClInclude Include="FeaturePick.h" />

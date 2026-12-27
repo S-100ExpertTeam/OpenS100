@@ -170,7 +170,7 @@ namespace s100::sdb
             return UpdateStatus::Withdrawn;
         }
         // A reference of more than four weeks ago says nothing of today.
-        const auto age = DaysBetween(reference.issueDate, request.reportDate);
+        const auto age = DaysBetween(said->referenceDate.empty() ? reference.issueDate : said->referenceDate, request.reportDate);
         if (!age || *age > 28)
         {
             return UpdateStatus::NotUpToDate;
@@ -181,6 +181,41 @@ namespace s100::sdb
             return edition > said->edition ? UpdateStatus::UpToDate : UpdateStatus::NotUpToDate;
         }
         return dataset.updateNumber >= said->updateNumber ? UpdateStatus::UpToDate : UpdateStatus::NotUpToDate;
+    }
+
+    UpdateReference CombineUpdateReferences(std::span<const UpdateReference> references)
+    {
+        const auto later = [](std::string_view date, std::string_view than) {
+            const auto days = DaysBetween(than, date);
+            return days ? *days > 0 : than.empty() && !date.empty();
+        };
+        UpdateReference combined;
+        for (const UpdateReference& reference : references)
+        {
+            if (later(reference.issueDate, combined.issueDate))
+            {
+                combined.issueDate = reference.issueDate;
+            }
+            for (ServiceDataset dataset : reference.datasets)
+            {
+                if (dataset.referenceDate.empty())
+                {
+                    dataset.referenceDate = reference.issueDate;
+                }
+                const auto known = std::find_if(combined.datasets.begin(), combined.datasets.end(), [&](const ServiceDataset& entry) {
+                    return entry.name == dataset.name && NumberOf(entry.product) == NumberOf(dataset.product);
+                });
+                if (known == combined.datasets.end())
+                {
+                    combined.datasets.push_back(std::move(dataset));
+                }
+                else if (later(dataset.referenceDate, known->referenceDate))
+                {
+                    *known = std::move(dataset);
+                }
+            }
+        }
+        return combined;
     }
 
     UpdateStatusReport MakeUpdateStatusReport(std::span<const DatasetRecord> datasets, const UpdateReportRequest& request)

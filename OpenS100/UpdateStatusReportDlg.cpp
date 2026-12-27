@@ -2,6 +2,7 @@
 #include "UpdateStatusReportDlg.h"
 
 #include "resource.h"
+#include "../GISLibrary/S128Catalogue.h"
 #include "../GISLibrary/ViewingDate.h"
 #include "../SystemDatabase/SystemDatabase.h"
 
@@ -72,13 +73,16 @@ void UpdateStatusReportDlg::OnSave()
 	}
 }
 
-void ShowUpdateStatusReport(CWnd* parent, const s100::sdb::SystemDatabase& database, s100::sdb::UpdateReportKind kind,
+void ShowUpdateStatusReport(CWnd* parent, const s100::sdb::SystemDatabase& database, const s100::sdb::ResourceStore& store,
+	s100::sdb::UpdateReportKind kind,
 	const s100::route::Route* route, double corridorMiles)
 {
 	using namespace s100::sdb;
 	UpdateReportRequest request;
 	request.kind = kind;
 	request.reportDate = DateText(GISLibrary::TodayDate());
+	// What the data servers have issued: the S-128 datasets installed.
+	request.reference = GISLibrary::InstalledUpdateReference(database, store);
 
 	if (route && route->size() >= 2)
 	{

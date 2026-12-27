@@ -1461,7 +1461,7 @@ void COpenS100View::UpdateStatusReportMenu()
 	try
 	{
 		CWaitCursor wait;
-		ShowUpdateStatusReport(this, theApp.systemDatabase->database(), kind, chosen % 2 == 0 ? route : nullptr,
+		ShowUpdateStatusReport(this, theApp.systemDatabase->database(), theApp.systemDatabase->store(), kind, chosen % 2 == 0 ? route : nullptr,
 			ENCCommon::ROUTE_CHECK_DISTANCE);
 	}
 	catch (const std::exception& error)
