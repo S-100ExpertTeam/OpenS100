@@ -308,6 +308,18 @@ void CConfigrationDlg::OnBnClickedApply()
 		}
 	}
 
+	// The vessel of the update status reports.
+	{
+		const auto read = [](CEdit& edit) {
+			CString text;
+			edit.GetWindowText(text);
+			text.Trim();
+			return std::string(CW2A(text, CP_UTF8));
+		};
+		ENCCommon::VESSEL_NAME = read(mainTab.m_vesselName);
+		ENCCommon::VESSEL_IDENTIFIER = read(mainTab.m_vesselIdentifier);
+	}
+
 	// S-102 / S-104: the depths are adjusted again and redrawn.
 	if (depthTab.Apply())
 	{

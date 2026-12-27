@@ -2,6 +2,7 @@
 #include "UpdateStatusReportDlg.h"
 
 #include "resource.h"
+#include "../GeoMetryLibrary/ENCCommon.h"
 #include "../GISLibrary/S128Catalogue.h"
 #include "../GISLibrary/ViewingDate.h"
 #include "../SystemDatabase/SystemDatabase.h"
@@ -81,6 +82,8 @@ void ShowUpdateStatusReport(CWnd* parent, const s100::sdb::SystemDatabase& datab
 	UpdateReportRequest request;
 	request.kind = kind;
 	request.reportDate = DateText(GISLibrary::TodayDate());
+	request.vesselName = ENCCommon::VESSEL_NAME;
+	request.identifier = ENCCommon::VESSEL_IDENTIFIER;
 	// What the data servers have issued: the S-128 datasets installed.
 	request.reference = GISLibrary::InstalledUpdateReference(database, store);
 

@@ -51,6 +51,9 @@ public:
 	// VIEWING_DATE_TO); empty is today.
 	CEdit m_viewingDateFrom;
 	CEdit m_viewingDateTo;
+	// The vessel of the update status reports (ENCCommon::VESSEL_NAME, VESSEL_IDENTIFIER).
+	CEdit m_vesselName;
+	CEdit m_vesselIdentifier;
 
 public:
 	void SetFontList(std::vector<CString> fontList);

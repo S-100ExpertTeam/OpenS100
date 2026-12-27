@@ -733,3 +733,31 @@ TEST(ChartProjection, AProjectionMadeWithMoreThanItsKindIsKept)
 	SetMapProjection(MapProjection::Mercator);
 	EXPECT_EQ(GetMapProjection(), MapProjection::Mercator);
 }
+
+// The vessel of the update status reports is kept with the settings; a name has spaces.
+TEST(Settings, TheVesselIsKeptWithTheSettings)
+{
+	struct VesselScope
+	{
+		~VesselScope() { ENCCommon::VESSEL_NAME.clear(); ENCCommon::VESSEL_IDENTIFIER.clear(); }
+	} scope;
+
+	const auto path = std::filesystem::temp_directory_path() / "OpenS100Tests" / "settings_vessel.txt";
+	std::filesystem::create_directories(path.parent_path());
+
+	ENCCommon::VESSEL_NAME = "MV Sea Explorer";
+	ENCCommon::VESSEL_IDENTIFIER = "IMO 9074729";
+	ASSERT_TRUE(ENCCommon::Save(path.wstring()));
+	ENCCommon::VESSEL_NAME = "other";
+	ENCCommon::VESSEL_IDENTIFIER.clear();
+	ASSERT_TRUE(ENCCommon::Open(path.wstring()));
+	EXPECT_EQ(ENCCommon::VESSEL_NAME, "MV Sea Explorer");
+	EXPECT_EQ(ENCCommon::VESSEL_IDENTIFIER, "IMO 9074729");
+
+	// Nothing set is nothing read.
+	ENCCommon::VESSEL_NAME.clear();
+	ASSERT_TRUE(ENCCommon::Save(path.wstring()));
+	ENCCommon::VESSEL_NAME = "other";
+	ASSERT_TRUE(ENCCommon::Open(path.wstring()));
+	EXPECT_EQ(ENCCommon::VESSEL_NAME, "");
+}

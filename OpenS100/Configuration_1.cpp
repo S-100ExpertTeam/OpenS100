@@ -71,6 +71,8 @@ void CConfiguration_1::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK_ROUTE_UNCERTAINTY, checkBoxRouteUncertainty);
 	DDX_Control(pDX, IDC_EDIT_VIEWING_DATE_FROM, m_viewingDateFrom);
 	DDX_Control(pDX, IDC_EDIT_VIEWING_DATE_TO, m_viewingDateTo);
+	DDX_Control(pDX, IDC_EDIT_VESSEL_NAME, m_vesselName);
+	DDX_Control(pDX, IDC_EDIT_VESSEL_IDENTIFIER, m_vesselIdentifier);
 }
 
 
@@ -123,6 +125,8 @@ BOOL CConfiguration_1::OnInitDialog()
 		viewingDate.Format(L"%08d", ENCCommon::VIEWING_DATE_TO);
 		m_viewingDateTo.SetWindowText(viewingDate);
 	}
+	m_vesselName.SetWindowText(CString(CA2W(ENCCommon::VESSEL_NAME.c_str(), CP_UTF8)));
+	m_vesselIdentifier.SetWindowText(CString(CA2W(ENCCommon::VESSEL_IDENTIFIER.c_str(), CP_UTF8)));
 
 	UpdateData(FALSE);
 

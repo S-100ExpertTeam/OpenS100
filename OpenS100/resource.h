@@ -225,6 +225,8 @@
 #define IDC_EDIT_VIEWING_DATE_TO        1391
 #define IDC_EDIT_UPDATE_STATUS          1392
 #define IDC_BUTTON_SAVE_REPORT          1393
+#define IDC_EDIT_VESSEL_NAME            1394
+#define IDC_EDIT_VESSEL_IDENTIFIER      1395
 
 // Next default values for new objects
 // 

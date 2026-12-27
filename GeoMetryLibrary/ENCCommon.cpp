@@ -36,6 +36,8 @@ double ENCCommon::ROUTE_CHECK_DISTANCE = 0.5;	// unit : nautical mile
 bool ENCCommon::ROUTE_CHECK_UNCERTAINTY = false;	// the Uncertainty selector of S-98 11.9.10
 int ENCCommon::VIEWING_DATE_FROM = 0;	// today
 int ENCCommon::VIEWING_DATE_TO = 0;
+std::string ENCCommon::VESSEL_NAME;
+std::string ENCCommon::VESSEL_IDENTIFIER;
 
 bool ENCCommon::Show_INFORM01 = true;
 
@@ -159,6 +161,13 @@ bool ENCCommon::Save(std::string filePath)
 	t = "ROUTE_CHECK_DISTANCE\t";
 	t.append(NumberToString(ENCCommon::ROUTE_CHECK_DISTANCE));
 	t.append("\n");
+	ofs.write(t.c_str(), t.size());
+
+	// A name is written as it is, to the end of the line.
+	t = "VESSEL_NAME\t" + ENCCommon::VESSEL_NAME + "\n";
+	ofs.write(t.c_str(), t.size());
+
+	t = "VESSEL_IDENTIFIER\t" + ENCCommon::VESSEL_IDENTIFIER + "\n";
 	ofs.write(t.c_str(), t.size());
 
 	t = "ROUTE_CHECK_UNCERTAINTY\t";
@@ -311,6 +320,20 @@ bool ENCCommon::Open(std::string filePath)
 					{
 						ENCCommon::SHOW_DATASET_COVERAGE = false;
 					}
+				}
+			}
+			else if (token.compare("VESSEL_NAME") == 0 || token.compare("VESSEL_IDENTIFIER") == 0)
+			{
+				// The words of the rest of the line, with one space between them.
+				std::string& value = token.compare("VESSEL_NAME") == 0 ? ENCCommon::VESSEL_NAME : ENCCommon::VESSEL_IDENTIFIER;
+				value.clear();
+				while (tokenizer.hasMoreTokens())
+				{
+					if (!value.empty())
+					{
+						value += ' ';
+					}
+					value += tokenizer.nextToken();
 				}
 			}
 			else if (token.compare("ROUTE_CHECK_DISTANCE") == 0)

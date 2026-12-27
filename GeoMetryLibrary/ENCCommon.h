@@ -28,6 +28,11 @@ public:
 	static int VIEWING_DATE_FROM;
 	static int VIEWING_DATE_TO;
 
+	// The name of the vessel and its identifier (as an IMO number), in UTF-8: the header of
+	// the ECDIS Update Status Report (S-98 Appendix C).
+	static std::string VESSEL_NAME;
+	static std::string VESSEL_IDENTIFIER;
+
 	// if true then apply scale min 
 	static bool APPLY_SCALE_MIN;
 
