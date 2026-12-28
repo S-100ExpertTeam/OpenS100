@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <vector>
 
 class CatalogManager;
 class Layer;
@@ -37,6 +38,12 @@ namespace GISLibrary
 		[[nodiscard]] s100::sdb::SystemDatabase& database() noexcept { return database_; }
 		[[nodiscard]] const s100::sdb::ResourceStore& store() const noexcept { return store_; }
 		[[nodiscard]] s100::sdb::Importer& importer() noexcept { return importer_; }
+
+		// A database with no catalogue at all gets the ones supplied with the program: every
+		// feature catalogue (*.xml) of `folder`/FC and every portrayal catalogue folder of
+		// `folder`/PC. Does nothing, and returns nothing, when a catalogue is installed already
+		// or the folders are missing. Call it before attach(), or refreshCatalogues() after it.
+		std::vector<s100::sdb::ImportResult> installSuppliedCatalogues(const std::filesystem::path& folder);
 
 		// Registers the installed catalogues with `catalogues` (reading none) and adds the chart
 		// layer to `layers`. The session must outlive both, or detach() first.

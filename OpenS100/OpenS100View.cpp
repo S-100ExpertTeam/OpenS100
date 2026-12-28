@@ -699,6 +699,12 @@ int COpenS100View::OnCreate(LPCREATESTRUCT lpCreateStruct)
 		{
 			DatasetManagerUi::Report(this, *migrated);
 		}
+		// A new System Database has no catalogue: the ones supplied with the program are
+		// installed, so that charts can be drawn without anything being added by hand.
+		{
+			CWaitCursor wait;
+			theApp.systemDatabase->installSuppliedCatalogues(L"..\\ProgramData");
+		}
 		theApp.systemDatabase->attach(*theApp.gisLib->GetLayerManager(), *cm);
 	}
 	catch (const std::exception& e)

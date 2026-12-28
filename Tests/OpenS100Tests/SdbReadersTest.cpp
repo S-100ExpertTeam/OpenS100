@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "TestPaths.h"
 #include "SdbReaders.h"
+#include "SystemDatabaseSession.h"
 #include "SystemDatabase/Importer.h"
 #include "SystemDatabase/ResourceStore.h"
 #include "SystemDatabase/SystemDatabase.h"
@@ -56,6 +57,30 @@ protected:
 };
 
 // The S-102 grid of the KOR test data: an HDF5 dataset, not a support file.
+// A new database gets the catalogues supplied with the program, once.
+TEST(SdbReaders, NewDatabaseGetsTheSuppliedCatalogues)
+{
+	const auto root = fs::temp_directory_path() / "opens100-supplied-catalogues";
+	fs::remove_all(root);
+	{
+		GISLibrary::SystemDatabaseSession session(root);
+		EXPECT_TRUE(session.installSuppliedCatalogues(root / "nothing-here").empty());
+
+		const auto results = session.installSuppliedCatalogues(testpaths::repoRoot() / "ProgramData");
+		// A few of the supplied files are drafts the importer does not take; the rest is added.
+		EXPECT_GT(std::ranges::count(results, ImportOutcome::Added, &ImportResult::outcome), 40);
+		for (const char* product : { "S-101", "S-102", "S-104", "S-111", "S-124", "S-128" })
+		{
+			EXPECT_FALSE(session.database().featureCatalogues().forProduct(product).empty()) << product;
+			EXPECT_FALSE(session.database().portrayalCatalogues().forProduct(product).empty()) << product;
+		}
+
+		// Not a second time: the database has catalogues now.
+		EXPECT_TRUE(session.installSuppliedCatalogues(testpaths::repoRoot() / "ProgramData").empty());
+	}
+	fs::remove_all(root);
+}
+
 TEST(SdbReaders, InspectsS102GridFromItsRootAttributes)
 {
 	const fs::path grid = testpaths::tdsRoot() / L"KOR_TDS" / L"KOR_S-102" / L"S-102" / L"102KR00T4G3B3000026.h5";

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cwctype>
 
 #ifdef _WIN32
 #include <shlobj.h>
@@ -103,6 +104,46 @@ namespace GISLibrary
 		chartLayer_ = nullptr;
 		layers_ = nullptr;
 		catalogues_ = nullptr;
+	}
+
+	std::vector<s100::sdb::ImportResult> SystemDatabaseSession::installSuppliedCatalogues(const std::filesystem::path& folder)
+	{
+		std::vector<s100::sdb::ImportResult> results;
+		if (!database_.featureCatalogues().all().empty() || !database_.portrayalCatalogues().all().empty())
+		{
+			return results;
+		}
+
+		// In name order, so that the same catalogues are installed in the same order everywhere.
+		const auto entries = [](const std::filesystem::path& directory) {
+			std::vector<std::filesystem::directory_entry> found;
+			std::error_code error;
+			for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error))
+			{
+				found.push_back(*it);
+			}
+			std::ranges::sort(found, {}, [](const auto& entry) { return entry.path(); });
+			return found;
+		};
+
+		std::error_code error;
+		for (const auto& entry : entries(folder / "FC"))
+		{
+			auto extension = entry.path().extension().wstring();
+			std::ranges::transform(extension, extension.begin(), ::towlower);
+			if (entry.is_regular_file(error) && extension == L".xml")
+			{
+				results.push_back(importer_.importFeatureCatalogue(entry.path()));
+			}
+		}
+		for (const auto& entry : entries(folder / "PC"))
+		{
+			if (entry.is_directory(error) && std::filesystem::is_regular_file(entry.path() / "portrayal_catalogue.xml", error))
+			{
+				results.push_back(importer_.importPortrayalCatalogue(entry.path()));
+			}
+		}
+		return results;
 	}
 
 	void SystemDatabaseSession::refreshCatalogues()
