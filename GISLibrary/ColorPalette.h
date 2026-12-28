@@ -17,7 +17,8 @@ namespace s100::render
 	{
 	public:
 		// The palette of that name in the first colour profile of the catalogue that has it.
-		// False if the catalogue has none: every token is black then.
+		// A catalogue without a colour profile gives the colours of the style sheet of its
+		// symbols. False if it has neither: every token is black then.
 		bool Read(PortrayalCatalogue& catalogue, const std::string& palette = "Day");
 
 		// The sRGB colour of a token; black for a token the palette does not have.
@@ -35,6 +36,8 @@ namespace s100::render
 		}
 
 	private:
+		bool ReadStyleSheet(PortrayalCatalogue& catalogue, const std::string& palette);
+
 		std::unordered_map<std::wstring, GISLibrary::ColorF> colors;
 	};
 }

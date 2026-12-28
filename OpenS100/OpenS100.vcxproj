@@ -345,6 +345,7 @@
     <ClInclude Include="OpenS100Doc.h" />
     <ClInclude Include="OpenS100View.h" />
     <ClInclude Include="RoutePlanTool.h" />
+    <ClInclude Include="ManualUpdateTool.h" />
     <ClInclude Include="DeviceContextTarget.h" />
     <ClInclude Include="MainFrm.h" />
     <ClInclude Include="MFCTabCtrlMsgToParent.h" />
@@ -383,6 +384,7 @@
     <ClCompile Include="OpenS100Doc.cpp" />
     <ClCompile Include="OpenS100View.cpp" />
     <ClCompile Include="RoutePlanTool.cpp" />
+    <ClCompile Include="ManualUpdateTool.cpp" />
     <ClCompile Include="MainFrm.cpp" />
     <ClCompile Include="MFCTabCtrlMsgToParent.cpp" />
     <ClCompile Include="pch.cpp">

@@ -5,6 +5,7 @@
 #include "../GISLibrary/ExchangeCatalogue.h"
 #include "../GISLibrary/CoverageDataset.h"
 #include "RoutePlanTool.h"
+#include "ManualUpdateTool.h"
 #include "../GISLibrary/ChartLegend.h"
 
 class COpenS100Doc;
@@ -84,6 +85,8 @@ public:
 	RoutePlanTool routePlan;
 	// A waypoint or a leg of the route is being dragged: the map stays where it is.
 	bool routeDragging = false;
+	// The manual updates of the mariner (E lists the symbols to add).
+	ManualUpdateTool manualUpdates;
 	S101Creator* s101Creator = nullptr;
 
 protected:

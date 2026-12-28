@@ -348,6 +348,10 @@ void COpenS100View::OnEndPrinting(CDC* /*pDC*/, CPrintInfo* /*pInfo*/)
 
 void COpenS100View::OnRButtonUp(UINT /* nFlags */, CPoint point)
 {
+	if (manualUpdates.RightClick(*theApp.gisLib, *this, point))
+	{
+		return;
+	}
 	if (routePlan.RightClick(*theApp.gisLib, *this, point))
 	{
 		Invalidate(FALSE);
@@ -618,6 +622,15 @@ void COpenS100View::Setting()
 
 	dlg.GetConfigPage1()->SetFontList(m_systemFontList);
 	dlg.DoModal();
+
+	// The layers may have been opened again (another projection) and the safety contour changed:
+	// the manual updates are made again.
+	if (manualUpdates.Updates().DisplayedCount() > 0)
+	{
+		manualUpdates.Sync(*theApp.gisLib);
+		theApp.m_pDockablePaneLayerManager.UpdateList();
+		MapRefresh();
+	}
 }
 
 
@@ -694,6 +707,15 @@ int COpenS100View::OnCreate(LPCREATESTRUCT lpCreateStruct)
 		const std::wstring message = L"The System Database could not be opened:\n" + DatasetManagerUi::Widen(e.what());
 		AfxMessageBox(message.c_str(), MB_ICONERROR);
 	}
+
+	// The manual updates of the mariner: a layer of their own over the charts.
+	manualUpdates.onChanged = [this]()
+	{
+		theApp.m_pDockablePaneLayerManager.UpdateList();
+		ClearPickReport();
+		MapRefresh();
+	};
+	manualUpdates.Open(*theApp.gisLib, L"..\\ProgramData\\ManualUpdates", L"..\\ProgramData\\data\\manual_updates.xml");
 
 	return 0;
 }
@@ -846,7 +868,12 @@ void COpenS100View::OnLButtonUp(UINT nFlags, CPoint point)
 		))
 	{
 		// A click on the chart is the route's while one is laid, and on a waypoint of it.
-		if (isMoved == false && !routePlan.Click(*theApp.gisLib, point))
+		// While a manual update is added the click is its; otherwise the route's first, then
+		// that of a manual update under it.
+		if (isMoved == false
+			&& !(manualUpdates.Adding() && manualUpdates.Click(*theApp.gisLib, *this, point))
+			&& !routePlan.Click(*theApp.gisLib, point)
+			&& !manualUpdates.Click(*theApp.gisLib, *this, point))
 		{
 			SetPick();
 			PickReport(calc_point);
@@ -1015,6 +1042,10 @@ void COpenS100View::OnMouseMove(UINT nFlags, CPoint point)
 	if (!(nFlags & MK_LBUTTON))
 	{
 		routePlan.PointerMove(*theApp.gisLib, point);
+	}
+	if (manualUpdates.PointerMove(point))
+	{
+		Invalidate(FALSE);
 	}
 
 	m_ep = point;
@@ -1288,6 +1319,7 @@ void COpenS100View::DrawFromInvalidate(CDC* pDC, CRect& rect)
 
 	DrawZoomArea(pDC);
 	routePlan.Draw(*theApp.gisLib, hdc, rect);
+	manualUpdates.Draw(*theApp.gisLib, hdc);
 	DrawPickReport(hdc);
 	DrawCoveragePickReport(pDC, rect);
 	DrawChartFurniture(hdc);
@@ -1748,6 +1780,12 @@ void COpenS100View::OnTimer(UINT_PTR nIDEvent)
 
 void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 {
+	// Escape, Enter and Backspace are those of a manual update while one is added.
+	if (manualUpdates.Key(*theApp.gisLib, *this, nChar))
+	{
+		CView::OnKeyDown(nChar, nRepCnt, nFlags);
+		return;
+	}
 	switch (nChar)
 	{
 	case VK_LEFT:
@@ -1791,6 +1829,10 @@ void COpenS100View::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
 			routePlan.ToggleLaying(*theApp.gisLib);
 		}
 		Invalidate(FALSE);
+		break;
+	case 'E':
+		// E lists the manual updates: the symbols to add, and those there are.
+		manualUpdates.Menu(*theApp.gisLib, *this);
 		break;
 	case '1':
 		// 1 lists the pages of ECDIS Chart 1 and the colour test diagram.

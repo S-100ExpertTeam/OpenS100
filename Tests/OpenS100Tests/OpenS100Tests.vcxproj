@@ -128,6 +128,7 @@
     <ClCompile Include="ChartLegendTest.cpp" />
     <ClCompile Include="Chart1Test.cpp" />
     <ClCompile Include="S128CatalogueTest.cpp" />
+    <ClCompile Include="ManualUpdatesTest.cpp" />
     <ClCompile Include="UpdateStatusReportTest.cpp" />
     <ClCompile Include="ViewingDateTest.cpp" />
     <ClCompile Include="FeaturePickTest.cpp" />

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="daySvgStyle.css" type="text/css"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" xml:space="preserve" style="shape-rendering:geometricPrecision; fill-rule:evenodd;" width="6.59mm" height="5.78mm" viewBox="-1.69 -2.84 6.59 5.78">
+  <title>BCNDEF13</title>
+  <desc>default symbol for a beacon, simplified</desc>
+  <metadata>
+    <iho:S100SVG xmlns:iho="http://www.iho.int/SVGMetadata/5.2">
+      <iho:Description iho:publisher="IHB" iho:creationDate="2014-06-09" iho:source="S52Preslib4.0" iho:format="S100SVG" iho:version="0.1"/>
+    </iho:S100SVG>
+  </metadata>
+  <rect class="symbolBox layout" fill="none" x="-1.03" y="-2.18" height="4.46" width="5.27"/>
+  <rect class="svgBox layout" fill="none" x="-1.03" y="-2.18" height="4.46" width="5.27"/>
+  <path d=" M -1.03,-2.02 L -1.03,1.97 L 0.97,1.97 L 0.97,-2.01 L -1.03,-2.02 Z" class="fDNGHL"/>
+  <path d=" M -1.53,-2.52 L -1.53,2.47 L 1.47,2.47 L 1.47,-2.51 L -1.53,-2.52" class="f0 sDNGHL" stroke-width="0.32" />
+  <circle class="pivotPoint layout" fill="none" cx="0" cy="0" r="1"/>
+</svg>

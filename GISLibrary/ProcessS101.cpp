@@ -434,6 +434,9 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 	std::vector<S100_TM_Period> timeValid;
 	auto& madeInstructions = pcm->displayList->GetInstructionList();
 	std::size_t flaggedCount = madeInstructions.size();
+	const std::size_t featureStart = madeInstructions.size();
+	// How many instructions there were when the alert in force was named.
+	std::size_t alertNamedAt = 0;
 
 	for (auto i = elements.begin(); i != elements.end(); i++)
 	{
@@ -908,6 +911,7 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 					if (!cp[1].empty())
 					{
 						alertReference = ParseAlertReference(cp[1]);
+						alertNamedAt = madeInstructions.size();
 					}
 				}
 			}
@@ -1450,6 +1454,20 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 				}
 			}
 			flaggedCount = madeInstructions.size();
+		}
+	}
+
+	// A rule that names its alert after everything it drew (the Manual Updates catalogue of
+	// S-98 does) means it for the feature: an alert nothing is drawn under would say nothing.
+	if (alertReference && alertNamedAt == madeInstructions.size() && madeInstructions.size() > featureStart)
+	{
+		auto made = madeInstructions.rbegin();
+		for (std::size_t count = madeInstructions.size() - featureStart; count > 0; count--, ++made)
+		{
+			if (!(*made)->hasAlertReference())
+			{
+				(*made)->setAlertReference(*alertReference);
+			}
 		}
 	}
 
