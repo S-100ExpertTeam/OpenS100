@@ -704,6 +704,8 @@ int COpenS100View::OnCreate(LPCREATESTRUCT lpCreateStruct)
 		{
 			CWaitCursor wait;
 			theApp.systemDatabase->installSuppliedCatalogues(L"..\\ProgramData");
+			// And the sample charts, when the program was delivered with some.
+			theApp.systemDatabase->installSuppliedDatasets(L"..\\ProgramData\\SampleCharts");
 		}
 		theApp.systemDatabase->attach(*theApp.gisLib->GetLayerManager(), *cm);
 	}

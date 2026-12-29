@@ -253,6 +253,35 @@ void COpenS100App::InitStartingLocation()
 		file.ReadString(strMoy);
 		file.Close();
 	}
+	else if (systemDatabase)
+	{
+		// No view was saved yet: the view shows the installed charts.
+		MBR extent;
+		bool any = false;
+		for (const auto& dataset : systemDatabase->database().datasets().all())
+		{
+			if (dataset.bounds)
+			{
+				MBR box(dataset.bounds->minX, dataset.bounds->minY, dataset.bounds->maxX, dataset.bounds->maxY);
+				projection(box);
+				extent.CalcMBR(box);
+				any = true;
+			}
+		}
+		if (any)
+		{
+			if (extent.IsEmpty())
+			{
+				extent.Extent(0.001);
+			}
+			gisLib->SetMap(extent);
+			if (gisLib2)
+			{
+				gisLib2->SetMap(extent);
+			}
+			return;
+		}
+	}
 
 	double scale = _wtof(strScale);
 	if (scale < 1000)

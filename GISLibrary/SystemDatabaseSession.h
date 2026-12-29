@@ -45,6 +45,12 @@ namespace GISLibrary
 		// or the folders are missing. Call it before attach(), or refreshCatalogues() after it.
 		std::vector<s100::sdb::ImportResult> installSuppliedCatalogues(const std::filesystem::path& folder);
 
+		// A database that never had a dataset (none installed, no exchange set recorded) gets the
+		// charts supplied with the program: everything under `folder`, as Importer::importFolder
+		// reads it. Does nothing when the folder is missing. Call it before attach(), or
+		// refreshDatasets() after it.
+		s100::sdb::ImportReport installSuppliedDatasets(const std::filesystem::path& folder);
+
 		// Registers the installed catalogues with `catalogues` (reading none) and adds the chart
 		// layer to `layers`. The session must outlive both, or detach() first.
 		void attach(LayerManager& layers, CatalogManager& catalogues, DatasetLayerSet::CacheLimit cache = {});

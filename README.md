@@ -12,7 +12,7 @@ them with the S-100 Part 9 portrayal engine. It started as the KHOA S-100 Viewer
 into a library that any application can build on: add it with vcpkg, link a CMake target, and start
 reading S-100 data.
 
-![OpenS100 viewer](https://github.com/user-attachments/assets/d3b5e499-860d-4bba-b09d-a7f4339525b7)
+![OpenS100 viewer drawing the PowerUp cells of the IHO S-164 test data](docs/img/s101-powerup-micklefirth.webp)
 
 ## Use it in your project
 

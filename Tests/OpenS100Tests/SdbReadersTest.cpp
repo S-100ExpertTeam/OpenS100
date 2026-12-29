@@ -65,6 +65,7 @@ TEST(SdbReaders, NewDatabaseGetsTheSuppliedCatalogues)
 	{
 		GISLibrary::SystemDatabaseSession session(root);
 		EXPECT_TRUE(session.installSuppliedCatalogues(root / "nothing-here").empty());
+		EXPECT_TRUE(session.installSuppliedDatasets(root / "nothing-here").results.empty());
 
 		const auto results = session.installSuppliedCatalogues(testpaths::repoRoot() / "ProgramData");
 		// A few of the supplied files are drafts the importer does not take; the rest is added.

@@ -146,6 +146,17 @@ namespace GISLibrary
 		return results;
 	}
 
+	s100::sdb::ImportReport SystemDatabaseSession::installSuppliedDatasets(const std::filesystem::path& folder)
+	{
+		std::error_code error;
+		if (!database_.datasets().all().empty() || !database_.exchangeSets().all().empty()
+			|| !std::filesystem::is_directory(folder, error))
+		{
+			return {};
+		}
+		return importer_.importFolder(folder);
+	}
+
 	void SystemDatabaseSession::refreshCatalogues()
 	{
 		if (catalogues_)

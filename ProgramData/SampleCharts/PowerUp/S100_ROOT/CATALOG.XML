@@ -1,0 +1,538 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<S100XC:S100_ExchangeCatalogue xmlns:S100XC="http://www.iho.int/s100/xc/5.2" xmlns:S100SE="http://www.iho.int/s100/se/5.2" xmlns:cit="http://standards.iso.org/iso/19115/-3/cit/2.0" xmlns:lan="http://standards.iso.org/iso/19115/-3/lan/1.0" xmlns:gco="http://standards.iso.org/iso/19115/-3/gco/1.0" xmlns:ns6="http://standards.iso.org/iso/19115/-3/cit/1.0" xmlns:ns7="http://standards.iso.org/iso/19115/-3/mcc/1.0" xmlns:ns8="http://standards.iso.org/iso/19157/-2/mdq/1.0" xmlns:ns9="https://schemas.isotc211.org/19110/-/gfc/2.1" xmlns:ns10="http://standards.iso.org/iso/19115/-3/mac/2.0" xmlns:ns11="http://standards.iso.org/iso/19115/-3/mrl/2.0" xmlns:ns12="http://standards.iso.org/iso/19115/-3/msr/2.0" xmlns:ns13="http://standards.iso.org/iso/19115/-3/mrc/2.0" xmlns:ns14="http://www.w3.org/1999/xlink" xmlns:ns15="http://standards.iso.org/iso/19115/-3/gex/1.0" xmlns:ns16="http://www.opengis.net/gml/3.2" xmlns:ns17="http://www.isotc211.org/2005/gco" xmlns:ns18="http://www.isotc211.org/2005/gmd" xmlns:ns19="http://standards.iso.org/iso/19115/-3/mco/1.0" xmlns:ns20="http://standards.iso.org/iso/19115/-3/mri/1.0" xmlns:ns21="http://standards.iso.org/iso/19115/-3/mmi/1.0" xmlns:ns22="http://standards.iso.org/iso/19115/-3/mdb/2.0" xmlns:ns23="http://standards.iso.org/iso/19157/-2/dqc/1.0" xmlns:ns24="http://standards.iso.org/iso/19115/-3/gcx/1.0" xmlns:ns25="http://standards.iso.org/iso/19115/-3/cat/1.0" xmlns:ns26="https://schemas.isotc211.org/19110/-/fcc/2.1" xmlns:ns27="http://standards.iso.org/iso/19115/-3/mrd/1.0" xmlns:ns28="http://standards.iso.org/iso/19115/-3/mda/2.0" xmlns:ns29="http://standards.iso.org/iso/19115/-3/mrs/1.0" xmlns:ns30="http://standards.iso.org/iso/19115/-3/mpc/1.0" xmlns:ns31="http://standards.iso.org/iso/19115/-3/mex/1.0" xmlns:ns32="http://standards.iso.org/iso/19115/-3/mas/1.0" xmlns:ns33="http://www.isotc211.org/2005/gts" xmlns:ns34="http://standards.iso.org/iso/19115/-3/mdt/2.0" xmlns:ns35="http://standards.iso.org/iso/19115/-3/srv/2.0">
+    <S100XC:identifier>
+        <S100XC:identifier>PowerUp</S100XC:identifier>
+        <S100XC:dateTime>2026-12-17T13:30:22Z</S100XC:dateTime>
+    </S100XC:identifier>
+    <S100XC:contact>
+        <S100XC:organization>
+            <gco:CharacterString>International Hydrographic Organization</gco:CharacterString>
+        </S100XC:organization>
+        <S100XC:address>
+            <cit:deliveryPoint>
+                <gco:CharacterString>BP 4.4.5</gco:CharacterString>
+            </cit:deliveryPoint>
+            <cit:city>
+                <gco:CharacterString>Monaco</gco:CharacterString>
+            </cit:city>
+            <cit:administrativeArea>
+                <gco:CharacterString>Monaco</gco:CharacterString>
+            </cit:administrativeArea>
+            <cit:postalCode>
+                <gco:CharacterString>98000</gco:CharacterString>
+            </cit:postalCode>
+            <cit:country>
+                <gco:CharacterString></gco:CharacterString>
+            </cit:country>
+            <cit:electronicMailAddress>
+                <gco:CharacterString>info@iho.int</gco:CharacterString>
+            </cit:electronicMailAddress>
+        </S100XC:address>
+    </S100XC:contact>
+    <S100XC:exchangeCatalogueComment>
+        <gco:CharacterString>S-164 Power Up</gco:CharacterString>
+    </S100XC:exchangeCatalogueComment>
+    <S100XC:certificates>
+        <S100SE:schemeAdministrator id="IHO"/>
+        <S100SE:certificate id="urn:mrn:iho:00AA:01810" issuer="IHO">MIICLjCCAbUCFHywmn02MaUyB3MDrYrZ1t1qfWzNMAoGCCqGSM49BAMDMH8xCzAJBgNVBAYTAk1DMR0wGwYDVQQIDBRTQ0hFTUVfQURNSU5JU1RSQVRPUjEwMC4GA1UECgwnSW50ZXJuYXRpb25hbCBIeWRyb2dyYXBoaWMgT3JnYW5pc2F0aW9uMR8wHQYDVQQDDBZ1cm46bXJuOmlobzowMEFBOjAxODEwMB4XDTI2MTIxNzEyMzkyMloXDTM1MDkwNjEyMzkyMloweDEfMB0GA1UEAxMWdXJuOm1ybjppaG86MDBBQTowMTgxMDEwMC4GA1UEChMnSW50ZXJuYXRpb25hbCBIeWRyb2dyYXBoaWMgT3JnYW5pc2F0aW9uMRYwFAYDVQQIDA1EQVRBX1BST0RVQ0VSMQswCQYDVQQGEwJNQzB2MBAGByqGSM49AgEGBSuBBAAiA2IABPeJ3br4XTShfT2kI6VbL4KoNBb5WbMjzKIut+spjaGXq6Te7iuffrQUFZkrp8EareeuDt2PwOj0jb3IetZcsH3z+sfbzoMDttXL+9Vt/E8G58CH7wM9O1uGfWi6abHBZTAKBggqhkjOPQQDAwNnADBkAjA/tAlkzg4eA5aWC95Y9U8CDcMWGLPrh3auWUAtpDZWMpCqQOZwRuiKrjSnm8AEnLQCMF4tzehh0YVW9mN1xHW26FSCDGayUfpV96tx1x03sI54kG7Nme3X/Xk/8ry+Gopn5A==</S100SE:certificate>
+    </S100XC:certificates>
+    <S100XC:datasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X0000.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:119db5b52285623e03c8800195330d3a9e5fc88f08b3d00783a30f49fda7d2df</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X0000" certificateRef="urn:mrn:iho:00AA:01810">MGQCMC21YOhjQ/9pU5uPWnnDEou5iw3dT8DqEyL0DEdqk5tb6PaefFVD+WOo135imBQk1AIwULj9GvaxgsmHzIopd0gVoj5uqC9roVjV9DIAU6oRXgaV0c6UJIyfySVUhNPEeryT</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>7</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.7749955</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>61.3172987</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.6250103</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.3294577</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_e464da0">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.6250045 61.30713 -32.6249983 61.0736282 -32.624973 61.025811 -32.6249967 61.0151553 -32.6249529 60.9730305 -32.6249711 60.9521478 -32.6249948 60.9405538 -32.6249928 60.8675059 -32.6250103 60.8386846 -32.6249921 60.8385422 -32.6249972 60.775 -32.579259 60.7749975 -32.345169 60.7749963 -32.3453857 60.8699094 -32.3455075 60.8711893 -32.3455121 60.871271 -32.3455392 60.8728232 -32.3455374 60.8729062 -32.3454561 60.8742363 -32.3454482 60.8743155 -32.3452043 60.876088 -32.345192 60.8761595 -32.3449959 60.8770959 -32.3449201 60.8778737 -32.3449145 60.8779205 -32.3449068 60.8779669 -32.3444366 60.8804497 -32.344068 60.884146 -32.34412 60.8867244 -32.3441369 60.8868822 -32.344139 60.8869322 -32.3441656 60.8882975 -32.3444247 60.8921379 -32.3446061 60.8939186 -32.3447664 60.8961033 -32.3450859 60.8984974 -32.3456412 60.9020347 -32.3460109 60.9032112 -32.3462819 60.9031592 -32.3463535 60.9031495 -32.3468905 60.9031069 -32.3470761 60.9029836 -32.347142 60.9029447 -32.3472108 60.9029134 -32.3472819 60.9028901 -32.3473545 60.902875 -32.347428 60.9028682 -32.3475018 60.9028698 -32.3475751 60.9028798 -32.3476159 60.9028901 -32.3476472 60.9028981 -32.3477174 60.9029245 -32.3477852 60.9029587 -32.3483363 60.9032754 -32.3483885 60.9033085 -32.3484384 60.9033462 -32.3484857 60.9033884 -32.3493529 60.9042267 -32.349408 60.9042855 -32.349458 60.9043504 -32.3495025 60.9044207 -32.3495408 60.9044957 -32.3495728 60.9045748 -32.3495981 60.9046572 -32.3496165 60.9047421 -32.3496278 60.9048287 -32.3496318 60.9049162 -32.3496286 60.9050038 -32.3496182 60.9050905 -32.3496006 60.9051757 -32.3495761 60.9052584 -32.3495448 60.9053379 -32.3495072 60.9054135 -32.3494634 60.9054844 -32.3494141 60.9055499 -32.3493595 60.9056095 -32.3493003 60.9056625 -32.3492369 60.9057084 -32.3491405 60.9057709 -32.3485921 60.9061576 -32.3485255 60.9061994 -32.3481641 60.9064 -32.3480995 60.9064317 -32.3480327 60.9064563 -32.3479643 60.9064735 -32.3478948 60.9064833 -32.3478249 60.9064856 -32.347755 60.9064803 -32.3475621 60.9064551 -32.347813 60.9068478 -32.350326 60.9098527 -32.3503557 60.9098902 -32.3503834 60.9099296 -32.3508082 60.9105691 -32.3508376 60.9106165 -32.3511087 60.9110848 -32.3511416 60.9111469 -32.3519188 60.9127567 -32.3519386 60.9128008 -32.3533057 60.9160384 -32.354532 60.9183787 -32.3552839 60.9195308 -32.3562874 60.9206412 -32.3573587 60.9215508 -32.3574023 60.9215908 -32.3574434 60.9216344 -32.3580037 60.9222736 -32.3580437 60.9223229 -32.3582244 60.922563 -32.3582704 60.9226303 -32.3583107 60.9227026 -32.3583449 60.922779 -32.3583727 60.922859 -32.3583938 60.9229417 -32.3584081 60.9230264 -32.3586791 60.9251641 -32.3586847 60.9252202 -32.3586873 60.9252766 -32.3587579 60.9289634 -32.3589896 60.930259 -32.3590863 60.9306379 -32.3599171 60.9321984 -32.3599506 60.932268 -32.3599787 60.9323409 -32.3600012 60.9324165 -32.3602362 60.9333345 -32.3602491 60.9333918 -32.3602588 60.93345 -32.3604666 60.9349593 -32.360474 60.935032 -32.3604764 60.9351051 -32.3604737 60.9351783 -32.360466 60.9352509 -32.3604533 60.9353225 -32.3603202 60.9359405 -32.3603059 60.9359957 -32.3602891 60.9360465 -32.3596793 60.9377301 -32.3513183 60.9608715 -32.3301807 61.0200011 -32.3301483 61.0200804 -32.3301096 61.0201556 -32.3300648 61.020226 -32.3300144 61.0202908 -32.3299588 61.0203496 -32.3298986 61.0204017 -32.3298344 61.0204465 -32.3297667 61.0204838 -32.3296963 61.0205131 -32.3296238 61.0205342 -32.3295499 61.0205468 -32.3294753 61.0205508 -32.3294871 61.2810827 -32.3294704 61.3172987 -32.3626065 61.3172768 -32.6249972 61.3172616 -32.6249968 61.3118769 -32.6250045 61.30713</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>22000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>22000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>350000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X01NE.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:803866de5023482003c7c9ea3502bfa46a1f47fb5d0ebc24e7db7353dab12b15</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X01NE" certificateRef="urn:mrn:iho:00AA:01810">MGQCMCZCFqJahVqLXMiCRxJiuSka6AP0NTATeYX47GfIZSZHW5A2bhY9kL0Pt1wB8/vkagIwKKSEZfuUHVTDoioNZMSPCFenZMmbyFnvpnpMESPsImW8r8Cvvm8T9xxhBer4VbhI</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>5</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.9666667</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>60.997284</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.5333333</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.4563736</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_b4627bc">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.5305945 60.9666667 -32.4563736 60.9666667 -32.456375 60.9711427 -32.4563745 60.978133 -32.4563868 60.9800104 -32.456407 60.9859498 -32.4563974 60.997284 -32.47843 60.9972729 -32.485417 60.9972679 -32.5165036 60.9972676 -32.5229898 60.9972801 -32.5298007 60.9972674 -32.532525 60.9972674 -32.5333333 60.9972705 -32.5333333 60.9666667 -32.5305945 60.9666667</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>8000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>8000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>45000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X01NW.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:5440eb9cb3f49a22ff195662c57eb7f14dc01fb3f990c4a9c5d4da4b9cbc0f8d</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X01NW" certificateRef="urn:mrn:iho:00AA:01810">MGUCMQC6l0E8Y6VjYgMeMCaXGc2XKu+Ugdm/OBR85NC46PVInU5DiSyG3YsDGWflzswctiACMBaXKgWc5ZaZ/loigSQKRPPVo4BTNbADbprnGpg6v+67AbLqmaVE2hGfl5rwMyLDXQ==</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>3</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.8733138</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>60.9666667</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.5</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.4563736</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_7044e2b">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.4563777 60.9631672 -32.4563736 60.9666667 -32.5 60.9666667 -32.5 60.8733138 -32.4563972 60.8733513 -32.4563828 60.8977441 -32.4563777 60.9631672</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>8000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>8000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>45000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X01SE.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:12e49967b3c1bf65567e72d19b67f1f8de00c286c326397e82d44ffa1f07d498</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X01SE" certificateRef="urn:mrn:iho:00AA:01810">MGQCMFX2z3Kg7FtWc3u8Gw3xQ42gLwMnuNgLc88MAF9cVnU312OqVqjt+DLk++p1jpev5AIwbv3asRKYS+ovmhyzOs2lSV+1F8sNXieTvEAoLESN9fgxpydsmmRvyDccEJQv720R</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>3</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.966666</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>60.997274</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.55235</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.533334</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_4a3e61b">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.53982 60.996262 -32.540974 60.995414 -32.541966 60.994138 -32.542064 60.99401 -32.543234 60.992508 -32.548858 60.98842 -32.549766 60.987758 -32.552344 60.984316 -32.552342 60.983334 -32.55235 60.966666 -32.533334 60.966666 -32.533334 60.99727 -32.53709 60.997268 -32.53844 60.997274 -32.53982 60.996262</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>12000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>12000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>45000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X01SW.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:9f7d3dbc30148232090204138b395b985efbacdfa65f8630950f919b744602aa</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X01SW" certificateRef="urn:mrn:iho:00AA:01810">MGYCMQCTCeBsLIKLLzXZI89ADIyWNn2Kb2K1t66KvK2P4TgaJH+zIQDqfmnLVizM3p6W8UoCMQDb7Lf21waBDnB9nHyJtDkEz4AohfZHe7aA4/+Ugkp+RFEMNUm1yI6shq6oppDx/1s=</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>3</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.8733138</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>60.9666667</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.5523534</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.5</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_17fa25f">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.5 60.8733138 -32.5 60.9666667 -32.55235 60.9666667 -32.5523437 60.950801 -32.5523451 60.9353118 -32.5523403 60.9280678 -32.5523359 60.9276522 -32.5523198 60.9271689 -32.5523349 60.9206524 -32.5523351 60.9176338 -32.552318 60.91628 -32.5523365 60.9136832 -32.5523382 60.9086441 -32.5523192 60.9077144 -32.5523194 60.90676 -32.552336 60.8944973 -32.5523524 60.8733269 -32.5009313 60.8733258 -32.5 60.8733138</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>12000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>12000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>45000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+        <S100XC:S100_DatasetDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/DATASET_FILES/10100AA_X02SE.000</S100XC:fileName>
+            <S100XC:datasetID>urn:mrn:iho:hash:sha256:fe6e7c4498ee4296f7fe002fadb9822ee56e4873dbcc7ffb5c554c6a5373523a</S100XC:datasetID>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:dataProtection>false</S100XC:dataProtection>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AA_X02SE" certificateRef="urn:mrn:iho:00AA:01810">MGUCMFXokj7ccS1N40BnZL7LNv5L17/CkqZ7tNWzZQNlg462kMyNSqF2zD+6ZD6tToY1TwIxAMpaH7A70kI6BXooh+Kl/dO0dWe0+Da7zOy0OKV44AKwsadZebC+fqvzgTgRYEYcZg==</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:copyright>false</S100XC:copyright>
+            <S100XC:purpose>newDataset</S100XC:purpose>
+            <S100XC:notForNavigation>false</S100XC:notForNavigation>
+            <S100XC:editionNumber>4</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:issueTime>10:14:32Z</S100XC:issueTime>
+            <S100XC:boundingBox>
+                <ns15:westBoundLongitude>
+                    <gco:Decimal>60.9833333</gco:Decimal>
+                </ns15:westBoundLongitude>
+                <ns15:eastBoundLongitude>
+                    <gco:Decimal>61.0083333</gco:Decimal>
+                </ns15:eastBoundLongitude>
+                <ns15:southBoundLatitude>
+                    <gco:Decimal>-32.5666667</gco:Decimal>
+                </ns15:southBoundLatitude>
+                <ns15:northBoundLatitude>
+                    <gco:Decimal>-32.5383333</gco:Decimal>
+                </ns15:northBoundLatitude>
+            </S100XC:boundingBox>
+            <S100XC:productSpecification>
+                <S100XC:name>Electronic Navigational Chart</S100XC:name>
+                <S100XC:version>2.0.0</S100XC:version>
+                <S100XC:date>2026-02-20</S100XC:date>
+                <S100XC:productIdentifier>S-101</S100XC:productIdentifier>
+                <S100XC:number>214</S100XC:number>
+                <S100XC:compliancyCategory>category4</S100XC:compliancyCategory>
+            </S100XC:productSpecification>
+            <S100XC:producingAgency>
+                <cit:CI_Responsibility>
+                    <cit:role>
+                        <cit:CI_RoleCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#CI_RoleCode" codeListValue="producer"></cit:CI_RoleCode>
+                    </cit:role>
+                    <cit:party>
+                        <cit:CI_Organisation>
+                            <cit:name>
+<gco:CharacterString>International Hydrographic Organization,MC,AA</gco:CharacterString>
+                            </cit:name>
+                        </cit:CI_Organisation>
+                    </cit:party>
+                </cit:CI_Responsibility>
+            </S100XC:producingAgency>
+            <S100XC:encodingFormat>ISO/IEC 8211</S100XC:encodingFormat>
+            <S100XC:dataCoverage>
+                <S100XC:boundingPolygon>
+                    <ns15:polygon>
+                        <ns16:Curve ns16:id="DC1_ceddc29">
+                            <ns16:segments>
+<ns16:LineStringSegment>
+    <ns16:posList srsName="EPSG:4326">-32.5666667 60.9833333 -32.5523427 60.9833333 -32.5523432 60.984005 -32.5523307 60.9843137 -32.5497629 60.9877495 -32.549194 60.9881742 -32.5488572 60.9884192 -32.5472853 60.9895407 -32.5432348 60.9925075 -32.5421464 60.9938784 -32.5420646 60.9940106 -32.5420371 60.9940581 -32.5419536 60.9941907 -32.5414748 60.9947998 -32.5409795 60.9954362 -32.5399429 60.9961922 -32.5398668 60.996227 -32.5398156 60.9962482 -32.5397616 60.9962797 -32.5384401 60.9972746 -32.5383333 60.9974077 -32.5383333 61.0083333 -32.5666667 61.0083333 -32.5666667 60.9833333</ns16:posList>
+</ns16:LineStringSegment>
+                            </ns16:segments>
+                        </ns16:Curve>
+                    </ns15:polygon>
+                </S100XC:boundingPolygon>
+                <S100XC:optimumDisplayScale>12000</S100XC:optimumDisplayScale>
+                <S100XC:maximumDisplayScale>12000</S100XC:maximumDisplayScale>
+                <S100XC:minimumDisplayScale>45000</S100XC:minimumDisplayScale>
+            </S100XC:dataCoverage>
+        </S100XC:S100_DatasetDiscoveryMetadata>
+    </S100XC:datasetDiscoveryMetadata>
+    <S100XC:supportFileDiscoveryMetadata>
+        <S100XC:S100_SupportFileDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/SUPPORT_FILES/10100AACHAINS.TXT</S100XC:fileName>
+            <S100XC:revisionStatus>new</S100XC:revisionStatus>
+            <S100XC:editionNumber>1</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:supportFileSpecification>
+                <S100XC:name>UTF-8</S100XC:name>
+            </S100XC:supportFileSpecification>
+            <S100XC:dataType>TXT_UTF-8</S100XC:dataType>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AACHAINS" certificateRef="urn:mrn:iho:00AA:01810">MGYCMQDtFb2tIo7VlXOSkSMOuKY2AXvfvOyX2q/RZ9JoBE8lx35ThcCLtJMzY/TVm/1ANjkCMQC+TAKUKRZzBSjKyDmME0N5Tbvg/TBfDUhkkRIZR6qjxQu457r3TA+45agoYD2GpF4=</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:resourcePurpose>supportFile</S100XC:resourcePurpose>
+        </S100XC:S100_SupportFileDiscoveryMetadata>
+        <S100XC:S100_SupportFileDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/SUPPORT_FILES/10100AADEVARE.TXT</S100XC:fileName>
+            <S100XC:revisionStatus>new</S100XC:revisionStatus>
+            <S100XC:editionNumber>1</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:supportFileSpecification>
+                <S100XC:name>UTF-8</S100XC:name>
+            </S100XC:supportFileSpecification>
+            <S100XC:dataType>TXT_UTF-8</S100XC:dataType>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AADEVARE" certificateRef="urn:mrn:iho:00AA:01810">MGYCMQCSZraDUqv1CI0hOqJj1PNjUizVTWr0OMWew72JGPlHeUduQxKnt0t7QMoaYtI4qTMCMQDli56bd5P+a4FlQdxG++XB9Nq7Q5+Cq/CTo1SpNK5GA+SK2RN2UC7kdvzSx9QH5Vo=</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:resourcePurpose>supportFile</S100XC:resourcePurpose>
+        </S100XC:S100_SupportFileDiscoveryMetadata>
+        <S100XC:S100_SupportFileDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/SUPPORT_FILES/10100AAIECTMP.TXT</S100XC:fileName>
+            <S100XC:revisionStatus>new</S100XC:revisionStatus>
+            <S100XC:editionNumber>1</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:supportFileSpecification>
+                <S100XC:name>UTF-8</S100XC:name>
+            </S100XC:supportFileSpecification>
+            <S100XC:dataType>TXT_UTF-8</S100XC:dataType>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AAIECTMP" certificateRef="urn:mrn:iho:00AA:01810">MGUCMBek01FmnELIzwtu8kl7FLUIfg6F1Rlmhu0Zp9AeriPyL9KbYA/3ek0Sj/OpNMeudgIxAMpq79eucaN41AWM4jZUTyDSrKn3R1CF9u+oE7z7LjCAYBlcQC0xrZ9Z5fji/8bdZQ==</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:resourcePurpose>supportFile</S100XC:resourcePurpose>
+        </S100XC:S100_SupportFileDiscoveryMetadata>
+        <S100XC:S100_SupportFileDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/SUPPORT_FILES/10100AATESTPC.TIF</S100XC:fileName>
+            <S100XC:revisionStatus>new</S100XC:revisionStatus>
+            <S100XC:editionNumber>1</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:supportFileSpecification>
+                <S100XC:name>RFC-2306</S100XC:name>
+            </S100XC:supportFileSpecification>
+            <S100XC:dataType>TIFF</S100XC:dataType>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AATESTPC" certificateRef="urn:mrn:iho:00AA:01810">MGYCMQCFw5rJPLuMHWyacs2adhbPhWIJ/5hEjaAXSQrLwYyUlhLNhlqiobQT8TmP2fozcP4CMQDs3z2CCqgIAthav/Ir0GTeJmtlQyz1ca8/WpgTVyywTH2GcRZqxHOf89DKKh1Ur2Q=</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:resourcePurpose>supportFile</S100XC:resourcePurpose>
+        </S100XC:S100_SupportFileDiscoveryMetadata>
+        <S100XC:S100_SupportFileDiscoveryMetadata>
+            <S100XC:fileName>file:/S-101/SUPPORT_FILES/10100AAX4000T.TIF</S100XC:fileName>
+            <S100XC:revisionStatus>new</S100XC:revisionStatus>
+            <S100XC:editionNumber>1</S100XC:editionNumber>
+            <S100XC:issueDate>2026-12-17</S100XC:issueDate>
+            <S100XC:supportFileSpecification>
+                <S100XC:name>RFC-2306</S100XC:name>
+            </S100XC:supportFileSpecification>
+            <S100XC:dataType>TIFF</S100XC:dataType>
+            <S100XC:compressionFlag>false</S100XC:compressionFlag>
+            <S100XC:digitalSignatureReference>ECDSA-384-SHA2</S100XC:digitalSignatureReference>
+            <S100XC:digitalSignatureValue>
+                <S100SE:S100_SE_SignatureOnData dataStatus="unencrypted" id="10100AAX4000T" certificateRef="urn:mrn:iho:00AA:01810">MGUCMQC+nIqJSSJEPGZAgosOUzjW/dzjY/G5MkjT8Uq31f2jFPO2M1ctq8Ntj2Xp22oXv2QCMFX7JnIw5faP7OHLRYYoWfa70h+50nSVLKZDn+vn6X12W25kKc0A3wgckvzSyXVIDg==</S100SE:S100_SE_SignatureOnData>
+            </S100XC:digitalSignatureValue>
+            <S100XC:resourcePurpose>supportFile</S100XC:resourcePurpose>
+        </S100XC:S100_SupportFileDiscoveryMetadata>
+    </S100XC:supportFileDiscoveryMetadata>
+    <S100XC:catalogueDiscoveryMetadata/>
+</S100XC:S100_ExchangeCatalogue>

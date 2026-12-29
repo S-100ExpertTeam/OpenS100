@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<S100SE:StandaloneDigitalSignature xmlns:S100SE="http://www.iho.int/s100/se/5.2" xmlns:ns2="http://standards.iso.org/iso/19115/-3/gco/1.0">
+    <S100SE:filename>CATALOG.XML</S100SE:filename>
+    <S100SE:certificates>
+        <S100SE:schemeAdministrator id="IHO"/>
+        <S100SE:certificate id="urn:mrn:iho:00AA:01810" issuer="IHO">MIICLjCCAbUCFHywmn02MaUyB3MDrYrZ1t1qfWzNMAoGCCqGSM49BAMDMH8xCzAJBgNVBAYTAk1DMR0wGwYDVQQIDBRTQ0hFTUVfQURNSU5JU1RSQVRPUjEwMC4GA1UECgwnSW50ZXJuYXRpb25hbCBIeWRyb2dyYXBoaWMgT3JnYW5pc2F0aW9uMR8wHQYDVQQDDBZ1cm46bXJuOmlobzowMEFBOjAxODEwMB4XDTI2MTIxNzEyMzkyMloXDTM1MDkwNjEyMzkyMloweDEfMB0GA1UEAxMWdXJuOm1ybjppaG86MDBBQTowMTgxMDEwMC4GA1UEChMnSW50ZXJuYXRpb25hbCBIeWRyb2dyYXBoaWMgT3JnYW5pc2F0aW9uMRYwFAYDVQQIDA1EQVRBX1BST0RVQ0VSMQswCQYDVQQGEwJNQzB2MBAGByqGSM49AgEGBSuBBAAiA2IABPeJ3br4XTShfT2kI6VbL4KoNBb5WbMjzKIut+spjaGXq6Te7iuffrQUFZkrp8EareeuDt2PwOj0jb3IetZcsH3z+sfbzoMDttXL+9Vt/E8G58CH7wM9O1uGfWi6abHBZTAKBggqhkjOPQQDAwNnADBkAjA/tAlkzg4eA5aWC95Y9U8CDcMWGLPrh3auWUAtpDZWMpCqQOZwRuiKrjSnm8AEnLQCMF4tzehh0YVW9mN1xHW26FSCDGayUfpV96tx1x03sI54kG7Nme3X/Xk/8ry+Gopn5A==</S100SE:certificate>
+    </S100SE:certificates>
+    <S100SE:digitalSignature id="catalog" certificateRef="urn:mrn:iho:00AA:01810">MGMCMAdkydN3LO9UcUlqJEcnA8PaLw2lzGasLWiBJNJ7bDlwmLkGho02hUT4qAmcefcACgIvcMFxRD1/cEZmFBECKVnS4yuVsN1OoqAk2XM+rnpQr2lxGfSmVs9+conpSjw27jA=</S100SE:digitalSignature>
+</S100SE:StandaloneDigitalSignature>
