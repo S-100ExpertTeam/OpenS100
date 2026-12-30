@@ -182,8 +182,9 @@ namespace GISLibrary
 		}
 		drawer_->Draw(frame, static_cast<int>(offset));
 
-		// Over the charts: where the installed datasets are.
-		if (ENCCommon::SHOW_DATASET_COVERAGE && frame.Begin(*scaler))
+		// Where the installed datasets are, as long as the view shows none of them: a dataset
+		// that is drawn says so itself, and the outlines would only lie over the chart.
+		if (ENCCommon::SHOW_DATASET_COVERAGE && layers_->shownCount() == 0 && frame.Begin(*scaler))
 		{
 			if (auto* renderer = frame.Renderer(nullptr))
 			{

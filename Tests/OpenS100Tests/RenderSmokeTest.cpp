@@ -983,19 +983,20 @@ TEST(RenderSmoke, SystemDatabaseChartLoadsBySelectionAfterRestart)
 	drawAt(129.00, 35.05, 129.10, 35.11, "busan-harbour-again");
 	EXPECT_EQ(chart->GetLayerSet().openCount(), opened) << "coming back parses nothing again";
 
-	// Where the installed datasets are: their outlines are drawn over the chart when asked for,
-	// also those of the cells the view is too far away to draw.
+	// Where the installed datasets are: their outlines are drawn when asked for, as long as the
+	// view shows no dataset. A view that shows one is drawn the same with and without them.
 	struct CoverageScope
 	{
 		~CoverageScope() { ENCCommon::SHOW_DATASET_COVERAGE = false; }
 	} coverageScope;
 	MemoryCanvas plain(kWidth, kHeight);
 	drawOn(plain, 124.0, 32.0, 132.0, 39.0, "korea");
+	ASSERT_GT(chart->GetLayerSet().shownCount(), 0u);
 	ENCCommon::SHOW_DATASET_COVERAGE = true;
 	MemoryCanvas outlined(kWidth, kHeight);
 	drawOn(outlined, 124.0, 32.0, 132.0, 39.0, "korea-coverage");
 	// No pixel of the display is white under the area of no data: the pictures are compared.
-	EXPECT_GT(outlined.DifferingPixels(plain), 1000u);
+	EXPECT_EQ(outlined.DifferingPixels(plain), 0u) << "outlines over a chart that is drawn";
 
 	// The land of the background map is seen where no chart is: the chart draws its datasets with
 	// a layer manager of its own, and that one lays no second area of no data over the land.

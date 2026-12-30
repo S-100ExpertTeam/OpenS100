@@ -86,7 +86,8 @@ namespace GISLibrary
 		void UpdateExtent();
 		void LoadSelection();
 		// The outline of every installed dataset that meets the view, whatever the scale, with its
-		// name where there is room: where the datasets are (ENCCommon::SHOW_DATASET_COVERAGE).
+		// name where there is room: where the datasets are (ENCCommon::SHOW_DATASET_COVERAGE). Draw
+		// leaves it out as soon as one dataset is shown.
 		void DrawCoverage(s100::render::IRenderer& renderer, Scaler& scaler, const std::optional<s100::sdb::BoundingBox>& ground);
 
 		s100::sdb::SystemDatabase* database_;
