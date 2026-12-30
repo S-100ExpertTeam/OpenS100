@@ -146,6 +146,20 @@ Debug_x64\OpenS100Tests.exe
 
 Tests that need data not shipped in the repository are skipped automatically.
 
+## Windows release package
+
+[tools/package-windows.sh](tools/package-windows.sh) makes the package that is attached to a release.
+Build `OpenS100.sln` (Release, x64), then run it in Git Bash from the repository root:
+
+```sh
+sh tools/package-windows.sh 0.2.1 ../release
+```
+
+The result is the folder `OpenS100-<version>-win-x64` and a `.zip` of it, with the viewer, its
+libraries, the Visual C++ and MFC runtime, `ProgramData` as it is committed (catalogues, sample charts)
+and the licences of the libraries. Set `VCREDIST` to the x64 folder of the Visual C++ redistributables
+when the script does not find them.
+
 ## Documentation
 
 - [BUILD.md](BUILD.md): build setup
@@ -158,6 +172,11 @@ Tests that need data not shipped in the repository are skipped automatically.
 Issues and pull requests are welcome at
 [S-100ExpertTeam/OpenS100](https://github.com/S-100ExpertTeam/OpenS100). Please follow
 [CONVENTIONS.md](CONVENTIONS.md) and add a test for what you change.
+
+## Security
+
+To report a vulnerability, and for the versions that fix the published ones (CVE-2026-22208,
+CVE-2026-35001), see [SECURITY.md](SECURITY.md).
 
 ## License
 
