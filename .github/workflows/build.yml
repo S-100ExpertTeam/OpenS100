@@ -11,6 +11,11 @@ on:
         type: choice
         default: all
         options: [all, windows, port]
+      overlay:
+        description: "The port the port job builds: the checkout (ports) or a release tag (registry/ports)"
+        type: choice
+        default: ports
+        options: [ports, registry/ports]
 
 env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
@@ -120,7 +125,7 @@ jobs:
           VCPKG_BINARY_SOURCES: "clear"
         working-directory: ${{ runner.temp }}/vcpkg
         run: |
-          ./vcpkg install "$FEATURES" --overlay-ports="$GITHUB_WORKSPACE/ports"
+          ./vcpkg install "$FEATURES" --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
 
       # The example links opens100::dataset too; its cell-reading branch is not run here because
       # the repository carries no dataset (SampleData/ is not tracked).
