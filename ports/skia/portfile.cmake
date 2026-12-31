@@ -299,6 +299,11 @@ if(VCPKG_TARGET_IS_WINDOWS)
         get_filename_component(CLANG_WIN "${CLANG}" DIRECTORY)
         get_filename_component(CLANG_WIN "${CLANG_WIN}" DIRECTORY)
         string(APPEND OPTIONS " clang_win=\"${CLANG_WIN}\"")
+        # OpenS100: the headers of a newer MSVC refuse a Clang older than the one they were
+        # tested with (error STL1000; MSVC 14.52 asks for Clang 22, vcpkg fetches 21). The
+        # macro is the one the headers themselves name for going on all the same.
+        string(APPEND VCPKG_COMBINED_CXX_FLAGS_DEBUG " -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
+        string(APPEND VCPKG_COMBINED_CXX_FLAGS_RELEASE " -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
     endif()
 elseif(VCPKG_TARGET_IS_ANDROID)
     string(APPEND OPTIONS " ndk=\"${VCPKG_DETECTED_CMAKE_ANDROID_NDK}\" ndk_api=${VCPKG_DETECTED_CMAKE_SYSTEM_VERSION}")
