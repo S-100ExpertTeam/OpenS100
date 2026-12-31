@@ -1,69 +1,69 @@
-# OpenS100 코드베이스 평가 (2026-11-08)
+# OpenS100 codebase assessment (2026-11-08)
 
-- 대상: `OpenS100.sln` (`dev-jogm`, 커밋 `6d15077a` 기준). 9개 vcxproj, C++ 약 10만 줄(GISLibrary 61K, OpenS100 앱 11K, PortrayalCatalogue 11K, FeatureCatalog 8.7K, S100Engine 5.2K, GeoMetryLibrary 3.9K, LuaScriptingReference 1.4K). 835 커밋, 2021-12 ~ 2026-11.
-- 비교 대상: KHOA S-100 Viewer(`S-100SimpleEditor`, 이하 KHOA). 그쪽 평가는 그 저장소 `Document/TechDocs/2026-11-08-code-assessment.md`.
-- 범례: `[ ]`는 처리 여부. 고치면 `[x]`와 커밋 해시.
+- Subject: `OpenS100.sln` (`dev-jogm`, as of commit `6d15077a`). 9 vcxproj files, about 100,000 lines of C++ (GISLibrary 61K, OpenS100 app 11K, PortrayalCatalogue 11K, FeatureCatalog 8.7K, S100Engine 5.2K, GeoMetryLibrary 3.9K, LuaScriptingReference 1.4K). 835 commits, 2021-12 to 2026-11.
+- Compared with: KHOA S-100 Viewer (`S-100SimpleEditor`, KHOA below). The assessment of that side is in that repository, `Document/TechDocs/2026-11-08-code-assessment.md`.
+- Legend: `[ ]` shows whether an item is handled. When fixed, `[x]` and the commit hash.
 
-## 1. 총평
+## 1. Overall
 
-| 영역 | 점수 (10) | 한 줄 요약 |
+| Area | Score (10) | One-line summary |
 |---|---|---|
-| 기능 범위 | 5 | S-101 8211/GML, 전 제품 FC/PC 27종 로딩, 버전 인식 카탈로그 관리, S-102 HDF5(초기), 교환세트 읽기, 8211 쓰기, S101Creator 편집 API. **S-104/111/413 렌더링·S-98 IC 그리기·업데이트 생성 없음** |
-| 아키텍처 | 6 | KHOA보다 명확히 신형: 범용 `S100Layer`/`S100SpatialObject`, `CatalogManager`(제품+버전), 별도 `PortrayalCatalogue` 프로젝트, Part 9 드로잉 인스트럭션 클래스, S-100 Ed5 모델(GM_*, CI_*, 서명·Permit). 그러나 코어에 MFC·D2D 결합이 남아 있음 |
-| 코드 품질 | 5 | 스마트 포인터 284곳(KHOA 6곳), UTF-8 규약 채택(W 접미 getter 176개). 그래도 raw `new` 631곳이 다수. `S101Cell.cpp` 5,620줄 |
-| 엔지니어링 관행 | 3 | 자동 테스트 0, CI 없음. 문서는 KHOA보다 낫다(BUILD.md, CONVENTIONS.md, DOXYGEN.md, Common.props) |
+| Feature scope | 5 | S-101 8211/GML, loading of 27 FC/PC for all products, version-aware catalogue management, S-102 HDF5 (early), exchange set reading, 8211 writing, S101Creator editing API. **No S-104/111/413 rendering, no S-98 IC drawing, no update creation** |
+| Architecture | 6 | Clearly newer than KHOA: generic `S100Layer`/`S100SpatialObject`, `CatalogManager` (product + version), a separate `PortrayalCatalogue` project, Part 9 drawing instruction classes, the S-100 Ed5 model (GM_*, CI_*, signatures, Permit). But MFC and D2D coupling remains in the core |
+| Code quality | 5 | Smart pointers in 284 places (6 in KHOA), UTF-8 convention adopted (176 getters with the W suffix). Even so, raw `new` in 631 places is the majority. `S101Cell.cpp` is 5,620 lines |
+| Engineering practice | 3 | 0 automated tests, no CI. The documentation is better than KHOA's (BUILD.md, CONVENTIONS.md, DOXYGEN.md, Common.props) |
 
-KHOA 뷰어의 **정리된 포크**다. 완전 재작성은 아니며(공통 파일에서 정규화 기준 30~40% 라인 공유), 설계는 OpenS100 쪽이 새롭다. 라이브러리화의 출발점으로 KHOA보다 적합하다. 다만 "기능은 KHOA, 구조는 OpenS100"인 상태라 KHOA 기능을 가져오면서 구조를 지켜야 한다.
+It is a **cleaned-up fork** of the KHOA viewer. It is not a complete rewrite (the common files share 30 to 40% of their lines after normalisation), and the design is newer on the OpenS100 side. It is a better starting point for a library than KHOA. However, the state is "features in KHOA, structure in OpenS100", so the structure has to be kept while the KHOA features are brought in.
 
-## 2. 잘된 점
+## 2. What is done well
 
-- `GISLibrary/CatalogManager`: 제품과 **버전**으로 FC/PC 선택. opens100-web의 `CatalogueRegistry`와 같은 방향(ready/fallback/unresolved 상태 모델은 아직 없음).
-- `GISLibrary/S10XGML.cpp`(1,735줄): 제품 무관 S-1xx GML 읽기. `S100Layer.cpp:51`에서 확장자·제품으로 분기.
-- `PortrayalCatalogue` 프로젝트 분리, CSP Context/ContextParameter, PC 설정 UI(최근 커밋).
-- `S101Creator.cpp`(1,234줄): 피처·정보 레코드 추가/삭제, 속성, 기하 API. `S101Cell::Save`/`SaveAsENC`/`SaveAsGML`(`S101Cell.cpp:3438`)로 8211·GML 쓰기.
-- S-100 Ed5 모델 클래스: `GM_*`, `CI_*`, `S100_SE_*`(서명), Permit, `ExchangeCatalogue`.
-- `CONVENTIONS.md`와 `OpenS100.Common.props`(`/utf-8`)로 인코딩 문제를 빌드 수준에서 차단. KHOA에는 없다.
-- `FeatureCatalog` 프로젝트는 MFC 없이 컴파일된다(`UseOfMfc=false`). 코어 분리의 첫 사례.
-- `LayerManager.cpp` 1,911줄(KHOA 9,749줄).
+- `GISLibrary/CatalogManager`: selects the FC/PC by product and **version**. The same direction as `CatalogueRegistry` in opens100-web (there is no ready/fallback/unresolved state model yet).
+- `GISLibrary/S10XGML.cpp` (1,735 lines): product-independent reading of S-1xx GML. It branches on extension and product at `S100Layer.cpp:51`.
+- The `PortrayalCatalogue` project is separate, CSP Context/ContextParameter, PC settings UI (recent commits).
+- `S101Creator.cpp` (1,234 lines): API to add/delete feature and information records, attributes and geometry. 8211 and GML writing through `S101Cell::Save`/`SaveAsENC`/`SaveAsGML` (`S101Cell.cpp:3438`).
+- S-100 Ed5 model classes: `GM_*`, `CI_*`, `S100_SE_*` (signatures), Permit, `ExchangeCatalogue`.
+- `CONVENTIONS.md` and `OpenS100.Common.props` (`/utf-8`) block encoding problems at the build level. KHOA does not have this.
+- The `FeatureCatalog` project compiles without MFC (`UseOfMfc=false`). The first case of separating the core.
+- `LayerManager.cpp` is 1,911 lines (9,749 lines in KHOA).
 
-## 3. 문제점
+## 3. Problems
 
-### 3.1 견고성 (KHOA와 공유하는 버그)
+### 3.1 Robustness (bugs shared with KHOA)
 
-- [ ] **이중 delete 가능.** `GISLibrary/S101Cell.cpp:227, 248` `delete updateInformation` 후 nullptr 미대입. KHOA와 동일 패턴. 호출 경로(생성자·소멸자·재오픈) 확인 후 수정.
-- [ ] **8211 레코드 루프.** `S101Cell.cpp:418, 572` `subFieldCount < 1`이면 포인터를 전진시키지 않고 `continue`. 손상 파일에서 무한 루프 가능. 레코드 길이·버퍼 경계 검증 없음.
-- [ ] pugi `xml_parse_result`를 받아 놓고 확인하지 않는 곳 점검: `S100Engine/S100PCLineStylesReader.cpp:61`, `GISLibrary/ExchangeCatalogue.cpp:27`, `IC_InteroperabilityCatalogue.cpp:9`, `LayerManager.cpp:1715, 1781`.
-- [ ] XSLT 경로가 `..\TEMP\input.xml` 디스크 왕복(`LayerManager.cpp:1314`).
+- [ ] **Possible double delete.** `GISLibrary/S101Cell.cpp:227, 248` `delete updateInformation` without assigning nullptr afterwards. The same pattern as KHOA. Fix after checking the call paths (constructor, destructor, reopen).
+- [ ] **8211 record loop.** `S101Cell.cpp:418, 572` when `subFieldCount < 1`, it does `continue` without advancing the pointer. An infinite loop is possible on a corrupt file. No validation of record length or buffer bounds.
+- [ ] Check the places that receive a pugi `xml_parse_result` and do not check it: `S100Engine/S100PCLineStylesReader.cpp:61`, `GISLibrary/ExchangeCatalogue.cpp:27`, `IC_InteroperabilityCatalogue.cpp:9`, `LayerManager.cpp:1715, 1781`.
+- [ ] The XSLT path makes a round trip to disk through `..\TEMP\input.xml` (`LayerManager.cpp:1314`).
 
-### 3.2 아키텍처
+### 3.2 Architecture
 
-- [ ] **코어에 MFC·D2D 결합.** `PortrayalCatalogue.h`에 `ID2D1Factory`/`ID2D1StrokeStyle`. `PortrayalCatalogue`, `GeoMetryLibrary`가 `UseOfMfc=Dynamic`. `S100Engine`에 `CString` 50곳, D2D/GDI 약 250곳(렌더러 역할이라 일부는 정당). `GISLibrary` 레이어·공간객체 API가 `CString`/`HDC`를 받고 생성자가 `D2D1Resources*`를 받음(`S100Layer::Open`). 모델과 렌더링이 분리돼 있지 않다.
-- [ ] `S101Cell.cpp` 5,620줄: 8211 I/O, 모델, 업데이트 적용(2426~3243줄), 쓰기, GML 출력이 한 클래스.
-- [ ] 픽 리포트가 라이브러리가 아니라 뷰(`OpenS100View.cpp:1191-1375`)에 있음.
-- [ ] `IC_*` 모델(약 530줄)은 있으나 사용처가 주석 처리된 한 줄(`OpenS100View.cpp:119`)뿐.
-- [ ] `S100H5.cpp` 67줄: 루트 그룹만 읽는 스텁. S-104/111/413 렌더링 없음.
-- [ ] `S101Creator`의 모든 `Add*`가 `std::string`/`std::wstring` 두 벌(규약상 의도된 중복이나 템플릿 또는 변환 레이어로 줄일 수 있음).
-- [ ] `S100Geometry/` 폴더가 있으나 솔루션에 없음(죽은 폴더?).
+- [ ] **MFC and D2D coupling in the core.** `ID2D1Factory`/`ID2D1StrokeStyle` in `PortrayalCatalogue.h`. `PortrayalCatalogue` and `GeoMetryLibrary` use `UseOfMfc=Dynamic`. `S100Engine` has `CString` in 50 places and D2D/GDI in about 250 places (it has the role of a renderer, so some of it is justified). The layer and spatial object APIs of `GISLibrary` take `CString`/`HDC`, and the constructor takes `D2D1Resources*` (`S100Layer::Open`). The model and the rendering are not separated.
+- [ ] `S101Cell.cpp` is 5,620 lines: 8211 I/O, the model, applying updates (lines 2426 to 3243), writing and GML output are in one class.
+- [ ] The pick report is in the view (`OpenS100View.cpp:1191-1375`), not in the library.
+- [ ] The `IC_*` model (about 530 lines) exists, but its only use is one commented-out line (`OpenS100View.cpp:119`).
+- [ ] `S100H5.cpp` is 67 lines: a stub that reads only the root group. No S-104/111/413 rendering.
+- [ ] Every `Add*` of `S101Creator` comes in two versions, `std::string`/`std::wstring` (duplication intended by the convention, but it can be reduced with a template or a conversion layer).
+- [ ] The `S100Geometry/` folder exists but is not in the solution (a dead folder?).
 
-### 3.3 엔지니어링 관행
+### 3.3 Engineering practice
 
-- [ ] **자동 테스트 0.** `OpenS100/TestGISLibrary.cpp`는 앱 내 수동 코드. CI 없음(`.github` 없음).
-- [ ] Doxygen 설정은 있으나 문서 주석이 있는 헤더는 2개.
-- [ ] `vcpkg.json` 이름이 `my-geospatial-app`, 베이스라인 없음, 버전 고정 없음. `extlibs/Lua`에 lua51 DLL/LIB가 git에 추적됨(vcpkg `lua` 포트로 대체 가능).
-- [ ] 툴셋 v143(VS2022), C++17. BUILD.md도 VS2022 기준. 지침 6(C++20, VS2026)과 불일치.
-- [ ] 경고 설정 Level3, `/permissive-`·경고-에러 미설정.
-- [ ] 커밋 메시지 대부분 한 단어("mac", "local", "host"). `dev-jogm`이 `main`보다 41커밋 앞. 원격 전용 브랜치 `makeUpdateFile`(업데이트 생성 기능)이 병합되지 않음.
-- [ ] 추적 중인 대용량: `Documents/OpenS100.eap` 5.4MB, `ProgramData/PC/S413_Portrayal/S413_Portrayal.zip`, Lua DLL/LIB, 폰트. FC XML 합계 수 MB(S-101 2MB).
+- [ ] **0 automated tests.** `OpenS100/TestGISLibrary.cpp` is manual code inside the app. No CI (no `.github`).
+- [ ] The Doxygen configuration exists, but 2 headers have documentation comments.
+- [ ] The name in `vcpkg.json` is `my-geospatial-app`, no baseline, no version pinning. The lua51 DLL/LIB in `extlibs/Lua` is tracked in git (it can be replaced with the vcpkg `lua` port).
+- [ ] Toolset v143 (VS2022), C++17. BUILD.md is also based on VS2022. It does not match directive 6 (C++20, VS2026).
+- [ ] Warning setting Level3, `/permissive-` and warnings as errors are not set.
+- [ ] Most commit messages are one word ("mac", "local", "host"). `dev-jogm` is 41 commits ahead of `main`. The remote-only branch `makeUpdateFile` (the update creation feature) is not merged.
+- [ ] Large tracked files: `Documents/OpenS100.eap` 5.4MB, `ProgramData/PC/S413_Portrayal/S413_Portrayal.zip`, the Lua DLL/LIB, fonts. The FC XML files total several MB (S-101 is 2MB).
 
-## 4. 개선 우선순위
+## 4. Improvement priorities
 
-Phase 0([작업 로그](2026-11-08-phase0-worklog.md))에서 1~5, Phase 1 이후에 나머지.
+1 to 5 in Phase 0 ([work log](2026-11-08-phase0-worklog.md)), the rest from Phase 1 on.
 
-1. 3.1의 공유 버그 수정 (KHOA 쪽과 같은 패치).
-2. C++20 + VS2026 v145 전환, `Common.props`에 `/W4 /permissive-` 추가.
-3. `vcpkg.json` 정리(이름·베이스라인), Lua를 vcpkg 포트로.
-4. gtest 프로젝트와 GitHub Actions(수동 트리거 → 바이너리 캐시 후 push 트리거).
-5. `makeUpdateFile` 브랜치 검토·병합.
-6. 코어에서 MFC·D2D 제거(Phase 1). `PortrayalCatalogue.h`의 D2D 타입을 렌더 모듈로, `S100Layer::Open`의 `D2D1Resources*` 의존 제거.
-7. `S101Cell` 분할: 8211 리더/라이터, 모델, 업데이트 적용.
-8. KHOA 업스트림(Phase 2)과 opens100-web 역이식(Phase 3)은 각 계획 문서.
+1. Fix the shared bugs of 3.1 (the same patch as on the KHOA side).
+2. Move to C++20 + VS2026 v145, add `/W4 /permissive-` to `Common.props`.
+3. Tidy `vcpkg.json` (name, baseline), Lua as a vcpkg port.
+4. A gtest project and GitHub Actions (manual trigger, then push trigger after a binary cache).
+5. Review and merge the `makeUpdateFile` branch.
+6. Remove MFC and D2D from the core (Phase 1). Move the D2D types of `PortrayalCatalogue.h` to the render module, remove the `D2D1Resources*` dependency of `S100Layer::Open`.
+7. Split `S101Cell`: 8211 reader/writer, model, applying updates.
+8. The KHOA upstream (Phase 2) and the opens100-web backport (Phase 3) are in their own plan documents.

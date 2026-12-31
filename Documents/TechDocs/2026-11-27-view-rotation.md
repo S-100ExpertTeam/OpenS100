@@ -1,83 +1,83 @@
-# 뷰 회전: 좌표 변환 한곳에서 돌린다 (2026-11-27)
+# View rotation: turned in one place, the coordinate transform (2026-11-27)
 
-- 상태: 라이브러리·뷰어·`opens100-render` 구현과 검증 완료. 격자 데이터(S-102·S-104·S-111)의 회전은 따로 커밋한다(5절).
-- 지침: 1(라이브러리), 18(전 플랫폼), 23(그림 확인). 관련: [opens100-render](2026-11-27-opens100-render.md), [R8](2026-11-24-r8-view-on-every-platform.md).
+- Status: implementation and verification of the library, the viewer and `opens100-render` are done. The rotation of gridded data (S-102, S-104, S-111) is committed separately (section 5).
+- Directives: 1 (library), 18 (all platforms), 23 (checking the picture). Related: [opens100-render](2026-11-27-opens100-render.md), [R8](2026-11-24-r8-view-on-every-platform.md).
 
-## 1. 무엇이 문제였나
+## 1. What the problem was
 
-`Scaler`에는 회전 각도(`SetRotationDegree`, `Rotate`)가 있었고 뷰어는 Home·End 키로 ±10°씩 돌렸다. 그러나 그림이 맞지 않았다: 수심 숫자가 육지 위에 놓였다. `opens100-render`를 만들 때 이 때문에 `rotation`을 뺐다([opens100-render](2026-11-27-opens100-render.md)).
+`Scaler` had a rotation angle (`SetRotationDegree`, `Rotate`) and the viewer turned by ±10° with the Home and End keys. But the picture was not right: sounding digits were placed on land. Because of this, `rotation` was left out when `opens100-render` was made ([opens100-render](2026-11-27-opens100-render.md)).
 
-원인은 회전이 **두 군데에 반쯤씩** 구현되어 있었기 때문이다.
+The cause was that rotation was implemented **half each in two places**.
 
-- `Scaler::WorldToDevice`·`DeviceToWorld`는 `rotate` 인자를 받기만 하고 쓰지 않았다. 즉 좌표 변환은 회전을 몰랐다.
-- 그리는 쪽(`DisplayListPainter`)이 일곱 군데에서 손으로 돌렸다: 점 심벌·글자·선분의 끝점은 화면 좌표를 직접 회전시키고, 면과 선은 렌더러 변환(`RotateAbout`)으로 돌렸다.
-- **빠진 곳**: 축소했을 때(축척 ≥ `NewGeometryScale`) 면과 선은 데이터셋 좌표로 보관한 경로를 `ViewTransform()`으로 그리는데, 이 변환에 회전이 없었다. 그래서 축소한 화면에서는 점(수심, 심벌)만 돌고 면(육지, 수심 구역)은 돌지 않았다.
-- 그 밖에도 맞지 않았다: 글자의 오프셋이 점과 함께 회전했다, 마우스 위치(`DeviceToWorld`)와 선택이 회전을 몰랐다, 방위(등화 섹터, 유도선)가 회전을 몰랐다.
+- `Scaler::WorldToDevice` and `DeviceToWorld` only accepted the `rotate` argument and did not use it. That is, the coordinate transform did not know about rotation.
+- The drawing side (`DisplayListPainter`) turned things by hand in seven places: for point symbols, text and the end points of segments it rotated the screen coordinates directly, and areas and lines were turned with the renderer transform (`RotateAbout`).
+- **The place that was missed**: when zoomed out (scale ≥ `NewGeometryScale`), areas and lines draw paths retained in dataset coordinates with `ViewTransform()`, and this transform had no rotation. So on a zoomed-out screen only points (soundings, symbols) turned and areas (land, depth areas) did not.
+- Other things were wrong as well: the offset of text rotated together with the point, the mouse position (`DeviceToWorld`) and selection did not know about rotation, and bearings (light sectors, leading lines) did not know about rotation.
 
-## 2. 설계
+## 2. Design
 
-**회전은 `Scaler`의 좌표 변환이 한다.** 그리는 쪽은 회전을 모른다.
+**Rotation is done by the coordinate transform of `Scaler`.** The drawing side does not know about rotation.
 
-- `WorldToDevice`·`WorldToDevice_F`·`DeviceToWorld`가 회전을 적용한다: 지도의 점은 돌아간 화면의 제자리로, 화면의 점은 지도의 제자리로 간다. 회전은 화면 중심(`sox`, `soy`)에 대해 시계 방향이다.
-- `rotate = false`를 주면 회전을 뺀다(북쪽이 위인 화면이었다면의 좌표). 지도 범위를 화면 모서리에서 다시 잡는 곳(`AdjustScreenMap_Internal`)과, 축에 나란한 그림을 렌더러 변환으로 돌리는 곳(격자 영상)이 쓴다.
-- 각도는 0~359로 정규화한다. **의미: 그림이 시계 방향으로 그만큼 돌아간다 = 북쪽이 위에서 시계 방향으로 그만큼에 있다.** 침로 040°를 위로 하려면 -40(=320)을 준다.
-- `mxMin`~`myMax`(지도 범위)는 전과 같이 **회전하지 않은** 화면의 범위다. `GetMap()`은 돌아간 화면이 실제로 보여 주는 범위(네 모서리의 경계 상자)를 준다 — 레이어·피처를 걸러 내는 곳이 쓴다.
-- `Scaler::NorthOnScreen(mx, my)`: 그 점에서 북쪽이 화면 위에서 시계 방향으로 몇 도인가. 뷰의 회전 + 극 투영의 `NorthAngle`. 방위를 그리는 곳은 이것만 더하면 된다.
-- 0°일 때의 산술은 전과 같다(같은 식, 같은 순서): 그림이 바이트 단위로 같아야 한다.
+- `WorldToDevice`, `WorldToDevice_F` and `DeviceToWorld` apply the rotation: a point on the map goes to its proper place on the turned screen, and a point on the screen goes to its proper place on the map. The rotation is clockwise about the centre of the screen (`sox`, `soy`).
+- Passing `rotate = false` leaves the rotation out (the coordinates as they would be if the screen were north-up). It is used where the map extent is taken again from the screen corners (`AdjustScreenMap_Internal`) and where an axis-aligned picture is turned with the renderer transform (grid images).
+- The angle is normalised to 0~359. **Meaning: the picture is turned clockwise by that much = north is that much clockwise from up.** To put course 040° up, give -40 (=320).
+- `mxMin`~`myMax` (the map extent) is, as before, the extent of the **unrotated** screen. `GetMap()` gives the extent that the turned screen actually shows (the bounding box of the four corners) — it is used where layers and features are filtered.
+- `Scaler::NorthOnScreen(mx, my)`: how many degrees clockwise from the top of the screen north is at that point. The rotation of the view + the `NorthAngle` of the polar projection. A place that draws bearings only has to add this.
+- The arithmetic at 0° is the same as before (the same expressions, the same order): the picture must be byte-identical.
 
-그리는 쪽에서 달라진 것:
+What changed on the drawing side:
 
-| 대상 | 전 | 지금 |
+| Subject | Before | Now |
 |---|---|---|
-| 점 심벌·글자·선분 끝점의 위치 | 손으로 회전 | `WorldToDevice`가 돌린 좌표 그대로 |
-| 확대했을 때의 면·선(화면 좌표 경로) | 렌더러 변환 `RotateAbout` | 변환 없음(좌표가 이미 돌아 있다) |
-| 축소했을 때의 면·선(보관한 경로) | **돌지 않음** | `ViewTransform()` 끝에 `RotateAbout` |
-| 북쪽 기준 회전 심벌(`GeographicCRS`), 유도선, 등화 섹터 호 | 극 투영의 `NorthAngle`만 | `NorthOnScreen`(회전 포함) |
-| 글자, 그 밖의 점 심벌, 면 무늬 | — | 똑바로 선다(읽는 것은 돌지 않는다) |
-| 선 스타일(카탈로그의 선 심벌) | 돌지 않음 | 선을 따라간다(좌표가 돌아 있으므로) |
+| Positions of point symbols, text and segment end points | Rotated by hand | The coordinates as turned by `WorldToDevice` |
+| Areas and lines when zoomed in (screen-coordinate paths) | Renderer transform `RotateAbout` | No transform (the coordinates are already turned) |
+| Areas and lines when zoomed out (retained paths) | **Did not turn** | `RotateAbout` at the end of `ViewTransform()` |
+| Symbols rotated relative to north (`GeographicCRS`), leading lines, light sector arcs | Only the `NorthAngle` of the polar projection | `NorthOnScreen` (rotation included) |
+| Text, the other point symbols, area patterns | — | Stand upright (what is read does not turn) |
+| Line styles (the catalogue's line symbols) | Did not turn | Follow the line (because the coordinates are turned) |
 
-그 밖에:
+Besides that:
 
-- `SetMapFromScreen`(화면의 사각형을 뷰로): 사각형의 가운데가 지도에서 있던 곳을 유지하고, 크기는 회전하지 않은 화면의 크기로 잡는다.
-- `MoveMap`: 회전했을 때는 "세계의 끝이 화면의 세로줄"이 아니므로, 뷰의 중심을 세계 한 바퀴 안에 두는 것으로 경도 넘김을 처리한다. 0°일 때의 처리는 그대로다.
-- `GetMap()`의 모서리 회전 방향을 바로잡았다(화면이 시계 방향이면 모서리는 반시계). 가운데에 대칭인 사각형이라 경계 상자는 전과 같다.
-- `GeometryPainter`의 폴리라인 걸러 내기가 `mxMin`~`myMax` 대신 `GetMap()`을 쓴다(배경 셰이프파일).
+- `SetMapFromScreen` (a rectangle on the screen to the view): keeps the place on the map where the middle of the rectangle was, and takes the size as the size on the unrotated screen.
+- `MoveMap`: when rotated, it is not the case that "the end of the world is a vertical line on the screen", so crossing the longitude wrap is handled by keeping the centre of the view within one turn of the world. The handling at 0° is as it was.
+- The direction in which `GetMap()` rotates the corners was corrected (if the screen is clockwise, the corners are anticlockwise). The rectangle is symmetric about the middle, so the bounding box is the same as before.
+- The polyline filtering of `GeometryPainter` uses `GetMap()` instead of `mxMin`~`myMax` (background shapefile).
 
-## 3. 뷰어
+## 3. Viewer
 
-- 툴바에 버튼 셋(`res/toolbar3.bmp`에 그림 셋을 그려 넣었다): **왼쪽으로 10°**(`T11`, Home), **오른쪽으로 10°**(`T12`, End), **북쪽 위로**(`T13`). 북쪽 위 버튼은 돌아가 있을 때만 켜진다.
-- `COpenS100View::TurnMap(degrees)`가 두 뷰(`gisLib`, `gisLib2`)를 함께 돌린다. 전에는 Home·End가 `gisLib`만 돌렸다.
-- 상태 표시줄: 축척·위도·경도 뒤에, 돌아가 있으면 `North 30°`(북쪽이 위에서 시계 방향으로 몇 도인지). 표시하는 코드 두 벌을 `ShowViewStatus()` 하나로 모았다.
-- 영역 확대(`ZOOM_AREA`)가 `Scaler::SetMapFromScreen`을 쓴다: 돌아간 화면에서도 끌어 그린 사각형이 뷰가 된다.
-- 피처 선택 상자(점 둘레 10픽셀): 크기는 회전하지 않은 화면의 것, 자리는 돌아간 화면에서 그 점이 있는 곳.
-- 끌어 옮기기, 휠 확대, 마우스 위치의 위도·경도는 `DeviceToWorld`·`MoveMap`을 거치므로 고칠 것이 없었다.
+- Three buttons on the toolbar (three pictures were drawn into `res/toolbar3.bmp`): **10° to the left** (`T11`, Home), **10° to the right** (`T12`, End), **north up** (`T13`). The north-up button is enabled only while the view is turned.
+- `COpenS100View::TurnMap(degrees)` turns the two views (`gisLib`, `gisLib2`) together. Before, Home and End turned only `gisLib`.
+- Status bar: after scale, latitude and longitude, `North 30°` if the view is turned (how many degrees clockwise from up north is). The two copies of the code that displays this were gathered into one `ShowViewStatus()`.
+- Area zoom (`ZOOM_AREA`) uses `Scaler::SetMapFromScreen`: on a turned screen too, the rectangle drawn by dragging becomes the view.
+- Feature selection box (10 pixels around the point): the size is that of the unrotated screen, the place is where that point is on the turned screen.
+- Dragging to move, wheel zoom, and the latitude and longitude of the mouse position go through `DeviceToWorld` and `MoveMap`, so there was nothing to fix.
 
 ## 4. `opens100-render`
 
-`view.rotation`(정수, -360~360, 기본 0)을 넣었다. 보고서(JSON)에 `rotation`(0~359)이 나온다. `bbox`와 함께 주면 범위는 회전하지 않은 그림의 것이고, 보고서의 `bbox`는 돌아간 그림을 담는 범위다. 문서: [apps/render/README.md](../../apps/render/README.md).
+`view.rotation` (integer, -360~360, default 0) was added. The report (JSON) gives `rotation` (0~359). When it is given together with `bbox`, the extent is that of the unrotated picture, and the `bbox` of the report is the extent that contains the turned picture. Documentation: [apps/render/README.md](../../apps/render/README.md).
 
-## 5. 격자 데이터(S-102·S-104·S-111)
+## 5. Gridded data (S-102, S-104, S-111)
 
-`CoverageDataset.cpp`의 회전은 **따로 커밋한다**: 이 작업을 하는 동안 다른 작업이 같은 파일을 고치고 있었다.
+The rotation in `CoverageDataset.cpp` is **committed separately**: while this work was being done, other work was changing the same file.
 
-- 격자 영상(S-102 수심 색, 극 투영에서 다시 표본화한 영상)은 화면의 축에 나란한 사각형으로 그린다. 회전했을 때는 회전하지 않은 좌표(`rotate = false`)로 놓고 렌더러 변환으로 돌린다. 띠를 화면 밖이라고 건너뛰는 검사는 회전했을 때 하지 않는다.
-- 북쪽 기준 심벌(S-111 화살표)은 `NorthOnScreen`을 더한다.
+- Grid images (S-102 depth colours, images resampled in the polar projection) are drawn as rectangles aligned with the axes of the screen. When rotated, they are placed with unrotated coordinates (`rotate = false`) and turned with the renderer transform. The check that skips a strip because it is off screen is not made when rotated.
+- Symbols relative to north (S-111 arrows) add `NorthOnScreen`.
 
-이 커밋이 들어가기 전에는 회전한 뷰에서 격자 영상이 돌지 않고 화살표의 방향이 회전만큼 어긋난다(화살표의 위치는 맞다). 격자 데이터를 회전해서 그려 확인한 것은 없다.
+Until this commit goes in, in a rotated view the grid images do not turn and the direction of the arrows is off by the rotation (the position of the arrows is right). Nothing has been checked by drawing gridded data rotated.
 
-## 6. 검증
+## 6. Verification
 
-- **0°에서 그림이 그대로다.** Windows Debug x64·Release x64: 그림 62장이 바꾸기 전과 같다(다른 픽셀 0%). Linux: `opens100-render` 그림 네 장이 바이트 단위로 같다.
-- 새 테스트(Windows 전체 237개 중 233개 통과·4개 건너뜀):
-  - `ScalerRotation.TurnsThePictureClockwiseAboutTheCentreOfTheScreen`: 90°에서 북쪽이 오른쪽, 중심은 제자리, `rotate=false`는 회전 없음, 각도 정규화.
-  - `ScalerRotation.ScreenToMapUndoesMapToScreen`: 여섯 각도에서 왕복, `GetMap()`이 화면의 모든 점을 담는다, `MoveMap`·`SetMapFromScreen`이 돌아간 화면에서 맞다.
-  - `RenderSmoke.ATurnedViewTurnsTheWholeChart`: 항만 셀을 축소·확대 두 축척에서 0°·90°·30°·360°로 그린다. 360°는 0°와 한 픽셀도 다르지 않다. 90° 그림은 0° 그림의 픽셀을 중심에 대해 1/4바퀴 옮긴 것과 견주어 다른 픽셀이 9.4%(축소)·1.1%(확대)다 — 똑바로 서는 글자·심벌·무늬와 선의 가장자리만큼이다. 고치기 전에는 축소에서 면이 돌지 않았으므로 이 값이 컸을 것이다(재지 않았다).
-- 눈으로 본 그림: Windows `rotation_out_030.png`·`rotation_in_030.png`, Linux `opens100-render`의 30° 그림(부산항, 1:8 000) — 수심 숫자가 물 위에 있고 글자가 똑바로 서 있다.
+- **At 0° the picture is as it was.** Windows Debug x64 and Release x64: 62 pictures are the same as before the change (0% differing pixels). Linux: four `opens100-render` pictures are byte-identical.
+- New tests (Windows: of 237 in total, 233 pass and 4 are skipped):
+  - `ScalerRotation.TurnsThePictureClockwiseAboutTheCentreOfTheScreen`: at 90° north is to the right, the centre stays where it is, `rotate=false` gives no rotation, angle normalisation.
+  - `ScalerRotation.ScreenToMapUndoesMapToScreen`: round trip at six angles, `GetMap()` contains every point of the screen, `MoveMap` and `SetMapFromScreen` are right on a turned screen.
+  - `RenderSmoke.ATurnedViewTurnsTheWholeChart`: draws a harbour cell at two scales, zoomed out and zoomed in, at 0°, 90°, 30° and 360°. 360° does not differ from 0° by a single pixel. The 90° picture, compared with the pixels of the 0° picture moved a quarter turn about the centre, differs in 9.4% (zoomed out) and 1.1% (zoomed in) of the pixels — that is the amount of the text, symbols and patterns that stand upright and of the edges of lines. Before the fix, areas did not turn when zoomed out, so this value would have been large (not measured).
+- Pictures looked at by eye: Windows `rotation_out_030.png` and `rotation_in_030.png`, and the 30° picture of `opens100-render` on Linux (Busan harbour, 1:8 000) — the sounding digits are on the water and the text stands upright.
 
-## 7. 확인하지 못한 것
+## 7. What could not be verified
 
-- **뷰어 화면.** 빌드했고 실행은 된다. 툴바 버튼의 모양, 돌린 화면에서 끌어 옮기기·선택·영역 확대가 맞는지는 화면에서 보지 않았다.
-- 극 투영에서의 회전, S-101이 아닌 제품의 회전, 교환 카탈로그·System Database 차트의 회전.
-- 격자 데이터의 회전(5절).
-- 회전했을 때 글자·심벌의 겹침: 똑바로 서는 것들의 자리가 달라지므로 겹치는 곳이 0°와 다르다. 조정한 것은 없다.
-- 레이어 정보 상자(`LayerManager`의 레이어 범위 사각형)는 회전했을 때 범위의 두 모서리를 잇는 축에 나란한 사각형으로 그려진다. 고치지 않았다.
+- **The viewer screen.** It was built and it runs. The look of the toolbar buttons, and whether dragging to move, selection and area zoom are right on a turned screen, were not looked at on screen.
+- Rotation in the polar projection, rotation of products other than S-101, rotation of the exchange catalogue and of System Database charts.
+- Rotation of gridded data (section 5).
+- Overlap of text and symbols when rotated: the places of the things that stand upright change, so where they overlap differs from 0°. Nothing was adjusted.
+- The layer information box (the layer extent rectangle of `LayerManager`) is drawn, when rotated, as an axis-aligned rectangle joining the two corners of the extent. Not fixed.

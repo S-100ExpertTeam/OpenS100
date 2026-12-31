@@ -1,42 +1,42 @@
-# 렌더 검증 기록 (2026-11-09)
+# Render verification record (2026-11-09)
 
-Phase 1에서 그리기 코드를 여러 번 옮겼다(GDI 그리기 → `GdiGeometryRenderer`, D2D 뷰 변환 → `D2DView.h`,
-`Scaler` API 변경, `/W4` 정리 등). 지침 23번대로 실제 화면으로 확인해야 하는 변경이다.
+Phase 1 moved the drawing code several times (GDI drawing → `GdiGeometryRenderer`, D2D view transforms → `D2DView.h`,
+the `Scaler` API change, the `/W4` cleanup, and so on). As directive 23 says, these are changes that must be checked on a real screen.
 
-## 화면 캡처는 처음에는 불가능했다
+## Screen capture was not possible at first
 
-`agent-desktop`으로 뷰어를 띄우고 접근성 트리까지는 읽었지만 스크린숏은 실패했다
-(`BitBlt failed for display capture`, PowerShell `CopyFromScreen`도 `The handle is invalid`).
-원인은 사용자 세션이 원격 연결 해제 상태(`qwinsta` 기준 `Disc`)였기 때문이다. 연결이 끊긴 RDP 세션은
-데스크톱을 그리지 않으므로 어떤 캡처 API도 동작하지 않는다. 세션이 연결되어 있을 때 다시 시도한다.
+With `agent-desktop` I started the viewer and could read the accessibility tree, but the screenshot failed
+(`BitBlt failed for display capture`; PowerShell `CopyFromScreen` also gave `The handle is invalid`).
+The cause was that the user's session was in the remote-disconnected state (`Disc` according to `qwinsta`). A disconnected RDP session
+does not draw the desktop, so no capture API works. Try again when the session is connected.
 
-## 실제 화면 확인 (같은 날 오후, 세션 연결 상태)
+## Check on the real screen (afternoon of the same day, session connected)
 
-세션이 연결된 뒤 `agent-desktop`으로 다시 확인했다. `Release_x64\OpenS100.exe`(Phase 1 완료 시점 빌드)에서
-`101KR001C0000.000`을 열고 화면을 캡처했다.
+After the session was connected I checked again with `agent-desktop`. In `Release_x64\OpenS100.exe` (the build at the end of Phase 1)
+I opened `101KR001C0000.000` and captured the screen.
 
-![OpenS100 앱 화면](assets/2026-11-09-render-check/onscreen-OpenS100-101KR001C0000.png)
+![OpenS100 app screen](assets/2026-11-09-render-check/onscreen-OpenS100-101KR001C0000.png)
 
-육지·수심 구역 채움, 해안선, 등대 기호와 등질 문자열(`Fl R 20M`, `Iso W 19M`), 등광 호, 침선, 수심 숫자와 등심선 라벨,
-지명(VLADIVOSTOK, NAKHODKA), 정보 기호와 지시선, 점선 경계가 모두 그려진다. 오프스크린 결과와 같은 모양이고 이상 징후는 없다.
+Land and depth area fills, the coastline, lighthouse symbols and light character strings (`Fl R 20M`, `Iso W 19M`), light arcs, wrecks, sounding numbers and depth contour labels,
+place names (VLADIVOSTOK, NAKHODKA), information symbols and leader lines, and dashed boundaries are all drawn. It looks the same as the offscreen result and there is no sign of anything wrong.
 
-자동화 방법(다음에 다시 할 때):
+How to automate it (for the next time):
 
-- 이 서버의 `agent-desktop`은 접근성 동작만 허용한다(마우스·키보드 입력 불가). 툴바 버튼은 이름이 없어 접근성으로 누를 수 없다.
-- 그래서 앱의 명령을 직접 보낸다: 메인 창에 `WM_COMMAND`(`PostMessage(hwnd, 0x0111, id, 0)`). 명령 ID는 `resource.h`의
-  `T1`(322, 열기) `T3`(324, 확대) `T4`(325, 축소) `T6`(327, 레이어에 맞춤).
-- 열기 대화상자는 표준 대화상자라 접근성으로 다룬다: 파일 이름 입력란(automation id 1148)에 경로를 넣고 `Open`(id 1)을 누른다.
-- 명령줄 인자로 준 데이터셋 경로는 열리지 않는다(`ProcessShellCommand`가 문서를 만들 뿐 레이어를 추가하지 않음). 뷰어 쪽은 열린다.
+- `agent-desktop` on this server allows accessibility actions only (no mouse or keyboard input). The toolbar buttons have no names, so they cannot be pressed through accessibility.
+- So send the app's commands directly: `WM_COMMAND` to the main window (`PostMessage(hwnd, 0x0111, id, 0)`). The command IDs are in `resource.h`:
+  `T1` (322, open) `T3` (324, zoom in) `T4` (325, zoom out) `T6` (327, fit to layer).
+- The open dialog is a standard dialog, so handle it through accessibility: put the path in the file name box (automation id 1148) and press `Open` (id 1).
+- A dataset path given as a command line argument is not opened (`ProcessShellCommand` only creates the document and does not add a layer). On the viewer side it is opened.
 
-## 세션이 끊겨 있을 때를 위한 것: 오프스크린 렌더 테스트
+## For when the session is disconnected: the offscreen render test
 
 `Tests/OpenS100Tests/RenderSmokeTest.cpp`
 
-- 뷰어와 같은 경로(`CGISLibraryApp::Draw(HDC)`)로 그리되 대상이 32비트 메모리 비트맵이다.
-  창도, 대화형 데스크톱도 필요 없다(연결이 끊긴 세션에서도 동작함을 확인).
-- 결과를 PNG로 저장한다. 출력 위치는 환경 변수 `S100_RENDER_OUT`(없으면 테스트 임시 폴더).
-- `RenderSmoke.DrawsKoreanS101CellOffscreen`: KOR_TDS의 가장 작은 셀을 그리고 "빈 화면이 아님"만 단언한다(약 1.3초).
-- `RenderSmoke.DrawsCellsFromEnvironment`: `S100_RENDER_CELLS`(`;` 구분 경로)에 적은 셀을 그린다. 기본은 건너뜀.
+- It draws through the same path as the viewer (`CGISLibraryApp::Draw(HDC)`), but the target is a 32-bit memory bitmap.
+  It needs neither a window nor an interactive desktop (confirmed to work in a disconnected session too).
+- It saves the result as a PNG. The output location is the environment variable `S100_RENDER_OUT` (the test temporary folder if it is not set).
+- `RenderSmoke.DrawsKoreanS101CellOffscreen`: draws the smallest cell of KOR_TDS and asserts only "not a blank screen" (about 1.3 seconds).
+- `RenderSmoke.DrawsCellsFromEnvironment`: draws the cells listed in `S100_RENDER_CELLS` (paths separated by `;`). Skipped by default.
 
 ```
 cd Debug_x64
@@ -45,32 +45,32 @@ set S100_RENDER_CELLS=D:\s100-reference\tds\KOR_TDS\S100_ROOT\S-101\DATASET_FILE
 OpenS100Tests.exe --gtest_filter=RenderSmoke.*
 ```
 
-픽셀 단위 골든 이미지 비교는 디스플레이 리스트 IR(Phase 3)과 함께 넣는다. 지금은 사람이나 에이전트가
-PNG를 직접 보는 용도다.
+Pixel-level golden image comparison goes in together with the display list IR (Phase 3). For now this is for a person or an agent
+to look at the PNG directly.
 
-## 이번 결과 (커밋 5466bc38 기준, Debug x64)
+## This result (as of commit 5466bc38, Debug x64)
 
-| 셀 | 이미지 | 확인한 것 |
+| Cell | Image | What was checked |
 |---|---|---|
-| 101KR003G2M00 (먼바다) | `assets/2026-11-09-render-check/101KR003G2M00.png` | 수심 구역 채움, 영역 패턴, 수심 숫자, 지명 텍스트, 정보 심볼 |
-| 101KR005G3E12 (통영 부근) | `assets/2026-11-09-render-check/101KR005G3E12.png` | 육지·수심 구역 색, 등심선, 등화 문자열(`Fl R 4s11m8M`), 부표·교량·항만 이름, 등광 부채꼴 |
-| 101KR004F4H20 (광양·여수) | `assets/2026-11-09-render-check/101KR004F4H20.png` | 위와 같음 + 항로 표지 밀집 구역, 교통 분리·주의 구역 경계 |
+| 101KR003G2M00 (open sea) | `assets/2026-11-09-render-check/101KR003G2M00.png` | Depth area fills, area patterns, sounding numbers, place name text, information symbols |
+| 101KR005G3E12 (near Tongyeong) | `assets/2026-11-09-render-check/101KR005G3E12.png` | Land and depth area colours, depth contours, light strings (`Fl R 4s11m8M`), buoy, bridge and harbour names, light sectors |
+| 101KR004F4H20 (Gwangyang, Yeosu) | `assets/2026-11-09-render-check/101KR004F4H20.png` | Same as above + an area dense with aids to navigation, traffic separation and precautionary area boundaries |
 
-이상 징후는 보이지 않았다. 셀 전체를 한 화면에 맞춰 그려서 텍스트와 심볼이 겹쳐 보이는 것은
-축척 필터를 적용하지 않은 전체 보기라서 그렇다.
+No sign of anything wrong was seen. Text and symbols look overlapped because the whole cell is drawn fitted to one screen:
+it is a full view with no scale filter applied.
 
-## 성능 기준선 (Release x64, 1600x1000 메모리 비트맵, 셀 전체 보기)
+## Performance baseline (Release x64, 1600x1000 memory bitmap, whole-cell view)
 
-`RenderSmokeTest`가 단계별 시간을 출력한다(`[ timing ]` 줄).
+`RenderSmokeTest` prints the time of each stage (the `[ timing ]` lines).
 
-| 셀 | 카탈로그 로드 | 열기+포트레이얼 | 첫 프레임 | 이후 프레임 4회 |
+| Cell | Catalogue load | Open + portrayal | First frame | 4 later frames |
 |---|---|---|---|---|
 | 101KR003G2M00 | 85 ms | 10 ms | 478 ms | 13 / 13 / 13 / 13 ms |
 | 101KR005G3E12 | 71 ms | 1,625 ms | 185 ms | 133 / 130 / 606 / 273 ms |
 | 101KR004F4H20 | 210 ms | 2,746 ms | 385 ms | 818 / 277 / 754 / 282 ms |
 
-- Debug 빌드는 같은 두 상세 셀에 336초가 걸렸다(반복자 디버깅 때문). 성능 판단은 Release로만 한다.
-- 열기+포트레이얼(8211 파싱 + Lua 규칙 실행)이 셀당 1.6~2.7초로 가장 크다.
-- 프레임 시간이 130~800 ms로 들쭉날쭉하다. 단조 증가는 아니므로 누적 버그는 아니지만, 상호작용에는 느리다.
-  축척별 걸러내기·공간 색인이 없고 매 프레임 전체를 다시 그리기 때문이다. Phase 3(디스플레이 리스트 + Skia)의 목표 수치를 잡을 때 이 표를 기준으로 쓴다.
-- 측정 환경이 연결 끊긴 원격 세션이라 Direct2D가 소프트웨어 경로였을 수 있다. 연결된 세션에서 한 번 더 잰다.
+- The Debug build took 336 seconds for the same two detailed cells (because of iterator debugging). Judge performance with Release only.
+- Open + portrayal (8211 parsing + running the Lua rules) is the largest, at 1.6 to 2.7 seconds per cell.
+- Frame times are uneven, 130 to 800 ms. They do not rise monotonically, so it is not an accumulation bug, but it is slow for interaction.
+  This is because there is no per-scale filtering or spatial index and the whole thing is redrawn every frame. Use this table as the baseline when setting the target numbers for Phase 3 (display list + Skia).
+- The measurement environment was a disconnected remote session, so Direct2D may have been on the software path. Measure once more in a connected session.
