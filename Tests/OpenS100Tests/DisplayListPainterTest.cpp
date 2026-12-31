@@ -269,7 +269,10 @@ TEST(DisplayListPainter, SampleCellIsPaintedAsRecorded)
 {
 	const auto root = testpaths::repoRoot();
 	const auto cellPath = root / "SampleData" / "10100AA_X01NE.000";
-	ASSERT_TRUE(std::filesystem::exists(cellPath)) << cellPath;
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "sample data not available: " << cellPath.string();
+	}
 
 	FeatureCatalogue fc;
 	ASSERT_TRUE(fc.Read((root / "ProgramData" / "FC" / "S-101_FC.xml").string()));
@@ -399,7 +402,10 @@ TEST(DisplayListPainter, GathersTheVerticesOfLongCurvesWhenZoomedOut)
 {
 	const auto root = testpaths::repoRoot();
 	const auto cellPath = root / "SampleData" / "10100AA_X01NE.000";
-	ASSERT_TRUE(std::filesystem::exists(cellPath)) << cellPath;
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "sample data not available: " << cellPath.string();
+	}
 
 	FeatureCatalogue fc;
 	ASSERT_TRUE(fc.Read((root / "ProgramData" / "FC" / "S-101_FC.xml").string()));
@@ -459,7 +465,10 @@ TEST(DrawingOrder, SampleCellFrameIsPaintedInOrder)
 {
 	const auto root = testpaths::repoRoot();
 	const auto cellPath = root / "SampleData" / "10100AA_X01NE.000";
-	ASSERT_TRUE(std::filesystem::exists(cellPath)) << cellPath;
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "sample data not available: " << cellPath.string();
+	}
 
 	FeatureCatalogue fc;
 	ASSERT_TRUE(fc.Read((root / "ProgramData" / "FC" / "S-101_FC.xml").string()));

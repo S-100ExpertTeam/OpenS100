@@ -883,6 +883,9 @@ void LayerManager::BuildPortrayalCatalogue(Layer* l)
 			// A dataset that cannot write the input of the rules is not portrayed: there is
 			// nothing to transform, and the transformation does not take a missing input.
 			auto gml = static_cast<S100SpatialObject*>(l->GetSpatialObject());
+			// The folder is not in a fresh checkout: without it the input cannot be written.
+			std::error_code noFolder;
+			std::filesystem::create_directories("..\\TEMP", noFolder);
 			if (gml == nullptr || !gml->SaveToInputXML("..\\TEMP\\input.xml"))
 			{
 				return;

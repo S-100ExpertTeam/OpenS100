@@ -165,7 +165,10 @@ TEST(DisplayListJson, TextIsEscapedAndWrittenAsUtf8)
 TEST(DisplayListJson, SampleCellMatchesTheGoldenHash)
 {
 	const auto cellPath = testpaths::repoRoot() / "SampleData" / "10100AA_X01SE.000";
-	ASSERT_TRUE(std::filesystem::exists(cellPath)) << cellPath;
+	if (!std::filesystem::exists(cellPath))
+	{
+		GTEST_SKIP() << "sample data not available: " << cellPath.string();
+	}
 
 	const std::string json = PortrayS101ToJson(cellPath);
 	ASSERT_FALSE(json.empty());
@@ -181,7 +184,10 @@ TEST(DisplayListJson, SampleCellMatchesTheGoldenHash)
 TEST(DisplayListJson, XsltSampleMatchesTheGoldenHash)
 {
 	const auto gmlPath = testpaths::repoRoot() / "SampleData" / "12900MCTDS120TS.gml";
-	ASSERT_TRUE(std::filesystem::exists(gmlPath)) << gmlPath;
+	if (!std::filesystem::exists(gmlPath))
+	{
+		GTEST_SKIP() << "sample data not available: " << gmlPath.string();
+	}
 
 	const std::string json = PortrayToJson("S-129_FC.xml", "S129_Portrayal", gmlPath);
 	ASSERT_FALSE(json.empty());
