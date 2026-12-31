@@ -822,7 +822,9 @@ namespace s100::render
 			stroke.width = PEN_WIDTH;
 			if (ls->dashes.size() > 0)
 			{
-				float dashes[] = { (ls->dashes.front()->length + 0.01) / (0.32 * PEN_WIDTH), (ls->intervalLength - ls->dashes.front()->length + 0.01) / (0.32 * PEN_WIDTH) };
+				const float dashes[] = {
+					static_cast<float>((ls->dashes.front()->length + 0.01) / (0.32 * PEN_WIDTH)),
+					static_cast<float>((ls->intervalLength - ls->dashes.front()->length + 0.01) / (0.32 * PEN_WIDTH)) };
 				stroke.dashes.assign(std::begin(dashes), std::end(dashes));
 			}
 
