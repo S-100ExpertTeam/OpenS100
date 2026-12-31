@@ -38,6 +38,7 @@
 #include "SCommonFuction.h"
 #include "CoverageDataset.h"
 #include "DrawingOrder.h"
+#include "S98Interoperability.h"
 #include "GeometryPainter.h"
 #include "SHPFile.h"
 
@@ -1441,3 +1442,48 @@ bool LayerManager::IsFeatureOn(const std::wstring& featureTypeCode)
 	return true;
 }
 
+
+// Here and not with the rest of S98Interoperability: that is part of the portrayal of a
+// dataset, which is built without the layers of a view.
+namespace S100
+{
+	S98ApplyReport S98Interoperability::ApplyToLayers(LayerManager& layers)
+	{
+		// The S-100 layers that are on, with a display list or without (a coverage has none,
+		// and still is a product that is shown).
+		std::vector<S100Layer*> shown;
+		std::set<std::string> names;
+		for (int i = 0; i < layers.LayerCount(); i++)
+		{
+			Layer* layer = layers.GetLayer(i);
+			if (layer == nullptr || !layer->IsS100Layer() || !layer->IsOn())
+			{
+				continue;
+			}
+			auto s100Layer = static_cast<S100Layer*>(layer);
+			const std::string name = ProductName(s100Layer->GetProductNumber());
+			if (!name.empty())
+			{
+				names.insert(name);
+			}
+			shown.push_back(s100Layer);
+		}
+		SetProducts(names);
+
+		S98ApplyReport report;
+		report.combinations.clear();
+		for (S100Layer* layer : shown)
+		{
+			auto dataset = static_cast<S100SpatialObject*>(layer->GetSpatialObject());
+			if (dataset == nullptr || dataset->pcManager == nullptr || dataset->pcManager->displayListSENC == nullptr)
+			{
+				continue;
+			}
+			const S98ApplyReport one = Apply(*dataset->pcManager->displayListSENC, ProductName(layer->GetProductNumber()));
+			report.adjusted += one.adjusted;
+			report.suppressed += one.suppressed;
+			report.combinations = one.combinations;
+		}
+		return report;
+	}
+}

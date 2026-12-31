@@ -1,0 +1,174 @@
+{
+  "name": "opens100",
+  "version": "0.2.2",
+  "description": "Core C++ library for IHO S-100 hydrographic data. The base package is the geodesy module (opens100::latlon); the other modules are features.",
+  "homepage": "https://github.com/S-100ExpertTeam/OpenS100",
+  "license": "MPL-2.0",
+  "supports": "!uwp",
+  "dependencies": [
+    "geographiclib",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ],
+  "features": {
+    "apps": {
+      "description": "Command line programs: opens100-render draws datasets as a PNG file from a JSON job file (tools/opens100)",
+      "dependencies": [
+        "nlohmann-json",
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "view-skia"
+          ]
+        }
+      ]
+    },
+    "coverage": {
+      "description": "S-100 Part 10c HDF5 coverage reader and water level adjustment (opens100::coverage)",
+      "dependencies": [
+        "hdf5"
+      ]
+    },
+    "dataset": {
+      "description": "S-100 dataset model and readers: S-101 ISO 8211 cells, GML and HDF5 datasets (opens100::dataset)",
+      "dependencies": [
+        "boost-geometry",
+        "hdf5",
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "portrayal-catalogue"
+          ]
+        },
+        "polyclipping",
+        "pugixml"
+      ]
+    },
+    "feature-catalogue": {
+      "description": "S-100 Part 5 feature catalogue model and reader (opens100::featurecatalog)",
+      "dependencies": [
+        "pugixml",
+        "utfcpp"
+      ]
+    },
+    "geometry": {
+      "description": "Geometry primitives, map scaler and display settings (opens100::geometry)"
+    },
+    "lua-scripting": {
+      "description": "Lua session of S-100 Part 9a portrayal on LuaJIT (Lua 5.1): host-call table and drawing instruction results (opens100::luascripting)",
+      "dependencies": [
+        "luajit",
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "feature-catalogue"
+          ]
+        }
+      ]
+    },
+    "portrayal": {
+      "description": "Portrayal run: the rules of a portrayal catalogue (Lua for S-101, XSLT otherwise) turn a dataset into S-100 Part 9 drawing instructions; no renderer (opens100::portrayal)",
+      "dependencies": [
+        "libxml2",
+        "libxslt",
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "dataset",
+            "lua-scripting"
+          ]
+        }
+      ]
+    },
+    "portrayal-catalogue": {
+      "description": "S-100 Part 9 portrayal catalogue model and reader: rules, viewing groups, display modes, context parameters (opens100::portrayalcatalogue)",
+      "dependencies": [
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "feature-catalogue",
+            "geometry"
+          ]
+        }
+      ]
+    },
+    "render-skia": {
+      "description": "Skia backend of the renderer: draws the drawing instructions on a Skia canvas, CPU raster and PNG output included (opens100::render-skia)",
+      "dependencies": [
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "portrayal"
+          ]
+        },
+        {
+          "name": "skia",
+          "default-features": false,
+          "features": [
+            "freetype",
+            "png"
+          ]
+        }
+      ]
+    },
+    "route": {
+      "description": "Route plans: the model with the S-421 (IEC 63173-1) attributes, editing, turn arcs and the cross-track corridor, the scene of a route and the meaning of the pointer on it, S-421 and RTZ files (opens100::route)",
+      "dependencies": [
+        "pugixml"
+      ]
+    },
+    "ship": {
+      "description": "Own ship and AIS targets: what is known of them, NMEA 0183 and AIS (VDM, VDO) sentences, lost and dangerous targets and closest approach, the scene of ships a view draws (opens100::ship)."
+    },
+    "system-database": {
+      "description": "System Database: local store of installed datasets, catalogues and support files, and S-100 Part 15 data protection (opens100::sdb)",
+      "dependencies": [
+        "openssl",
+        "pugixml",
+        "sqlite3",
+        "zlib"
+      ]
+    },
+    "view": {
+      "description": "A view of layers: datasets opened as layers, their drawing order, grids, exchange catalogues and the System Database chart, drawn on a frame a backend supplies (opens100::view)",
+      "dependencies": [
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "coverage",
+            "portrayal",
+            "route",
+            "ship",
+            "system-database"
+          ]
+        }
+      ]
+    },
+    "view-skia": {
+      "description": "The frame of a view on Skia: a view drawn with no window, as a PNG file; on Windows also onto a device context (opens100::view-skia)",
+      "dependencies": [
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "render-skia",
+            "view"
+          ]
+        }
+      ]
+    }
+  }
+}
