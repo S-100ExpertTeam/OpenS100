@@ -36,7 +36,22 @@
 #include "../LuaScriptingReference/composite_curve.h"
 
 
+#include "F_C3IT.h"
+#include "GF_SpatialAttributeType.h"
+#include "GM_Point.h"
+#include "GM_MultiPoint.h"
+#include "GM_Curve.h"
+#include "GM_CompositeCurve.h"
+#include "GM_Surface.h"
+
+#include <boost/geometry.hpp>
+#include <boost/geometry/geometries/point_xy.hpp>
+#include <boost/geometry/geometries/polygon.hpp>
+
+#include <algorithm>
+#include <cctype>
 #include <string_view>
+#include <variant>
 #include <unordered_map>
 #include <iostream>
 #include <sstream>
@@ -67,8 +82,30 @@ static std::unordered_map<std::string, R_MultiPointRecord*> s_spatial_mpoint_nod
 static std::unordered_map<std::string, R_CurveRecord*> s_spatial_curve_nodes;
 static std::unordered_map<std::string, R_CompositeRecord*> s_spatial_ccurve_nodes;
 static std::unordered_map<std::string, R_SurfaceRecord*> s_spatial_surface_nodes;
+// The geometries of a dataset that is not a cell of records (a GML dataset), by the identifier
+// its features name them with. The dataset owns them.
+static std::unordered_map<std::string, GM::Object*> s_spatial_gm_nodes;
 // The features that use a spatial, in the order of their identifiers.
 static std::unordered_map<std::string, std::set<std::string>> s_spatial_features;
+// Every spatial of the dataset, in the order of its records: points, multi points, curves,
+// composite curves, surfaces.
+static std::vector<std::string> s_spatial_ids;
+
+namespace bg = boost::geometry;
+
+// What a spatial is for a spatial relation, in the coordinates of the dataset. A point is a
+// multi point of one position, and a curve a line of each curve it is made of: an end that
+// two of them share is then inside the composite curve, not on its boundary.
+typedef bg::model::d2::point_xy<double> relate_position;
+typedef bg::model::multi_point<relate_position> relate_points;
+typedef bg::model::linestring<relate_position> relate_line;
+typedef bg::model::multi_linestring<relate_line> relate_lines;
+typedef bg::model::polygon<relate_position> relate_surface;
+// The first alternative is a spatial with no geometry: one not of the dataset, or not complete.
+typedef std::variant<std::monostate, relate_points, relate_lines, relate_surface> relate_geometry;
+
+// The geometries already made for a relation: a rule asks about the same spatial many times.
+static std::unordered_map<std::string, relate_geometry> s_relate_geometries;
 
 static spatial_association get_spatial_association(PTAS* ptas);
 static spatial_association get_spatial_association(CUCO* cuco);
@@ -213,6 +250,9 @@ static void get_referenced_spatials(const std::string& spatial_id, std::vector<s
 void hd_delete()
 {
 	s_spatial_features.clear();
+	s_spatial_ids.clear();
+	s_relate_geometries.clear();
+	s_spatial_gm_nodes.clear();
 
 	s_feature_nodes.clear();
 	s_information_nodes.clear();
@@ -238,6 +278,9 @@ void hd_init(S101Cell *c)
 	s_spatial_ccurve_nodes.clear();
 	s_spatial_surface_nodes.clear();
 	s_spatial_features.clear();
+	s_spatial_ids.clear();
+	s_relate_geometries.clear();
+	s_spatial_gm_nodes.clear();
 
 	cell = c;
 
@@ -268,6 +311,7 @@ void hd_init(S101Cell *c)
 		int id = (*i)->GetRCID();
 		std::string sid = "Point|" + std::to_string(id);
 		s_spatial_point_nodes[sid] = (*i);
+		s_spatial_ids.push_back(sid);
 	}
 
 	const auto& multiPoints = cell->GetVecMultiPoint();
@@ -276,6 +320,7 @@ void hd_init(S101Cell *c)
 		int id = (*i)->GetRCID();
 		std::string sid = "MultiPoint|" + std::to_string(id);
 		s_spatial_mpoint_nodes[sid] = (*i);
+		s_spatial_ids.push_back(sid);
 	}
 
 	const auto& curves = cell->GetVecCurve();
@@ -285,6 +330,7 @@ void hd_init(S101Cell *c)
 		int id = (*i)->GetRCID();
 		std::string sid = "Curve|" + std::to_string(id);
 		s_spatial_curve_nodes[sid] = (*i);
+		s_spatial_ids.push_back(sid);
 	}
 
 	const auto& compositeCurves = cell->GetVecComposite();
@@ -293,6 +339,7 @@ void hd_init(S101Cell *c)
 		int id = (*i)->GetRCID();
 		std::string sid = "CompositeCurve|" + std::to_string(id);
 		s_spatial_ccurve_nodes[sid] = (*i);
+		s_spatial_ids.push_back(sid);
 	}
 
 	const auto& surfaces = cell->GetVecSurface();
@@ -301,6 +348,7 @@ void hd_init(S101Cell *c)
 		int id = (*i)->GetRCID();
 		std::string sid = "Surface|" + std::to_string(id);
 		s_spatial_surface_nodes[sid] = (*i);
+		s_spatial_ids.push_back(sid);
 	}
 
 	// Determine which features are referenced by each spatial
@@ -344,6 +392,9 @@ void hd_init(S100SpatialObject* c)
 	s_spatial_ccurve_nodes.clear();
 	s_spatial_surface_nodes.clear();
 	s_spatial_features.clear();
+	s_spatial_ids.clear();
+	s_relate_geometries.clear();
+	s_spatial_gm_nodes.clear();
 
 	cell = nullptr;
 
@@ -382,7 +433,27 @@ void hd_init(S100SpatialObject* c)
 				continue;
 			}
 
-			s_spatial_features[spatial.spatial_id].insert(feature_id);
+			// The spatials of such a dataset are those its features name, each once.
+			auto& users = s_spatial_features[spatial.spatial_id];
+			if (users.empty())
+			{
+				s_spatial_ids.push_back(spatial.spatial_id);
+			}
+			users.insert(feature_id);
+
+			// The geometry the feature has, or the one of the dataset it names: the identifier
+			// of the geometry is what follows the bar.
+			const auto feature = s_feature_nodes[feature_id];
+			GM::Object* geometry = feature->spatial ? feature->spatial->GetGMGeometry() : nullptr;
+			if (!geometry || geometry->GetType() == GM::GeometryType::Object)
+			{
+				const auto bar = spatial.spatial_id.find('|');
+				geometry = bar == std::string::npos ? nullptr : c->GetGeometry(spatial.spatial_id.substr(bar + 1));
+			}
+			if (geometry)
+			{
+				s_spatial_gm_nodes[spatial.spatial_id] = geometry;
+			}
 		}
 	}
 
@@ -754,9 +825,472 @@ std::vector<std::string> hd_get_spatial_associated_feature_ids(std::string spati
 
 std::vector<std::string> hd_get_spatial_ids()
 {
-	// to be implement
-	std::vector<std::string> spatial_ids;
-	return spatial_ids;
+	return s_spatial_ids;
+}
+
+// Adds a position to a line, unless the line ends there already: the ends of a curve are
+// given by its points, and may be the first and the last of its own positions as well.
+static void add_position(std::vector<relate_position>* line, double x, double y)
+{
+	if (line->empty() || line->back().x() != x || line->back().y() != y)
+	{
+		line->emplace_back(x, y);
+	}
+}
+
+// The position of the point at an end of a curve record, added to a line.
+static void add_end_position(R_CurveRecord* curve, bool beginning, std::vector<relate_position>* line)
+{
+	if (!curve->m_ptas)
+	{
+		return;
+	}
+
+	for (const auto ptas : curve->m_ptas->m_arr)
+	{
+		// The topology indicator: 1 is the beginning of the curve, 2 its end, 3 both.
+		if (ptas->m_topi != 3 && ptas->m_topi != (beginning ? 1 : 2))
+		{
+			continue;
+		}
+
+		const auto point = find_record(s_spatial_point_nodes, "Point|" + std::to_string(ptas->m_name.RCID));
+		if (point && point->m_c2it)
+		{
+			add_position(line, point->m_c2it->m_xcoo, point->m_c2it->m_ycoo);
+		}
+		else if (point && point->m_c3it)
+		{
+			add_position(line, point->m_c3it->m_xcoo, point->m_c3it->m_ycoo);
+		}
+		return;
+	}
+}
+
+// The curves a curve or a composite curve is made of, each a line of positions in the
+// direction it is gone along, in the order they follow each other. False when a curve it
+// names is not of the dataset.
+static bool get_oriented_lines(const std::string& spatial_id, bool reverse, std::vector<std::vector<relate_position>>* lines, int depth = 0)
+{
+	// A composite curve of composite curves, not one that is part of itself.
+	if (depth > 16)
+	{
+		return false;
+	}
+
+	const std::string_view kind = spatial_kind(spatial_id);
+
+	if (kind == "Curve")
+	{
+		const auto curve = find_record(s_spatial_curve_nodes, spatial_id);
+		if (!curve)
+		{
+			return false;
+		}
+
+		std::vector<relate_position> line;
+		add_end_position(curve, true, &line);
+		for (const auto c2il : curve->m_c2il)
+		{
+			for (const auto position : c2il->m_arr)
+			{
+				add_position(&line, position->m_xcoo, position->m_ycoo);
+			}
+		}
+		add_end_position(curve, false, &line);
+
+		if (reverse)
+		{
+			std::reverse(line.begin(), line.end());
+		}
+		lines->push_back(std::move(line));
+		return true;
+	}
+
+	if (kind == "CompositeCurve")
+	{
+		const auto composite = find_record(s_spatial_ccurve_nodes, spatial_id);
+		if (!composite)
+		{
+			return false;
+		}
+
+		std::vector<spatial_association> parts;
+		for (const auto cucoParent : composite->m_cuco)
+		{
+			for (const auto cuco : cucoParent->m_arr)
+			{
+				parts.push_back(get_spatial_association(cuco));
+			}
+		}
+
+		// Gone along backwards, its curves come in the opposite order, each the other way.
+		if (reverse)
+		{
+			std::reverse(parts.begin(), parts.end());
+		}
+
+		for (const auto& part : parts)
+		{
+			const bool partReverse = part.orientation == "Reverse";
+			if (!get_oriented_lines(part.spatial_id, partReverse != reverse, lines, depth + 1))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	return false;
+}
+
+// The ring a curve or a composite curve closes, added to a ring of a surface.
+static bool get_ring(const spatial_association& boundary, relate_surface::ring_type* ring)
+{
+	std::vector<std::vector<relate_position>> lines;
+	const bool reverse = boundary.orientation == "Reverse";
+	if (!get_oriented_lines(boundary.spatial_id, reverse, &lines))
+	{
+		return false;
+	}
+
+	std::vector<relate_position> positions;
+	for (const auto& line : lines)
+	{
+		for (const auto& position : line)
+		{
+			add_position(&positions, position.x(), position.y());
+		}
+	}
+
+	ring->assign(positions.begin(), positions.end());
+	return ring->size() >= 3;
+}
+
+// The curves a curve of a GML dataset is made of, each a line of positions as it is written.
+static void get_gm_lines(GM::OrientableCurve* curve, std::vector<std::vector<relate_position>>* lines, int depth = 0)
+{
+	if (!curve || depth > 16)
+	{
+		return;
+	}
+
+	const auto type = curve->GetType();
+
+	if (type == GM::GeometryType::Curve)
+	{
+		std::vector<relate_position> line;
+		for (auto& segment : static_cast<GM::Curve*>(curve)->segment)
+		{
+			for (auto& position : segment.controlPoints)
+			{
+				add_position(&line, position.GetX(), position.GetY());
+			}
+		}
+		lines->push_back(std::move(line));
+	}
+	else if (type == GM::GeometryType::CompositeCurve)
+	{
+		for (const auto component : static_cast<GM::CompositeCurve*>(curve)->component)
+		{
+			get_gm_lines(component, lines, depth + 1);
+		}
+	}
+}
+
+static bool same_position(const relate_position& a, const relate_position& b)
+{
+	return a.x() == b.x() && a.y() == b.y();
+}
+
+// The ring a curve of a GML dataset closes. Its curves follow each other, and each is taken
+// in the direction that goes on from the end of the one before.
+static bool get_gm_ring(GM::Ring* boundary, relate_surface::ring_type* ring)
+{
+	std::vector<std::vector<relate_position>> lines;
+	get_gm_lines(boundary, &lines);
+	lines.erase(std::remove_if(lines.begin(), lines.end(), [](const auto& line) { return line.empty(); }), lines.end());
+
+	std::vector<relate_position> positions;
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		auto& line = lines[i];
+
+		if (!positions.empty())
+		{
+			if (!same_position(positions.back(), line.front()) && same_position(positions.back(), line.back()))
+			{
+				std::reverse(line.begin(), line.end());
+			}
+		}
+		else if (i + 1 < lines.size())
+		{
+			// The first one ends where the second begins or ends.
+			const auto& next = lines[i + 1];
+			const bool endMeets = same_position(line.back(), next.front()) || same_position(line.back(), next.back());
+			const bool beginningMeets = same_position(line.front(), next.front()) || same_position(line.front(), next.back());
+			if (!endMeets && beginningMeets)
+			{
+				std::reverse(line.begin(), line.end());
+			}
+		}
+
+		for (const auto& position : line)
+		{
+			add_position(&positions, position.x(), position.y());
+		}
+	}
+
+	ring->assign(positions.begin(), positions.end());
+	return ring->size() >= 3;
+}
+
+// What a geometry of a GML dataset is for a spatial relation.
+static relate_geometry make_relate_geometry(GM::Object* geometry)
+{
+	switch (geometry->GetType())
+	{
+	case GM::GeometryType::Point:
+	{
+		auto point = static_cast<GM::Point*>(geometry);
+		relate_points points;
+		points.emplace_back(point->getX(), point->getY());
+		return points;
+	}
+	case GM::GeometryType::MultiPoint:
+	{
+		relate_points points;
+		for (auto& position : static_cast<GM::MultiPoint*>(geometry)->position)
+		{
+			points.emplace_back(position.GetX(), position.GetY());
+		}
+		if (!points.empty())
+		{
+			return points;
+		}
+		break;
+	}
+	case GM::GeometryType::Curve:
+	case GM::GeometryType::CompositeCurve:
+	{
+		std::vector<std::vector<relate_position>> parts;
+		get_gm_lines(static_cast<GM::OrientableCurve*>(geometry), &parts);
+
+		relate_lines lines;
+		for (const auto& part : parts)
+		{
+			if (part.size() >= 2)
+			{
+				lines.emplace_back(part.begin(), part.end());
+			}
+		}
+		if (!lines.empty())
+		{
+			return lines;
+		}
+		break;
+	}
+	case GM::GeometryType::Surface:
+	{
+		auto gmSurface = static_cast<GM::Surface*>(geometry);
+		relate_surface surface;
+		if (!get_gm_ring(gmSurface->getExteriorRing(), &surface.outer()))
+		{
+			break;
+		}
+		for (int i = 0; i < gmSurface->getInteriorRingCount(); i++)
+		{
+			relate_surface::ring_type ring;
+			if (!get_gm_ring(gmSurface->getInteriorRing(i), &ring))
+			{
+				return std::monostate();
+			}
+			surface.inners().push_back(std::move(ring));
+		}
+		bg::correct(surface);
+		return surface;
+	}
+	default:
+		break;
+	}
+
+	return std::monostate();
+}
+
+static relate_geometry make_relate_geometry(const std::string& spatial_id)
+{
+	if (const auto geometry = find_record(s_spatial_gm_nodes, spatial_id))
+	{
+		return make_relate_geometry(geometry);
+	}
+
+	const std::string_view kind = spatial_kind(spatial_id);
+
+	if (kind == "Point")
+	{
+		const auto point = find_record(s_spatial_point_nodes, spatial_id);
+		relate_points points;
+		if (point && point->m_c2it)
+		{
+			points.emplace_back(point->m_c2it->m_xcoo, point->m_c2it->m_ycoo);
+		}
+		else if (point && point->m_c3it)
+		{
+			points.emplace_back(point->m_c3it->m_xcoo, point->m_c3it->m_ycoo);
+		}
+
+		if (!points.empty())
+		{
+			return points;
+		}
+	}
+	else if (kind == "MultiPoint")
+	{
+		const auto multiPoint = find_record(s_spatial_mpoint_nodes, spatial_id);
+		relate_points points;
+		if (multiPoint)
+		{
+			for (const auto c2il : multiPoint->m_c2il)
+			{
+				for (const auto position : c2il->m_arr)
+				{
+					points.emplace_back(position->m_xcoo, position->m_ycoo);
+				}
+			}
+			for (const auto c3il : multiPoint->m_c3il)
+			{
+				for (const auto position : c3il->m_arr)
+				{
+					points.emplace_back(position->m_xcoo, position->m_ycoo);
+				}
+			}
+		}
+
+		if (!points.empty())
+		{
+			return points;
+		}
+	}
+	else if (kind == "Curve" || kind == "CompositeCurve")
+	{
+		std::vector<std::vector<relate_position>> parts;
+		relate_lines lines;
+		if (get_oriented_lines(spatial_id, false, &parts))
+		{
+			for (const auto& part : parts)
+			{
+				// A curve of one position is no line.
+				if (part.size() >= 2)
+				{
+					lines.emplace_back(part.begin(), part.end());
+				}
+			}
+		}
+
+		if (!lines.empty())
+		{
+			return lines;
+		}
+	}
+	else if (kind == "Surface")
+	{
+		const auto record = find_record(s_spatial_surface_nodes, spatial_id);
+		if (record)
+		{
+			relate_surface surface;
+			bool exterior = false;
+
+			for (const auto riasParent : record->m_rias)
+			{
+				for (const auto rias : riasParent->m_arr)
+				{
+					// The usage indicator: 1 is the exterior ring, 2 an interior one.
+					if (rias->m_usag == 1 && !exterior)
+					{
+						if (!get_ring(get_spatial_association(rias), &surface.outer()))
+						{
+							return std::monostate();
+						}
+						exterior = true;
+					}
+					else if (rias->m_usag == 2)
+					{
+						relate_surface::ring_type ring;
+						if (!get_ring(get_spatial_association(rias), &ring))
+						{
+							return std::monostate();
+						}
+						surface.inners().push_back(std::move(ring));
+					}
+				}
+			}
+
+			if (exterior)
+			{
+				// Closes the rings and turns them the way the relation expects.
+				bg::correct(surface);
+				return surface;
+			}
+		}
+	}
+
+	return std::monostate();
+}
+
+static const relate_geometry& get_relate_geometry(const std::string& spatial_id)
+{
+	auto found = s_relate_geometries.find(spatial_id);
+	if (found == s_relate_geometries.end())
+	{
+		found = s_relate_geometries.emplace(spatial_id, make_relate_geometry(spatial_id)).first;
+	}
+	return found->second;
+}
+
+bool hd_spatial_relate(std::string spatial_id1, std::string spatial_id2, std::string intersection_pattern_matrix)
+{
+	// The pattern is the nine cells of the DE-9IM matrix, each one of T, F, *, 0, 1, 2.
+	if (intersection_pattern_matrix.size() != 9)
+	{
+		return false;
+	}
+	for (auto& cell_pattern : intersection_pattern_matrix)
+	{
+		cell_pattern = static_cast<char>(std::toupper(static_cast<unsigned char>(cell_pattern)));
+		if (std::string_view("TF*012").find(cell_pattern) == std::string_view::npos)
+		{
+			return false;
+		}
+	}
+
+	// The geometry of the first is copied: the second may move the map it is kept in.
+	const relate_geometry geometry1 = get_relate_geometry(spatial_id1);
+	const relate_geometry& geometry2 = get_relate_geometry(spatial_id2);
+
+	try
+	{
+		const bg::de9im::mask mask(intersection_pattern_matrix.c_str());
+
+		return std::visit([&mask](const auto& first, const auto& second) -> bool
+			{
+				typedef std::decay_t<decltype(first)> first_type;
+				typedef std::decay_t<decltype(second)> second_type;
+
+				if constexpr (std::is_same_v<first_type, std::monostate> || std::is_same_v<second_type, std::monostate>)
+				{
+					return false;
+				}
+				else
+				{
+					return bg::relate(first, second, mask);
+				}
+			}, geometry1, geometry2);
+	}
+	catch (const std::exception&)
+	{
+		// A geometry the relation cannot be worked out for (a ring that crosses itself).
+		return false;
+	}
 }
 
 spatial_type hd_get_spatial_type(std::string spatial_id)

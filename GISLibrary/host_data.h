@@ -35,6 +35,12 @@ std::vector<std::string> hd_get_spatial_associated_feature_ids(std::string spati
 std::vector<std::string> hd_get_spatial_ids();
 spatial_type hd_get_spatial_type(std::string spatial_id);
 
+// Whether two spatials are related as a DE-9IM intersection pattern matrix says: nine cells,
+// each one of T, F, *, 0, 1, 2 ("T*F**F***" is the first within the second). The relation is
+// worked out in the plane of the coordinates of the dataset. False when a spatial is not of the
+// dataset or the pattern is not one.
+bool hd_spatial_relate(std::string spatial_id1, std::string spatial_id2, std::string intersection_pattern_matrix);
+
 point hd_get_point(std::string spatial_id);
 multipoint hd_get_multipoint(std::string spatial_id);
 curve hd_get_curve(std::string spatial_id);

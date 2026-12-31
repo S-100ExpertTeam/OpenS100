@@ -137,12 +137,14 @@ int HostFeatureGetAssociatedInformationIDs(lua_State *l)
 	return 1;
 }
 
-int HostGetSpatialIDs(lua_State */*l*/)
+// S-100 Part 13: string[] HostGetSpatialIDs(). Every spatial of the dataset.
+int HostGetSpatialIDs(lua_State *l)
 {
+	auto ls = lua_session::get_session(l);
 
-	assert(false); // TODO: Implement.
+	ls->push(hd_get_spatial_ids());
 
-	return 0;
+	return 1;
 }
 
 // Spatial HostGetSpatial(string spatialID)
@@ -497,12 +499,20 @@ int HostGetComplexAttributeTypeInfo(lua_State *l)
 // Spatial Operations Functions
 //
 
-int HostSpatialRelate(lua_State */*l*/)
+// S-100 Part 13: boolean HostSpatialRelate(string spatialID1, string spatialID2,
+// string intersectionPatternMatrix). Whether the two spatials are related as the DE-9IM
+// intersection pattern matrix says.
+int HostSpatialRelate(lua_State *l)
 {
+	auto ls = lua_session::get_session(l);
 
-	assert(false); // TODO: Implement.
+	auto intersectionPatternMatrix = ls->pop<std::string>();
+	auto spatialID2 = ls->pop<std::string>();
+	auto spatialID1 = ls->pop<std::string>();
 
-	return 0;
+	ls->push(hd_spatial_relate(spatialID1, spatialID2, intersectionPatternMatrix));
+
+	return 1;
 }
 
 //

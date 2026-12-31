@@ -21,6 +21,7 @@
 #include "FeatureCatalogue.h"
 #include "GF_FeatureType.h"
 #include "S10XGML.h"
+#include "host_data.h"
 
 namespace
 {
@@ -290,4 +291,140 @@ TEST(LuaHostGml, AFeatureWithInlineGeometryReportsItsPrimitive)
 		EXPECT_EQ(association.spatial_type, expected[i]) << feature->GetID();
 		EXPECT_EQ(association.spatial_id.rfind(std::string(expected[i]) + "|", 0), 0u) << association.spatial_id;
 	}
+}
+
+namespace
+{
+	// An area with a hole, a point inside it, a point in the hole, a point on its boundary and
+	// a line that goes through it.
+	const char* const kRelated = R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<Dataset xmlns="http://www.iho.int/S999/1.0" xmlns:S100="http://www.iho.int/s100gml/5.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink" gml:id="DS2">
+	<gml:boundedBy>
+		<gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/4326" srsDimension="2">
+			<gml:lowerCorner>-10.60 159.90</gml:lowerCorner>
+			<gml:upperCorner>-10.00 160.50</gml:upperCorner>
+		</gml:Envelope>
+	</gml:boundedBy>
+	<members>
+		<AreaThing gml:id="A1">
+			<geometry>
+				<S100:surfaceProperty>
+					<S100:Surface gml:id="GA" srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+						<gml:patches>
+							<gml:PolygonPatch>
+								<gml:exterior>
+									<gml:LinearRing>
+										<gml:posList>-10.5000 160.0000 -10.5000 160.4000 -10.1000 160.4000 -10.1000 160.0000 -10.5000 160.0000</gml:posList>
+									</gml:LinearRing>
+								</gml:exterior>
+								<gml:interior>
+									<gml:LinearRing>
+										<gml:posList>-10.3500 160.1500 -10.2500 160.1500 -10.2500 160.2500 -10.3500 160.2500 -10.3500 160.1500</gml:posList>
+									</gml:LinearRing>
+								</gml:interior>
+							</gml:PolygonPatch>
+						</gml:patches>
+					</S100:Surface>
+				</S100:surfaceProperty>
+			</geometry>
+		</AreaThing>
+		<PointThing gml:id="PIN">
+			<category code="1">One</category>
+			<geometry>
+				<S100:pointProperty>
+					<S100:Point gml:id="GIN" srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+						<gml:pos>-10.4500 160.0500</gml:pos>
+					</S100:Point>
+				</S100:pointProperty>
+			</geometry>
+		</PointThing>
+		<PointThing gml:id="PHOLE">
+			<category code="1">One</category>
+			<geometry>
+				<S100:pointProperty>
+					<S100:Point gml:id="GHOLE" srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+						<gml:pos>-10.3000 160.2000</gml:pos>
+					</S100:Point>
+				</S100:pointProperty>
+			</geometry>
+		</PointThing>
+		<PointThing gml:id="PEDGE">
+			<category code="1">One</category>
+			<geometry>
+				<S100:pointProperty>
+					<S100:Point gml:id="GEDGE" srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+						<gml:pos>-10.5000 160.2000</gml:pos>
+					</S100:Point>
+				</S100:pointProperty>
+			</geometry>
+		</PointThing>
+		<LineThing gml:id="LTHROUGH">
+			<geometry>
+				<S100:curveProperty>
+					<S100:Curve gml:id="GTHROUGH" srsName="http://www.opengis.net/def/crs/EPSG/0/4326">
+						<gml:segments>
+							<gml:LineStringSegment>
+								<gml:posList>-10.4500 159.9500 -10.4500 160.4500</gml:posList>
+							</gml:LineStringSegment>
+						</gml:segments>
+					</S100:Curve>
+				</S100:curveProperty>
+			</geometry>
+		</LineThing>
+	</members>
+</Dataset>
+)xml";
+
+	// The spatial of a feature of the dataset the host data was read from.
+	std::string SpatialOf(const char* featureID)
+	{
+		const auto associations = hd_get_feature_spatial_associations(featureID);
+		return associations.empty() ? "" : associations.front().spatial_id;
+	}
+}
+
+// S-100 Part 13, HostGetSpatialIDs and HostSpatialRelate, for a dataset whose geometry is GML.
+TEST(LuaHostGml, TheSpatialsOfAGmlDatasetAreRelated)
+{
+	FeatureCatalogue fc;
+	ASSERT_TRUE(ReadCatalogue(fc));
+
+	S10XGML gml;
+	gml.SetFC(&fc);
+	ASSERT_TRUE(gml.Open(std::string(kRelated)));
+	ASSERT_EQ(gml.GetFeatureCount(), 5);
+
+	hd_init(static_cast<S100SpatialObject*>(&gml));
+
+	const auto area = SpatialOf("A1");
+	const auto inside = SpatialOf("PIN");
+	const auto inHole = SpatialOf("PHOLE");
+	const auto onEdge = SpatialOf("PEDGE");
+	const auto through = SpatialOf("LTHROUGH");
+	const auto ids = hd_get_spatial_ids();
+
+	const char* const within = "T*F**F***";
+	const char* const disjoint = "FF*FF****";
+
+	EXPECT_EQ(ids, (std::vector<std::string>{ area, inside, inHole, onEdge, through }));
+
+	EXPECT_TRUE(hd_spatial_relate(inside, area, within));
+	EXPECT_TRUE(hd_spatial_relate(area, inside, "T*****FF*"));
+	EXPECT_FALSE(hd_spatial_relate(inside, area, disjoint));
+
+	EXPECT_FALSE(hd_spatial_relate(inHole, area, within));
+	EXPECT_TRUE(hd_spatial_relate(inHole, area, disjoint));
+
+	// On the boundary: not within, and not apart either.
+	EXPECT_FALSE(hd_spatial_relate(onEdge, area, within));
+	EXPECT_FALSE(hd_spatial_relate(onEdge, area, disjoint));
+	EXPECT_TRUE(hd_spatial_relate(onEdge, area, "F0F******"));
+
+	EXPECT_TRUE(hd_spatial_relate(through, area, "T*T******"));
+	EXPECT_FALSE(hd_spatial_relate(through, area, within));
+	// The line goes through the point inside the area.
+	EXPECT_TRUE(hd_spatial_relate(inside, through, within));
+	EXPECT_TRUE(hd_spatial_relate(inHole, through, disjoint));
+
+	hd_delete();
 }
