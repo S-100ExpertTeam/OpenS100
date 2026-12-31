@@ -77,6 +77,9 @@ namespace s100::coverage
         std::optional<CoverageColor> color;   // black without one
         double bodySize = 10;                 // as FontSize: the size a text is written at
         bool italic = false;
+        // Written on one line with a point, "0.3", as a water level is: not as a sounding, whose
+        // decimals are a subscript. Not of the standard's NumericAnnotation: a catalogue of ours asks.
+        bool decimalPoint = false;
     };
 
     // A value as it is written: "12" and the subscript "3" for 12.34 with one decimal.

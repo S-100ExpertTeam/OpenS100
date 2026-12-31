@@ -4,6 +4,9 @@
     <color token="NODTA" name="grey">
       <description>No data color</description>
     </color>
+    <color token="CHBLK" name="black">
+      <description>Chart black</description>
+    </color>
     <color token="CHMGD" name="magenta">
       <description>Chart magenta dominant</description>
     </color>
@@ -33,6 +36,20 @@
     </color>
   </colors>
   <palette name="Day">
+    <item token="CHBLK">
+      <cie>
+        <xyL>
+          <x>0.28</x>
+          <y>0.31</y>
+          <L>0</L>
+        </xyL>
+      </cie>
+      <srgb>
+        <red>0</red>
+        <green>0</green>
+        <blue>0</blue>
+      </srgb>
+    </item>
     <item token="NODTA">
       <cie>
         <xyL>
@@ -175,6 +192,20 @@
     </item>
   </palette>
   <palette name="Dusk">
+    <item token="CHBLK">
+      <cie>
+        <xyL>
+          <x>0.28</x>
+          <y>0.31</y>
+          <L>20</L>
+        </xyL>
+      </cie>
+      <srgb>
+        <red>107</red>
+        <green>127</green>
+        <blue>137</blue>
+      </srgb>
+    </item>
     <item token="NODTA">
       <cie>
         <xyL>
@@ -317,6 +348,20 @@
     </item>
   </palette>
   <palette name="Night">
+    <item token="CHBLK">
+      <cie>
+        <xyL>
+          <x>0.28</x>
+          <y>0.31</y>
+          <L>2.5</L>
+        </xyL>
+      </cie>
+      <srgb>
+        <red>37</red>
+        <green>45</green>
+        <blue>49</blue>
+      </srgb>
+    </item>
     <item token="NODTA">
       <cie>
         <xyL>

@@ -113,6 +113,9 @@ namespace GISLibrary
 			std::optional<s100::coverage::TimePoint> time;
 			// Whether the symbols of a grid are thinned as the chart is zoomed out (clause 9.3.2).
 			bool thinSymbols = true;
+			// Whether a water level dataset (S-104) is drawn by itself, as its catalogue says: the
+			// heights as numbers. Not drawn, it still adjusts the depths (water level adjustment).
+			bool waterLevels = false;
 		};
 		[[nodiscard]] static const DisplaySettings& GetDisplaySettings() noexcept;
 		static void SetDisplaySettings(const DisplaySettings& settings);
@@ -240,6 +243,9 @@ namespace GISLibrary
 		// The first record, when it is drawn in place of the record of the system clock: no time
 		// is set and this dataset has records, none of them at the system clock.
 		[[nodiscard]] std::optional<s100::coverage::TimePoint> FirstRecordInsteadOfNow() const;
+		// Whether the dataset is drawn: its catalogue gave something to draw, and a water level
+		// dataset only when the display settings say so.
+		[[nodiscard]] bool IsDrawn() const;
 		// The time whose records of this dataset are drawn.
 		[[nodiscard]] s100::coverage::TimePoint DisplayTime() const;
 		// The symbols of the catalogue last drawn with (S-111 arrows), read when first drawn.

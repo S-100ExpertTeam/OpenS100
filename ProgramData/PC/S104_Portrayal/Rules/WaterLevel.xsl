@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:transform xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
   <xsl:output method="xml" encoding="UTF-8" indent="yes"/>
-  <!-- A grid of water levels: the height in metres at each grid point, to one decimal.
+  <!-- A grid of water levels: the height in metres at each grid point, to one decimal, as "0.3".
        Where the points are too close to be read, the highest of each neighbourhood is written. -->
   <xsl:template match="WaterLevel[@primitive='Coverage']" priority="1">
     <coverageInstruction>
@@ -14,18 +14,12 @@
       <coverageFill>
         <attributeCode>waterLevelHeight</attributeCode>
         <placement>directPosition</placement>
-        <lookup>
-          <label>Water level below zero</label>
-          <range upper="0" closure="ltSemiInterval"/>
-          <digits decimals="1" champion="Largest" bodySize="10">
-            <color>CHMGD</color>
-          </digits>
-        </lookup>
+        <!-- Heights a water level can have: a fill value the file does not name is not written. -->
         <lookup>
           <label>Water level</label>
-          <range lower="0" closure="geSemiInterval"/>
-          <digits decimals="1" champion="Largest" bodySize="10">
-            <color>CHMGD</color>
+          <range lower="-99" upper="99" closure="closedInterval"/>
+          <digits decimals="1" champion="Largest" bodySize="10" decimalPoint="true">
+            <color>CHBLK</color>
           </digits>
         </lookup>
       </coverageFill>

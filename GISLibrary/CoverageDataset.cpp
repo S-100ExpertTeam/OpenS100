@@ -313,6 +313,7 @@ namespace GISLibrary
 				? s100::coverage::ChampionChoice::Largest : s100::coverage::ChampionChoice::Smallest;
 			digits.buffer = node.attribute("buffer").as_double(0);
 			digits.bodySize = node.attribute("bodySize").as_double(10);
+			digits.decimalPoint = node.attribute("decimalPoint").as_bool(false);
 			digits.italic = std::string_view(childNamed(childNamed(node, "fontCharacteristics"), "slant").text().as_string()) == "Italics";
 			if (const auto color = childNamed(node, "color"))
 			{
@@ -434,6 +435,11 @@ namespace GISLibrary
 		displaySettings() = value;
 	}
 
+	bool CoverageDataset::IsDrawn() const
+	{
+		return raw_ && !fillsByFeature_.empty() && (displaySettings().waterLevels || !isProduct(raw_.get(), "S-104"));
+	}
+
 	std::optional<std::pair<s100::coverage::TimePoint, s100::coverage::TimePoint>> CoverageDataset::DisplayTimeSpan()
 	{
 		const auto times = DisplayRecordTimes();
@@ -445,7 +451,7 @@ namespace GISLibrary
 		std::set<s100::coverage::TimePoint> times;
 		for (CoverageDataset* dataset : registry())
 		{
-			if (!dataset->raw_ || dataset->fillsByFeature_.empty())
+			if (!dataset->IsDrawn())
 			{
 				continue;
 			}
@@ -497,7 +503,7 @@ namespace GISLibrary
 		DisplayTimeStatus status;
 		for (CoverageDataset* dataset : registry())
 		{
-			if (!dataset->raw_ || dataset->fillsByFeature_.empty())
+			if (!dataset->IsDrawn())
 			{
 				continue;
 			}
@@ -941,7 +947,7 @@ namespace GISLibrary
 
 	void CoverageDataset::DrawCoverage(ViewFrame& frame, Scaler* scaler)
 	{
-		if (!raw_ || !scaler || fillsByFeature_.empty())
+		if (!scaler || !IsDrawn())
 		{
 			return;
 		}
@@ -957,7 +963,7 @@ namespace GISLibrary
 
 	void CoverageDataset::DrawCoverage(s100::render::IRenderer& renderer, Scaler& view)
 	{
-		if (!raw_ || fillsByFeature_.empty())
+		if (!IsDrawn())
 		{
 			return;
 		}
@@ -1340,6 +1346,7 @@ namespace GISLibrary
 		constexpr float pixelsPerMillimetre = 96.0f / 25.4f;
 		int decimals = 0;
 		double buffer = 0;
+		bool onOneLine = false;   // a value with its decimals after a point
 		const cov::CoverageDigits* largest = nullptr;
 		for (const auto& entry : instruction.lookup)
 		{
@@ -1347,6 +1354,7 @@ namespace GISLibrary
 			{
 				decimals = (std::max)(decimals, std::clamp(entry.digits->decimals, 0, 6));
 				buffer = (std::max)(buffer, entry.digits->buffer);
+				onOneLine = onOneLine || entry.digits->decimalPoint;
 				if (!largest || entry.digits->bodySize > largest->bodySize)
 				{
 					largest = &*entry.digits;
@@ -1359,8 +1367,10 @@ namespace GISLibrary
 		}
 		const s100::render::TextFont font = fontOf(*largest);
 		const s100::render::TextFont subscript = subscriptOf(font);
-		const s100::render::SizeF wholeRoom = renderer.MeasureText("-888", font);
-		const s100::render::SizeF fractionRoom = decimals > 0 ? renderer.MeasureText(std::string(static_cast<std::size_t>(decimals), '8'), subscript)
+		// The decimals of a value written on one line take the room of whole digits, and a point.
+		const std::string eights(static_cast<std::size_t>(decimals), '8');
+		const s100::render::SizeF wholeRoom = renderer.MeasureText(onOneLine && decimals > 0 ? "-888." + eights : std::string("-888"), font);
+		const s100::render::SizeF fractionRoom = decimals > 0 && !onOneLine ? renderer.MeasureText(eights, subscript)
 			: s100::render::SizeF{};
 		const double margin = 2.0 * buffer * pixelsPerMillimetre + 4.0;
 		const double roomWidth = wholeRoom.width + fractionRoom.width + margin;
@@ -1455,6 +1465,10 @@ namespace GISLibrary
 					continue;
 				}
 				champion.text = cov::digitsText(champion.value, champion.entry->digits->decimals);
+				if (champion.entry->digits->decimalPoint && !champion.text.fraction.empty())
+				{
+					champion.text = { champion.text.whole + "." + champion.text.fraction, {} };
+				}
 				champion.font = fontOf(*champion.entry->digits);
 				champion.subscript = subscriptOf(champion.font);
 				champion.whole = renderer.MeasureText(champion.text.whole, champion.font);
@@ -1545,7 +1559,7 @@ namespace GISLibrary
 
 	std::optional<CoverageDataset::PickSection> CoverageDataset::PickAt(const s100::coverage::GeoPosition& position)
 	{
-		if (!raw_ || fillsByFeature_.empty())
+		if (!IsDrawn())
 		{
 			return std::nullopt;
 		}

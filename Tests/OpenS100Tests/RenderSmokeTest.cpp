@@ -643,6 +643,38 @@ TEST(RenderSmoke, DrawsTheAreaOfNoDataUnderTheCharts)
 	EXPECT_GE(dashed, 10) << "the shifted rows of the fill are missing";
 }
 
+// A grid of water levels (S-104) is there to adjust the depths by; it is drawn by itself, the
+// heights as numbers at the grid points, only when the display settings say so.
+TEST(RenderSmoke, AWaterLevelGridIsDrawnOnlyWhenTheDisplaySettingsSaySo)
+{
+	const auto s104 = testpaths::tdsRoot() / L"KOR_TDS" / L"KOR_S-104" / L"S-104" / L"104KR00KR4_MOHID2K_G3B30_20260330_F36.h5";
+	if (!std::filesystem::exists(s104))
+	{
+		GTEST_SKIP() << "KOR S-104 not available";
+	}
+	EXPECT_FALSE(CoverageDataset::DisplaySettings().waterLevels) << "not drawn unless asked for";
+	const auto programData = testpaths::repoRoot() / "ProgramData";
+	ASSERT_EQ(_putenv_s("S100_RENDER_FC", (programData / "FC" / "S-104_FC.xml").string().c_str()), 0);
+	ASSERT_EQ(_putenv_s("S100_RENDER_PC", (programData / "PC" / "S104_Portrayal" / "portrayal_catalogue.xml").string().c_str()), 0);
+	const CoverageDataset::DisplaySettings original = CoverageDataset::GetDisplaySettings();
+	const auto coloursWhen = [&](bool waterLevels) {
+		CoverageDataset::DisplaySettings settings = original;
+		settings.waterLevels = waterLevels;
+		CoverageDataset::SetDisplaySettings(settings);
+		std::size_t nonWhite = 0;
+		std::size_t colours = 0;
+		RenderCell(s104, nonWhite, colours);
+		return colours;
+	};
+	const std::size_t hidden = coloursWhen(false);
+	const std::size_t shown = HasFatalFailure() ? 0 : coloursWhen(true);
+	CoverageDataset::SetDisplaySettings(original);
+	_putenv_s("S100_RENDER_FC", "");
+	_putenv_s("S100_RENDER_PC", "");
+	ASSERT_FALSE(HasFatalFailure());
+	EXPECT_GT(shown, hidden + 20) << "the digits, with their smoothed edges, add many colours";
+}
+
 // Opt-in: render the cells named in S100_RENDER_CELLS (';'-separated paths) for visual review.
 TEST(RenderSmoke, DrawsCellsFromEnvironment)
 {
