@@ -1927,7 +1927,7 @@
           <S100Base:upper xsi:nil="true" infinite="true"/>
         </S100FC:multiplicity>
         <S100FC:permittedValues>
-          <!--수정해야되는데-->
+          <!-- This needs to be fixed -->
           <S100FC:value>1</S100FC:value>
           <S100FC:value>2</S100FC:value>
           <S100FC:value>3</S100FC:value>

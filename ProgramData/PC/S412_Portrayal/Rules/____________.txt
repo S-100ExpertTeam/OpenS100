@@ -1,3 +1,3 @@
-RestrictedAreaNavigational  -- RestrictedArea 로 들어가 있음
-RestrictedAreaRegulatory  -- RestrictedArea 로 들어가 있음
-TrafficControlService -- 없음
+RestrictedAreaNavigational  -- is in as RestrictedArea
+RestrictedAreaRegulatory  -- is in as RestrictedArea
+TrafficControlService -- not there

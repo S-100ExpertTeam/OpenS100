@@ -1,4 +1,4 @@
-﻿// CDlg_Portrayal.cpp: 구현 파일
+﻿// CDlg_Portrayal.cpp: implementation file
 //
 
 #include "pch.h"
@@ -8,7 +8,7 @@
 
 #include "..\\GISLibrary\\GISLibrary.h"
 
-// CDlg_Portrayal 대화 상자
+// CDlg_Portrayal dialog
 
 IMPLEMENT_DYNAMIC(CDlg_Portrayal, CDialogEx)
 
@@ -37,7 +37,7 @@ BEGIN_MESSAGE_MAP(CDlg_Portrayal, CDialogEx)
 END_MESSAGE_MAP()
 
 
-// CDlg_Portrayal 메시지 처리기
+// CDlg_Portrayal message handlers
 
 void CDlg_Portrayal::OnBnClickedOk()
 {
@@ -130,5 +130,5 @@ BOOL CDlg_Portrayal::OnInitDialog()
 	AdjustLayout();
 
 	return TRUE;  // return TRUE unless you set the focus to a control
-	// 예외: OCX 속성 페이지는 FALSE를 반환해야 합니다.
+	// EXCEPTION: OCX Property Pages should return FALSE
 }

@@ -15,7 +15,7 @@
       <xsl:value-of select="speed"/>
     </xsl:variable>
 
-    <!-- 1번째 심볼 범위 Scale -->
+    <!-- Scale range of the first symbol -->
     <pointInstruction>
       <featureReference>
         <xsl:value-of select="@id"/>
