@@ -15,7 +15,9 @@ project(opens100
     VERSION 0.2.2
     DESCRIPTION "Core C++ library for IHO S-100 hydrographic data"
     HOMEPAGE_URL "https://github.com/S-100ExpertTeam/OpenS100"
-    LANGUAGES CXX)
+    # C is here for the packages of the C libraries (HDF5, libxml2, OpenSSL): the checks they
+    # make for Threads and Iconv then run as C, as those libraries were built.
+    LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -68,12 +70,6 @@ endif()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-# Android has the threads in its C library and no pthread_cancel, which the test of FindThreads
-# calls: compiled as C++ (a project without the C language) the test fails, and with it HDF5
-# and OpenSSL, which look for Threads.
-if(ANDROID AND NOT CMAKE_C_COMPILER_LOADED AND NOT DEFINED CMAKE_HAVE_LIBC_PTHREAD)
-    set(CMAKE_HAVE_LIBC_PTHREAD TRUE)
-endif()
 find_package(GeographicLib CONFIG REQUIRED)
 if(OPENS100_BUILD_COVERAGE OR OPENS100_BUILD_DATASET)
     find_package(hdf5 CONFIG REQUIRED)
