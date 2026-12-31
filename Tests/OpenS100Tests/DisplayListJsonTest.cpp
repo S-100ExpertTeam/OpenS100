@@ -14,6 +14,7 @@
 
 #include "TestPaths.h"
 #include "DisplayListJson.h"
+#include "../PortrayalCatalogue/Enum_FileFormat.h"
 #include "FeatureCatalogue.h"
 #include "PCOutputSchemaManager.h"
 #include "S100Layer.h"
@@ -188,4 +189,15 @@ TEST(DisplayListJson, XsltSampleMatchesTheGoldenHash)
 	EXPECT_EQ(PortrayToJson("S-129_FC.xml", "S129_Portrayal", gmlPath), json);
 
 	ExpectGoldenHash(json, "544183a60186ab0d", "12900MCTDS120TS.json");
+}
+
+// The S-128 and S-411 catalogues write <fileFormat>lua</fileFormat>: read as another format,
+// their rules were never run and the dataset drew nothing.
+TEST(DisplayListJson, TheFileFormatOfARuleFileIsReadInEitherCase)
+{
+	EXPECT_EQ(Portrayal::StringToFileFormat(std::string("LUA")), Portrayal::FileFormat::LUA);
+	EXPECT_EQ(Portrayal::StringToFileFormat(std::string("lua")), Portrayal::FileFormat::LUA);
+	EXPECT_EQ(Portrayal::StringToFileFormat(std::string("Xslt")), Portrayal::FileFormat::XSLT);
+	EXPECT_EQ(Portrayal::StringToFileFormat(std::string("lu")), Portrayal::FileFormat::none);
+	EXPECT_EQ(Portrayal::StringToFileFormat(std::string("luaa")), Portrayal::FileFormat::none);
 }
