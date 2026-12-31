@@ -164,6 +164,11 @@ jobs:
           - { os: windows-2025, triplet: x64-windows-static-md }
           - { os: windows-2025, triplet: arm64-windows }
           - { os: windows-2025, triplet: arm64-windows-static-md }
+          # The features that draw with Skia, with the skia port of vcpkg itself (not ports/skia,
+          # which is the clang-cl build for Windows).
+          - { os: ubuntu-latest, triplet: x64-linux, skia: true }
+          - { os: macos-latest, triplet: arm64-osx, skia: true }
+          - { os: ubuntu-latest, triplet: arm64-android, skia: true }
     env:
       FEATURES: "opens100[core,feature-catalogue,geometry,portrayal-catalogue,coverage,system-database,dataset,lua-scripting,portrayal,view,route,ship]"
       VCPKG_ROOT: ${{ github.workspace }}/../vcpkg
@@ -178,12 +183,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-triplet-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'ports/opens100/vcpkg.json') }}
-          restore-keys: vcpkg-triplet-${{ matrix.triplet }}-
+          key: vcpkg-triplet-${{ matrix.triplet }}-${{ matrix.skia && 'skia-' || '' }}${{ hashFiles('vcpkg.json', 'ports/opens100/vcpkg.json') }}
+          restore-keys: vcpkg-triplet-${{ matrix.triplet }}-${{ matrix.skia && 'skia-' || '' }}
 
       - name: Install build tools (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja pkg-config
 
       - name: Name the Android NDK
         if: contains(matrix.triplet, 'android')
@@ -202,7 +211,8 @@ jobs:
       - name: Install dependencies (cached)
         working-directory: ${{ github.workspace }}/../vcpkg
         run: |
-          ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt --triplet "${{ matrix.triplet }}"
+          if [ "${{ matrix.skia }}" = true ]; then skia="skia[core,freetype,png] nlohmann-json"; else skia=""; fi
+          ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt $skia --triplet "${{ matrix.triplet }}"
 
       # As in the port job: opens100 itself is never taken from the binary cache.
       - name: Build the port
@@ -210,7 +220,9 @@ jobs:
           VCPKG_BINARY_SOURCES: "clear"
         working-directory: ${{ github.workspace }}/../vcpkg
         run: |
-          ./vcpkg install "$FEATURES" --triplet "${{ matrix.triplet }}" --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
+          overlay="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
+          if [ "${{ matrix.skia }}" = true ]; then FEATURES="${FEATURES%]},render-skia,view-skia,apps]"; overlay="$overlay/opens100"; fi
+          ./vcpkg install "$FEATURES" --triplet "${{ matrix.triplet }}" --overlay-ports="$overlay"
 
       - name: Collect vcpkg build logs
         if: failure()
@@ -222,5 +234,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: triplet-logs-${{ matrix.triplet }}
+          name: triplet-logs-${{ matrix.triplet }}${{ matrix.skia && '-skia' || '' }}
           path: ${{ runner.temp }}/logs
