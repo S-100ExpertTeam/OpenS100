@@ -128,7 +128,7 @@ Decisions:
 - Lua stays compatible with 5.1, which Part 13 is based on.
 - **The KHOA viewer references OpenS100 as a vcpkg port** (directive 16). No submodule, no source copy.
 - **Support for all platforms is the goal** (directive 18): Windows, Linux, macOS, and WASM if possible. The core does not use MFC, ATL, Direct2D, GDI or the Win32 API. File I/O is `std::filesystem`/`std::fstream`, strings are UTF-8 `std::string`, threads are `std::thread`/`std::jthread`. Windows-only code is only in `s100-render-d2d` and the app.
-- **Build speed is managed as a separate work stream** (directive 17). Section 3.4 below.
+- **Build speed is managed as a separate work stream** (directive 17). Section 3.3 above.
 - **The render backend is Skia alone** (directive 24). The same code on Windows, Linux, macOS and WASM (CanvasKit). Direct2D is kept during the transition only as a reference implementation to compare the results of the Skia renderer with, and is removed afterwards. `s100-render-d2d` in the module table is in the end replaced with `s100-render-skia`. It is introduced in Phases 3 to 4, when the display list IR is settled.
 
 Open questions (the user's decision needed):

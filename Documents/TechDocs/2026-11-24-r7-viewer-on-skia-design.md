@@ -2,7 +2,7 @@
 
 Written 2026-11-24. The user: "Let's move on for now" (putting off the three picture judgements of R6 and going to the next thing). It makes concrete the R7 row of section 6 of the [R6 design](2026-11-19-r6-skia-backend-design.md) ("clip and image in `IRenderer`, moving the direct drawing, the viewer onto a Skia surface, removal of D2D and `S100Engine`"). Directive 24 (Skia as the single backend), R6 decision 6 (D2D is not kept even for Windows).
 
-**Status (2026-11-24): the viewer draws with Skia only (charts, grids, overlays, background map). Direct2D, `S100Engine` and GDI+ were deleted (the user looked at the screen and said "It seems to draw well, strip out as much as you can"). What remains is the last row of section 7.** R7-0 (checking the premise) is finished. The user, 2026-11-24: "Keep going on your own until it is Skia. Ask only when there is something you really cannot decide along the way" — section 5 was decided under that delegation. Progress is written in section 7.**
+**Status (2026-11-24): the viewer draws with Skia only (charts, grids, overlays, background map). Direct2D, `S100Engine` and GDI+ were deleted (the user looked at the screen and said "It seems to draw well, strip out as much as you can"). What remains is the last row of section 7.** R7-0 (checking the premise) is finished. The user, 2026-11-24: "Keep going on your own until it is Skia. Ask only when there is something you really cannot decide along the way" — section 5 was decided under that delegation. Progress is written in section 7.
 
 ## 1. Starting point
 

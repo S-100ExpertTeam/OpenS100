@@ -65,7 +65,7 @@
 ## Coupling problems the tests brought out (input for Phase 1)
 
 - After parsing, `S101Cell::Open()` needs the D2D resources in `MakeFullSpatialData()` and elsewhere, so opening with `D2D1Resources* = nullptr` gives an access violation. That is, **a renderer is needed to open a dataset.** The tests call only `Read8211()` (the parser). Separating D2D from the core is the first task of Phase 1.
-- `LuaScriptingReference.dll` requires `extlibs\Luaind\lua51.dll`, but no project copies it to OutDir (the app probably works through the PATH of the VS debug environment). A post-build copy was added to the test project, and the fundamental fix is to replace it with the vcpkg `lua` port (C2).
+- `LuaScriptingReference.dll` requires `extlibs\Lua\bind\lua51.dll`, but no project copies it to OutDir (the app probably works through the PATH of the VS debug environment). A post-build copy was added to the test project, and the fundamental fix is to replace it with the vcpkg `lua` port (C2).
 
 ## Build time record
 
