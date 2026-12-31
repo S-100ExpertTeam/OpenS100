@@ -145,9 +145,10 @@ private:
     // for namespace name
     bool GetNameSpaceName(pugi::xml_attribute, std::string& name);
 
-    // The tuple indices of latitude and longitude: `latitudeFirst` as the srsName gives it,
-    // unless the dataset's numbers allow only the other order.
-    void AxisIndices(bool latitudeFirst, int& latIndex, int& lonIndex) const;
+    // The tuple indices of latitude and longitude, the same for points, curves and surfaces:
+    // latitude first, unless the dataset's numbers allow only longitude first. The srsName
+    // does not decide.
+    void AxisIndices(bool srsLatitudeFirst, int& latIndex, int& lonIndex) const;
     // gml:CircleByCenterPoint as a closed ring of points.
     bool AddCircle(pugi::xml_node& circle, GM::Curve& curve) const;
 };

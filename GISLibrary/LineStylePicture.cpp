@@ -119,6 +119,13 @@ namespace s100::render
 				LineStylePicture lineStyle;
 				if (ReadLineStyle(directory / file->GetFileNameW(), lineStyle))
 				{
+					// The rules name a style by its identifier in the catalogue, which is not
+					// always the name of its file (S-128: "ElePrd01", ElectronicProduct01.xml).
+					const std::string id = file->GetId();
+					if (!id.empty() && id != lineStyle.name)
+					{
+						lineStyles.emplace(id, lineStyle);
+					}
 					lineStyles.emplace(lineStyle.name, std::move(lineStyle));
 				}
 			}

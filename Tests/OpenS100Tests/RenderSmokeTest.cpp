@@ -49,6 +49,7 @@
 #include "S100ExchangeCatalogue.h"
 #include "CoverageDataset.h"
 #include "DatasetOpening.h"
+#include "DisplayListJson.h"
 #include "DisplayListPainter.h"
 #include "DrawingOrder.h"
 #include "DrawingSet.h"
@@ -208,6 +209,23 @@ namespace
 		ASSERT_NE(cm->addFC((testpaths::repoRoot() / "ProgramData" / "FC" / "S-101_FC.xml").string()), nullptr);
 		auto pc = cm->addPC((testpaths::repoRoot() / "ProgramData" / "PC" / "S101_Portrayal" / "portrayal_catalogue.xml").wstring());
 		ASSERT_NE(pc, nullptr);
+		// S100_RENDER_FC, S100_RENDER_PC: the catalogues of another product (a feature catalogue
+		// file and a portrayal_catalogue.xml), to draw a dataset that is not S-101.
+		{
+			char* value = nullptr;
+			std::size_t length = 0;
+			if (_dupenv_s(&value, &length, "S100_RENDER_FC") == 0 && value)
+			{
+				EXPECT_NE(cm->addFC(std::string(value)), nullptr) << value;
+				free(value);
+			}
+			value = nullptr;
+			if (_dupenv_s(&value, &length, "S100_RENDER_PC") == 0 && value)
+			{
+				EXPECT_NE(cm->addPC(std::filesystem::path(value).wstring()), nullptr) << value;
+				free(value);
+			}
+		}
 		const auto t1 = Clock::now();
 
 		const ScreenRect view{ 0, 0, kWidth, kHeight };
@@ -217,6 +235,20 @@ namespace
 		ASSERT_TRUE(gis.AddLayer(cell.wstring())) << cell.string();
 		gis.SetViewMBR(view);
 		const auto t2 = Clock::now();
+		// How much the portrayal rules gave to draw: a blank picture with instructions is a
+		// drawing fault, one without is a fault of the rules or of the dataset.
+		for (Layer* opened : gis.GetLayerManager()->layers)
+		{
+			auto* dataset = dynamic_cast<S100SpatialObject*>(opened->m_spatialObject);
+			if (dataset && dataset->pcManager && dataset->pcManager->displayListSENC)
+			{
+				const std::string json = GISLibrary::DisplayListToJson(*dataset->pcManager->displayListSENC);
+				std::cout << "[ list     ] " << cell.stem().string() << "  instructions: "
+					<< std::count(json.begin(), json.end(), '\n') - 2
+					<< ", extent: " << opened->m_mbr.xmin << " " << opened->m_mbr.ymin << " " << opened->m_mbr.xmax << " " << opened->m_mbr.ymax << std::endl;
+				std::ofstream(OutputDirectory() / (cell.stem().string() + ".json"), std::ios::binary) << json;
+			}
+		}
 
 		MemoryCanvas canvas(kWidth, kHeight);
 		ASSERT_TRUE(canvas.valid());

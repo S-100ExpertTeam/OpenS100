@@ -1783,12 +1783,12 @@ SSurface* S10XGML::SurfaceToSSurface(GM::Surface* surface)
 	return result;
 }
 
-void S10XGML::AxisIndices(bool latitudeFirst, int& latIndex, int& lonIndex) const
+void S10XGML::AxisIndices(bool /*srsLatitudeFirst*/, int& latIndex, int& lonIndex) const
 {
-	if (axisOrder != AxisOrder::Unknown)
-	{
-		latitudeFirst = axisOrder == AxisOrder::LatitudeFirst;
-	}
+	// One order for every geometry of a dataset, the same as ReadLinearRing: latitude first,
+	// unless the dataset's numbers allow only longitude first. A point read by its srsName and
+	// a surface read by the numbers used to put one dataset in two places.
+	const bool latitudeFirst = axisOrder != AxisOrder::LongitudeFirst;
 	latIndex = latitudeFirst ? 0 : 1;
 	lonIndex = latitudeFirst ? 1 : 0;
 }

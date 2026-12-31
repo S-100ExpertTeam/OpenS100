@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <set>
 #include "PortrayalCatalogue.h"
 #include "S100_PointInstruction.h"
 #include "S100_LineInstruction.h"
@@ -52,10 +53,15 @@ bool PortrayalCatalogue::Open(std::wstring path)
 
 void PortrayalCatalogue::Delete()
 {
+	// A line style is kept under its identifier and under its names: it is freed once.
+	std::set<S100_LineStyleBase*> owned;
 	for (auto i = s100_lineStyles.begin(); i != s100_lineStyles.end(); i++)
 	{
-		delete i->second;
-		i->second = nullptr;
+		owned.insert(i->second);
+	}
+	for (auto* lineStyle : owned)
+	{
+		delete lineStyle;
 	}
 	s100_lineStyles.clear();
 
@@ -275,6 +281,10 @@ void PortrayalCatalogue::GetLineStylesByPugiXml()
 					std::vector<S100_Description*>* vecDescription = lineStyleFile->GetDescription();
 					for (int i = 0; i < (int)vecDescription->size(); i++)
 						s100_lineStyles[vecDescription->at(i)->Getname()] = lineStyle;
+					// The rules name a line style by its identifier in the catalogue (S-128:
+					// "ElePrd01" for the style whose name is "ElectronicProduct01").
+					if (!lineStyleFile->GetId().empty())
+						s100_lineStyles.try_emplace(lineStyleFile->GetId(), lineStyle);
 				}
 				else if (instructionName.find("compositeLineStyle") != std::string::npos)
 				{
@@ -284,6 +294,8 @@ void PortrayalCatalogue::GetLineStylesByPugiXml()
 					std::vector<S100_Description*>* vecDescription = lineStyleFile->GetDescription();
 					for (int i = 0; i < (int)vecDescription->size(); i++)
 						s100_lineStyles[vecDescription->at(i)->Getname()] = cls;
+					if (!lineStyleFile->GetId().empty())
+						s100_lineStyles.try_emplace(lineStyleFile->GetId(), cls);
 				}
 			}
 		}
