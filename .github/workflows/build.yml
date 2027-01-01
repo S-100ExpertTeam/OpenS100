@@ -10,7 +10,7 @@ on:
         description: Which jobs to run
         type: choice
         default: all
-        options: [all, windows, port]
+        options: [all, windows, port, triplets]
       overlay:
         description: "The port the port job builds: the checkout (ports) or a release tag (registry/ports)"
         type: choice
@@ -23,7 +23,7 @@ env:
 
 jobs:
   windows:
-    if: inputs.jobs != 'port'
+    if: inputs.jobs == 'all' || inputs.jobs == 'windows'
     runs-on: windows-2025
     timeout-minutes: 180
     strategy:
@@ -72,7 +72,7 @@ jobs:
   # The vcpkg port (ports/opens100) with every feature, on the platforms the Visual Studio
   # solution does not cover, then the external consumer example against the installed package.
   port:
-    if: inputs.jobs != 'windows'
+    if: inputs.jobs == 'all' || inputs.jobs == 'port'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -142,3 +142,97 @@ jobs:
         with:
           name: port-logs-${{ matrix.os }}
           path: ${{ env.VCPKG_ROOT }}/buildtrees/opens100/*.log
+
+  # The other triplets the vcpkg registry builds a port for. They only build the port: most are
+  # cross builds, whose programs do not run on the machine that builds them.
+  triplets:
+    if: inputs.jobs == 'triplets'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04-arm, triplet: arm64-linux }
+          - { os: ubuntu-latest, triplet: arm64-android }
+          # arm-neon-android is not here: the port does not support 32-bit Android, as LuaJIT
+          # for a 32-bit target is built by a 32-bit program, which a 64-bit Linux host lacks.
+          - { os: ubuntu-latest, triplet: x64-android }
+          - { os: windows-2025, triplet: x86-windows }
+          - { os: windows-2025, triplet: x64-windows-release }
+          - { os: windows-2025, triplet: x64-windows-static }
+          - { os: windows-2025, triplet: x64-windows-static-md }
+          - { os: windows-2025, triplet: arm64-windows }
+          - { os: windows-2025, triplet: arm64-windows-static-md }
+          # The features that draw with Skia, with the skia port of vcpkg itself (not ports/skia,
+          # which is the clang-cl build for Windows).
+          - { os: ubuntu-latest, triplet: x64-linux, skia: true }
+          - { os: macos-latest, triplet: arm64-osx, skia: true }
+          - { os: ubuntu-latest, triplet: arm64-android, skia: true }
+    env:
+      FEATURES: "opens100[core,feature-catalogue,geometry,portrayal-catalogue,coverage,system-database,dataset,lua-scripting,portrayal,view,route,ship]"
+      VCPKG_ROOT: ${{ github.workspace }}/../vcpkg
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-triplet-${{ matrix.triplet }}-${{ matrix.skia && 'skia-' || '' }}${{ hashFiles('vcpkg.json', 'ports/opens100/vcpkg.json') }}
+          restore-keys: vcpkg-triplet-${{ matrix.triplet }}-${{ matrix.skia && 'skia-' || '' }}
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja pkg-config
+
+      - name: Name the Android NDK
+        if: contains(matrix.triplet, 'android')
+        run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - name: Get vcpkg at the manifest baseline
+        run: |
+          baseline=$(python3 -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          mkdir -p "$VCPKG_ROOT" vcpkg-cache
+          git -C "$VCPKG_ROOT" init -q
+          git -C "$VCPKG_ROOT" remote add origin https://github.com/microsoft/vcpkg.git
+          git -C "$VCPKG_ROOT" fetch --depth 1 origin "$baseline"
+          git -C "$VCPKG_ROOT" checkout FETCH_HEAD
+          if [ "$RUNNER_OS" = Windows ]; then "$VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics; else "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics; fi
+
+      - name: Install dependencies (cached)
+        working-directory: ${{ github.workspace }}/../vcpkg
+        run: |
+          if [ "${{ matrix.skia }}" = true ]; then skia="skia[core,freetype,png] nlohmann-json"; else skia=""; fi
+          ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt $skia --triplet "${{ matrix.triplet }}"
+
+      # As in the port job: opens100 itself is never taken from the binary cache.
+      - name: Build the port
+        env:
+          VCPKG_BINARY_SOURCES: "clear"
+        working-directory: ${{ github.workspace }}/../vcpkg
+        run: |
+          overlay="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
+          if [ "${{ matrix.skia }}" = true ]; then FEATURES="${FEATURES%]},render-skia,view-skia,apps]"; overlay="$overlay/opens100"; fi
+          ./vcpkg install "$FEATURES" --triplet "${{ matrix.triplet }}" --overlay-ports="$overlay"
+
+      - name: Collect vcpkg build logs
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          cp "$VCPKG_ROOT"/buildtrees/opens100/*.log "$RUNNER_TEMP/logs/" || true
+
+      - name: Upload vcpkg build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: triplet-logs-${{ matrix.triplet }}${{ matrix.skia && '-skia' || '' }}
+          path: ${{ runner.temp }}/logs

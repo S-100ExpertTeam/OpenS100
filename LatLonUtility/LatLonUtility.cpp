@@ -110,7 +110,7 @@ void LatLonUtility::Split(std::string_view targetStr, std::string_view token, st
 {
 	//// Check parameters
 	result.clear();
-	// 토큰이 비어있으면 원본 전체를 하나로 반환
+	// With an empty token the whole text is the one piece
 	if (token.empty()) {
 		result.emplace_back(targetStr);
 		return;
@@ -118,16 +118,16 @@ void LatLonUtility::Split(std::string_view targetStr, std::string_view token, st
 
 	size_t start = 0;
 	while (start <= targetStr.size()) {
-		// token 위치 검색
+		// Find the token
 		auto pos = targetStr.find(token, start);
 		if (pos == std::string_view::npos) {
-			// 남은 부분을 마지막 조각으로
+			// What is left is the last piece
 			result.emplace_back(targetStr.substr(start));
 			break;
 		}
-		// token 앞부분을 한 조각으로
+		// The text before the token is one piece
 		result.emplace_back(targetStr.substr(start, pos - start));
-		// 다음 검색 시작 지점
+		// Where the next search starts
 		start = pos + token.size();
 	}
 }
@@ -252,8 +252,8 @@ std::string LatLonUtility::DeleteXMLNamespace(std::string value)
 std::string LatLonUtility::To_Lowercase(std::string s)
 {
 	std::transform(
-		s.begin(), s.end(),        // 변환할 범위
-		s.begin(),                 // 결과를 덮어쓸 위치
+		s.begin(), s.end(),        // the range to convert
+		s.begin(),                 // where the result is written
 		[](char c) -> char {
 			return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 		}
@@ -264,8 +264,8 @@ std::string LatLonUtility::To_Lowercase(std::string s)
 std::wstring LatLonUtility::To_Lowercase(std::wstring s)
 {
 	std::transform(
-		s.begin(), s.end(),        // 변환할 범위
-		s.begin(),                 // 결과를 덮어쓸 위치
+		s.begin(), s.end(),        // the range to convert
+		s.begin(),                 // where the result is written
 		[](wchar_t wc) -> wchar_t {
 			return std::towlower(wc);
 		}

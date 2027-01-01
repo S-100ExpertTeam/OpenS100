@@ -1,67 +1,67 @@
-# R6: Skia 백엔드 설계
+# R6: Skia backend design
 
-2026-11-19 작성. 사용자 요청: "R6 Skia 설계". [렌더 분리 설계](2026-11-17-render-separation-design.md)의 R6 행("Skia로 `IRenderer` 구현, D2D 결과와 허용 오차로 비교, 통과하면 D2D 제거")을 구체화한다. 지침 24(Skia 단일 백엔드, D2D는 전환기 기준으로 최소한만 손댄다), 22·25(SOLID·현대 C++), 23(화면 검증)을 따른다.
+Written 2026-11-19. User request: "R6 Skia design". This fleshes out the R6 row of the [render separation design](2026-11-17-render-separation-design.md) ("implement `IRenderer` with Skia, compare against the D2D result within a tolerance, remove D2D once it passes"). It follows directive 24 (Skia as the single backend; D2D, as the reference during the transition, is touched as little as possible), 22 and 25 (SOLID, modern C++), and 23 (verification on screen).
 
-**상태: 5절의 다섯 가지는 2026-11-19에 권고대로 정해졌다("권고대로 시작"). R6-0 완료, 다음은 R6a. 진행은 8절에 적는다.**
+**Status: the five items in section 5 were decided as recommended on 2026-11-19 ("start as recommended"). R6-0 is done; R6a is next. Progress is recorded in section 8.**
 
-## 1. 지금 있는 것과 없는 것
+## 1. What exists now and what does not
 
-R5까지로 "무엇을 어디에"는 공용 코드(`DisplayListPainter`)가 정하고, 808개 셀에서 Windows와 Linux가 같은 호출 열을 낸다(해시 동일). 남은 것은 원시 연산 열 개(`IRenderer.h`)를 Skia로 구현하는 일인데, 그중 셋은 "백엔드가 모양을 안다"로 남겨 둔 것이라 구현할 양이 크다.
+Up to R5, shared code (`DisplayListPainter`) decides "what goes where", and for 808 cells Windows and Linux produce the same call sequence (identical hashes). What remains is implementing the ten primitive operations (`IRenderer.h`) with Skia; three of them were left as "the backend knows the shape", so there is a lot to implement.
 
-| `IRenderer` 연산 | Skia로 옮길 때 | 판단 |
+| `IRenderer` operation | When moved to Skia | Assessment |
 |---|---|---|
-| `SetTransform` | `SkMatrix`를 단계별로 곱한다 | 쉬움 |
-| `StrokePath`(경로·보관 경로), `Retain` | `SkPath`(`SkPathBuilder`), `SkPaint` 긋기. 굵기는 장치 픽셀 고정이라 변환의 배율로 나눠 준다. 점선은 `SkDashPathEffect`(굵기의 배수 → 절대 길이) | 쉬움 |
-| `FillPath` 색 | 짝홀 규칙, 안티에일리어싱 끔 | 쉬움 |
-| `MeasureText`, `FillText` | `SkFont`. **서체를 어디서 가져올지가 결정 사항**(5절 2) | 중간 |
-| `DrawSymbol` | **심벌을 읽어 그리는 코드가 Windows에만 있다** | 큼 |
-| `FillPath` 무늬(카탈로그 면 채움, 심벌 타일) | 위와 같은 심벌 코드 + 타일 만들기 | 중간(심벌 뒤) |
-| `StrokeLineStyle` | 선 스타일 띠를 만들고 선을 따라 까는 코드가 Direct2D에 묶여 있다 | 큼 |
+| `SetTransform` | Multiply `SkMatrix` step by step | Easy |
+| `StrokePath` (path, retained path), `Retain` | `SkPath` (`SkPathBuilder`), stroked with `SkPaint`. The width is fixed in device pixels, so it is divided by the scale of the transform. Dashes use `SkDashPathEffect` (multiples of the width → absolute lengths) | Easy |
+| `FillPath` colour | Even-odd rule, anti-aliasing off | Easy |
+| `MeasureText`, `FillText` | `SkFont`. **Where the font comes from is one of the Decisions** (section 5, item 2) | Medium |
+| `DrawSymbol` | **The code that reads and draws symbols exists only on Windows** | Large |
+| `FillPath` pattern (catalogue area fill, symbol tile) | The same symbol code as above + building the tile | Medium (after symbols) |
+| `StrokeLineStyle` | The code that builds the line style strip and lays it along the line is tied to Direct2D | Large |
 
-### 1.1 Direct2D 백엔드가 기대는 것 (조사 결과)
+### 1.1 What the Direct2D backend relies on (findings)
 
-- **심벌**: `S100Engine/SVGReader`가 카탈로그 SVG를 읽어 `ID2D1PathGeometry`로 만든다. 읽는 범위가 좁다 — `<svg>`의 직계 자식만 보고, `path`는 절대 좌표 `M`/`L`만, 그 밖에 `rect`(레이아웃 상자와 일반 사각형), `circle`(피벗과 일반 원)이다. 곡선·호·상대 좌표·`<g>` 중첩·`line`/`polyline`/`polygon`/`ellipse`·`transform`·`stroke-dasharray`는 읽지 않거나 읽고 쓰지 않는다. 색은 `class`의 마지막 낱말(`f`로 시작하면 채움, 아니면 긋기, 나머지가 색 토큰)을 그릴 때 현재 팔레트로 푼다. 긋기 굵기는 mm × 0.03937 × 96 픽셀로 고정(확대해도 그대로), 심벌 배율은 픽셀/mm. 없는 심벌은 `QUESMRK1`로 그린다.
-- **선 스타일**: 스타일마다 띠 한 장을 WIC 비트맵으로 미리 그린다(대시는 1픽셀 선 — 펜 굵기를 쓰지 않는다, 심벌은 위의 심벌 그리기). `S100Render::DrawBitmapOnLine`이 선분마다 회전 변환을 걸고 띠를 반복해 붙인다. 선분 길이가 띠 길이의 정확한 배수면 그 선분을 그리지 않고, 20픽셀보다 짧으면 가는 점선으로 대신한다. 화면 밖 선분을 걸러내지 않는다.
-- **면 채움 무늬**: 격자 벡터로 타일 크기를 정해 심벌을 모서리 4곳(또는 5곳)에 그린 WIC 비트맵을 반복 브러시로 쓴다(최근접 샘플링). 팔레트가 바뀌면 다시 만든다.
-- **텍스트**: DirectWrite, 서체는 뷰어 설정의 표시 서체(기본 "Malgun Gothic"), 보통 굵기, 정체 또는 이탤릭. 크기는 정수로 버린다.
-- **표면**: `ID2D1DCRenderTarget` 하나. 뷰어는 `HDC`에 그리고, 그림 테스트(`RenderSmoke`)는 GDI DIB에 그려 GDI+로 PNG를 쓴다.
-- **빌드**: 위의 것(`S100Engine` 전체, `D2DRenderer`, `LayerManager`)은 CMake 타깃에 없다. Visual Studio 솔루션에서만 빌드된다. `IRenderer.h`와 `DisplayListPainter`는 `opens100::portrayal`에 있다.
+- **Symbols**: `S100Engine/SVGReader` reads the catalogue SVG and turns it into `ID2D1PathGeometry`. The range it reads is narrow — it looks only at the direct children of `<svg>`; for `path` only absolute-coordinate `M`/`L`; besides that `rect` (the layout box and ordinary rectangles) and `circle` (the pivot and ordinary circles). Curves, arcs, relative coordinates, nested `<g>`, `line`/`polyline`/`polygon`/`ellipse`, `transform` and `stroke-dasharray` are either not read, or read and not used. For colour, the last word of `class` (starting with `f` means fill, otherwise stroke; the rest is the colour token) is resolved against the current palette at draw time. The stroke width is fixed at mm × 0.03937 × 96 pixels (unchanged when zooming in), and the symbol scale is pixels/mm. A missing symbol is drawn as `QUESMRK1`.
+- **Line styles**: for each style one strip is drawn in advance as a WIC bitmap (dashes are 1-pixel lines — the pen width is not used; symbols use the symbol drawing above). `S100Render::DrawBitmapOnLine` applies a rotation transform for each segment and pastes the strip repeatedly. If a segment's length is an exact multiple of the strip length, that segment is not drawn, and if it is shorter than 20 pixels a thin dashed line is used instead. Off-screen segments are not filtered out.
+- **Area fill patterns**: the tile size is set from the lattice vectors, and a WIC bitmap with the symbol drawn at the corners, in 4 places (or 5), is used as a repeating brush (nearest-neighbour sampling). It is rebuilt when the palette changes.
+- **Text**: DirectWrite; the font is the display font from the viewer settings (default "Malgun Gothic"), regular weight, upright or italic. The size is truncated to an integer.
+- **Surface**: a single `ID2D1DCRenderTarget`. The viewer draws to an `HDC`, and the picture test (`RenderSmoke`) draws to a GDI DIB and writes a PNG with GDI+.
+- **Build**: the above (all of `S100Engine`, `D2DRenderer`, `LayerManager`) is not in any CMake target. It is built only from the Visual Studio solution. `IRenderer.h` and `DisplayListPainter` are in `opens100::portrayal`.
 
-### 1.2 이미 플랫폼 중립인 것
+### 1.2 What is already platform-neutral
 
-- 색 프로파일: `S100_ColorProfile::ReadFile`(`portrayalcatalogue`).
-- 선 스타일 XML: `PortrayalCatalogue::GetLineStylesByPugiXml` → `S100_LineStyle`, `S100_CompositeLineStyle`.
-- 심벌 채움 XML: `S100_SymbolFill::ReadFileByPugiXml`.
-- **없는 것: 중립 SVG 읽기.** `Portrayal::ResourceStore`는 파일 경로만 넘기는 인터페이스이고 구현은 `S100PCManager`(Windows) 하나다.
+- Colour profile: `S100_ColorProfile::ReadFile` (`portrayalcatalogue`).
+- Line style XML: `PortrayalCatalogue::GetLineStylesByPugiXml` → `S100_LineStyle`, `S100_CompositeLineStyle`.
+- Symbol fill XML: `S100_SymbolFill::ReadFileByPugiXml`.
+- **Missing: a neutral SVG reader.** `Portrayal::ResourceStore` is an interface that only hands over file paths, and its only implementation is `S100PCManager` (Windows).
 
-### 1.3 `IRenderer`를 거치지 않는 Direct2D 그리기
+### 1.3 Direct2D drawing that does not go through `IRenderer`
 
-Skia가 인스트럭션을 다 그려도 아래가 남아 있으면 D2D를 뺄 수 없다. R6의 범위가 아니고 R7(6절)에서 다룬다.
+Even if Skia draws every instruction, D2D cannot be removed while the following remain. This is outside the scope of R6 and is handled in R7 (section 6).
 
-| 어디 | 무엇 | 옮기려면 필요한 것 |
+| Where | What | What is needed to move it |
 |---|---|---|
-| `LayerManager` | 프레임 시작·끝, 셀·우선순위 순회 | 순회를 중립 코드로(3.5) |
-| `DepthSuppression` | S-98 수심 가림(`PushLayer` 지오메트리 마스크) | `IRenderer`에 클립 |
-| `CoverageDataset` | S-102·S-104 래스터, 등심선, S-111 화살표 | `IRenderer`에 이미지 그리기 |
-| `S100ExchangeCatalogue` | 교환 세트 범위 외곽선과 글자 | 지금 있는 연산으로 가능 |
-| `S100EditRender` | 편집 꼭짓점 손잡이 | 지금 있는 연산으로 가능 |
-| `ExchangeCatalogue`, `GISLibrary::DrawScaleBar`, `S100Render::DrawScale`, `BackgroundLayer` | 부르는 곳이 없거나 주석 처리됨 | 지운다 |
+| `LayerManager` | Frame begin and end, traversal of cells and priorities | Traversal in neutral code (3.5) |
+| `DepthSuppression` | S-98 depth suppression (`PushLayer` geometry mask) | A clip in `IRenderer` |
+| `CoverageDataset` | S-102 and S-104 rasters, depth contours, S-111 arrows | Image drawing in `IRenderer` |
+| `S100ExchangeCatalogue` | Exchange set coverage outlines and text | Possible with the existing operations |
+| `S100EditRender` | Edit vertex handles | Possible with the existing operations |
+| `ExchangeCatalogue`, `GISLibrary::DrawScaleBar`, `S100Render::DrawScale`, `BackgroundLayer` | Has no callers or is commented out | Delete |
 
-## 2. vcpkg의 Skia 포트
+## 2. The Skia port in vcpkg
 
-로컬 vcpkg(기준선 `6cf5a361`, 이 저장소의 `builtin-baseline`과 같다)의 `ports/skia`를 읽었다.
+I read `ports/skia` in the local vcpkg (baseline `6cf5a361`, the same as this repository's `builtin-baseline`).
 
-- 버전 148. 지원: `!(windows & arm32) & !mingw`. CMake 타깃 `unofficial::skia::skia`, 모듈은 `unofficial::skia::modules::*`.
-- 기본 기능이 무겁다: `dng`, `fontconfig`(Linux), `freetype`(Windows·macOS 제외), `gl`, `harfbuzz`, `icu`, `jpeg`, `png`, `webp`.
-- **기본 기능을 끄고 필요한 것만 켠다**: `png`(그림을 파일로 쓸 때), 그리고 서체 결정(5절 2)에 따라 `freetype`(+ Linux에서 시스템 서체를 쓴다면 `fontconfig`). GPU(`gl`·`vulkan`·`direct3d`·`metal`)는 켜지 않는다 — 3.1.
-- `harfbuzz`·`icu` 없이는 글자 조합(아랍 문자, 인도계 문자)과 양방향 배치가 안 된다. 한글·한자·라틴 문자는 글리프를 하나씩 놓는 것으로 된다. DirectWrite는 지금 조합을 해 주므로, 이것은 **Skia 쪽이 잃는 기능**이다. 나중에 포트 기능 하나(`render-skia-shaping`)로 더한다.
-- Skia 148은 `SkPath`를 고칠 수 없는 값으로 바꾸는 중이다(Milestone 144 릴리스 노트: 경로는 `SkPathBuilder`나 팩토리로 만든다). 처음부터 `SkPathBuilder`만 쓴다.
-- **잰 것(R6a, 2026-11-20)**: `skia[core,freetype,png]`의 빌드는 이 PC(x64-windows, 디버그+릴리스)에서 4.7분, Docker의 Ubuntu 24.04(x64-linux)에서 3.9분. 저장소 매니페스트 전체를 `render-skia`와 함께 처음 설치하는 데 7.2분(다른 의존성은 캐시에서). `skia.dll` 5.6 MB. 딸려 오는 것: abseil, expat, freetype(+ bzip2, brotli, libpng, zlib), Windows에서 dlfcn-win32와 opengl(레지스트리 헤더). 예상보다 훨씬 가볍다 — GPU·ICU·HarfBuzz를 뺀 덕이다.
-- **서체 관리자(R6c에서 확인)**: `SkFontMgr_New_Custom_Empty()`(`include/ports/SkFontMgr_empty.h`)로 시스템 서체가 없는 FreeType 관리자를 만들고 `makeFromData`로 서체 파일을 읽는다. Windows에서도 같은 길이다(DirectWrite 관리자를 쓰지 않는다).
+- Version 148. Supports: `!(windows & arm32) & !mingw`. CMake target `unofficial::skia::skia`; the modules are `unofficial::skia::modules::*`.
+- The default features are heavy: `dng`, `fontconfig` (Linux), `freetype` (except Windows and macOS), `gl`, `harfbuzz`, `icu`, `jpeg`, `png`, `webp`.
+- **Turn the default features off and turn on only what is needed**: `png` (to write pictures to files), and, depending on the font decision (section 5, item 2), `freetype` (+ `fontconfig` if system fonts are used on Linux). GPU (`gl`, `vulkan`, `direct3d`, `metal`) is not turned on — 3.1.
+- Without `harfbuzz` and `icu`, text shaping (Arabic script, Indic scripts) and bidirectional layout do not work. Hangul, Han characters and Latin script work by placing glyphs one at a time. DirectWrite does shaping today, so this is **a capability the Skia side loses**. It is added later as a single port feature (`render-skia-shaping`).
+- Skia 148 is in the middle of making `SkPath` an immutable value (Milestone 144 release notes: paths are built with `SkPathBuilder` or factories). Only `SkPathBuilder` is used from the start.
+- **Measured (R6a, 2026-11-20)**: building `skia[core,freetype,png]` takes 4.7 minutes on this PC (x64-windows, debug+release) and 3.9 minutes on Ubuntu 24.04 in Docker (x64-linux). Installing the whole repository manifest together with `render-skia` for the first time takes 7.2 minutes (other dependencies from the cache). `skia.dll` is 5.6 MB. What comes along: abseil, expat, freetype (+ bzip2, brotli, libpng, zlib), and on Windows dlfcn-win32 and opengl (registry headers). Much lighter than expected — thanks to leaving out GPU, ICU and HarfBuzz.
+- **Font manager (confirmed in R6c)**: `SkFontMgr_New_Custom_Empty()` (`include/ports/SkFontMgr_empty.h`) creates a FreeType manager with no system fonts, and `makeFromData` reads the font files. The same route is used on Windows (the DirectWrite manager is not used).
 
-## 3. 설계
+## 3. Design
 
-### 3.1 표면은 응용 프로그램의 것, 렌더러는 `SkCanvas`만 받는다
+### 3.1 The surface belongs to the application; the renderer receives only an `SkCanvas`
 
 ```cpp
 namespace s100::render {
@@ -73,306 +73,306 @@ namespace s100::render {
 }
 ```
 
-- 렌더러는 캔버스가 CPU 래스터인지 GPU인지 모른다. 표면을 만들고 화면에 내는 일은 부르는 쪽이 한다(단일 책임, 의존 역전).
-- **R6는 CPU 래스터만 쓴다.** 이유: (1) 지금 기준 그림이 소프트웨어 렌더(`S100_RENDER_SOFTWARE`)라 비교 대상이 같다. (2) GPU 백엔드는 플랫폼마다 다르고(GL·Vulkan·Metal·D3D) 패키지 의존성을 키운다. (3) 뷰어는 지금도 `HDC`에 그린다 — Skia 래스터 표면을 DIB 메모리 위에 만들면 `Draw(HDC)` 계약을 그대로 둘 수 있다. GPU는 응용 프로그램이 캔버스를 그렇게 만들면 되는 일이고, 필요해질 때 속도를 재고 정한다.
-- 색 공간은 지정하지 않는다(sRGB 값을 그대로 섞는다). Direct2D가 지금 그렇게 한다.
-- 글자 안티에일리어싱은 회색조. LCD 부화소는 쓰지 않는다(표면과 화면에 따라 달라진다).
+- The renderer does not know whether the canvas is CPU raster or GPU. Creating the surface and presenting it on screen is the caller's job (single responsibility, dependency inversion).
+- **R6 uses CPU raster only.** Reasons: (1) the current reference pictures are software-rendered (`S100_RENDER_SOFTWARE`), so the comparison target is the same. (2) GPU backends differ per platform (GL, Vulkan, Metal, D3D) and enlarge the package dependencies. (3) The viewer already draws to an `HDC` today — creating the Skia raster surface on top of DIB memory leaves the `Draw(HDC)` contract as it is. GPU is a matter of the application creating the canvas that way; when it becomes necessary, speed is measured and then it is decided.
+- No colour space is specified (sRGB values are blended as they are). Direct2D does that today.
+- Text anti-aliasing is greyscale. LCD subpixel is not used (it depends on the surface and the screen).
 
-### 3.2 심벌·선 스타일·무늬: 중립 모델을 새로 쓰고, 그리기는 `IRenderer`의 경로 연산으로 내린다 (권고)
+### 3.2 Symbols, line styles, patterns: write a new neutral model, and lower the drawing to the path operations of `IRenderer` (recommended)
 
-지금 `DrawSymbol`·`StrokeLineStyle`·무늬 채움은 "백엔드가 모양을 안다". Skia 백엔드에 같은 것을 한 번 더 쓰면 S-100 로직이 둘이 된다(R5가 없앤 것). 선택지:
+Today `DrawSymbol`, `StrokeLineStyle` and pattern fill are "the backend knows the shape". Writing the same thing once more in the Skia backend would make two copies of the S-100 logic (which is what R5 removed). Options:
 
-| | (가) 중립 심벌 모델 + 공용 그리기 | (나) Skia의 SVG 모듈(`SkSVGDOM`) |
+| | (a) Neutral symbol model + shared drawing | (b) Skia's SVG module (`SkSVGDOM`) |
 |---|---|---|
-| SVG 읽기 | pugixml로 직접(이미 의존성). 카탈로그 SVG는 S-100 Part 9가 정한 좁은 부분집합(SVG Tiny) | Skia가 읽는다 |
-| 색 토큰 | `class` → 토큰 → 팔레트를 그릴 때 푼다(지금과 같은 방식) | CSS를 팔레트마다 만들어 SVG에 끼워 다시 읽는다(웹 구현의 방식) |
-| 굵기 고정(확대해도 그대로) | 우리 코드라 그대로 | SVG에는 없는 규칙이라 따로 손봐야 한다 |
-| D2D와 같은 그림 | 높다(같은 모델, 같은 규칙) | 낮다 |
-| 의존성 | 없음 | Skia 모듈 svg(+ 그 의존) |
-| 다른 백엔드(미래) | 그대로 쓴다 | Skia 전용 |
+| Reading SVG | Directly with pugixml (already a dependency). Catalogue SVG is the narrow subset defined by S-100 Part 9 (SVG Tiny) | Skia reads it |
+| Colour tokens | `class` → token → palette, resolved at draw time (the same way as now) | Build CSS for each palette, insert it into the SVG and read it again (the way the web implementation does it) |
+| Fixed width (unchanged when zooming in) | It is our code, so as is | Not a rule in SVG, so it needs separate handling |
+| Same picture as D2D | High (same model, same rules) | Low |
+| Dependencies | None | Skia module svg (+ its dependencies) |
+| Other backends (future) | Used as is | Skia only |
 
-**권고 (가).** 새 중립 모델 `SymbolPicture`(도형 목록: 닫힌·열린 꺾은선, 원, 각각 채움/긋기·색 토큰·굵기 mm·투명도, 그리고 상자와 피벗)를 `opens100::portrayal` 옆에 두고, 그리는 일은 공용 코드가 `IRenderer`의 `FillPath`·`StrokePath`(+ 원)로 한다. Skia 백엔드는 심벌이 무엇인지 모른다.
+**Recommendation: (a).** A new neutral model `SymbolPicture` (a list of shapes: closed and open polylines, circles, each with fill/stroke, colour token, width in mm, opacity; plus the box and the pivot) is placed next to `opens100::portrayal`, and the drawing is done by shared code with `IRenderer`'s `FillPath` and `StrokePath` (+ circles). The Skia backend does not know what a symbol is.
 
-- D2D 쪽은 건드리지 않는다. `D2DRenderer::DrawSymbol`은 지금처럼 `S100PCManager`로 그린다(지침 24: 최소한으로). `IRenderer`의 `DrawSymbol`·`StrokeLineStyle`·무늬 `Fill`은 D2D를 뺄 때(R7) 인터페이스에서 사라지고 페인터 안으로 들어간다. 그때까지는 Skia 백엔드가 이 세 연산을 받아 공용 코드(`SymbolPainter`, `LineStylePainter`, `PatternTile`)에 넘긴다 — 얇은 전달이다.
-- **읽는 범위**: 먼저 지금 `SVGReader`와 **같은 범위**로 읽는다(비교가 의미 있으려면). 넓히는 것(곡선, `<g>`, `polyline` 등)은 따로 한다 — 카탈로그 심벌 중 지금 빠지고 그려지는 것이 있는지 먼저 세어 본다(세지 않았다).
-- **무늬 타일**: 타일을 `SkPicture`로 기록해 반복 셰이더로 쓴다(벡터라 확대에 흐려지지 않는다). 무늬는 장치 픽셀 고정이므로 셰이더의 지역 행렬에 현재 변환의 역을 준다(D2D 백엔드와 같은 규칙).
-- **선 스타일**: 띠를 비트맵이 아니라 "대시와 심벌의 배치"로 두고, 선분을 따라 놓는 계산(`LineStylePainter`)이 `StrokePath`와 심벌 그리기를 부른다. 5절 4의 결정에 따라 지금 D2D의 버릇을 따를지 정한다.
+- The D2D side is not touched. `D2DRenderer::DrawSymbol` draws with `S100PCManager` as it does now (directive 24: as little as possible). `IRenderer`'s `DrawSymbol`, `StrokeLineStyle` and pattern `Fill` disappear from the interface and move into the painter when D2D is removed (R7). Until then the Skia backend receives these three operations and passes them to shared code (`SymbolPainter`, `LineStylePainter`, `PatternTile`) — a thin forwarding.
+- **Reading range**: first read **the same range** as the current `SVGReader` (for the comparison to be meaningful). Widening it (curves, `<g>`, `polyline`, etc.) is done separately — first count whether any catalogue symbols are currently drawn with parts left out (not counted).
+- **Pattern tile**: the tile is recorded as an `SkPicture` and used as a repeating shader (it is vector, so it does not blur when zoomed). Patterns are fixed in device pixels, so the shader's local matrix is given the inverse of the current transform (the same rule as the D2D backend).
+- **Line styles**: the strip is kept not as a bitmap but as "a layout of dashes and symbols", and the computation that places it along the segments (`LineStylePainter`) calls `StrokePath` and the symbol drawing. Whether to follow D2D's current quirks is settled by the decision in section 5, item 4.
 
-### 3.3 텍스트
+### 3.3 Text
 
-`TextFont`는 크기와 기울임만 갖고 서체는 백엔드의 것이다(`IRenderer.h`). Skia 백엔드는 `SkiaResources`로 서체를 받는다.
+`TextFont` holds only size and slant; the font belongs to the backend (`IRenderer.h`). The Skia backend receives the fonts through `SkiaResources`.
 
-- 서체에 없는 글자는 다음 서체에서 찾는다(목록 순서). DirectWrite가 해 주던 대체를 직접 한다.
-- `MeasureText`의 값이 DirectWrite와 다르면 글자 위치(가운데·오른쪽 맞춤)가 달라진다. 같은 서체 파일이면 글자 폭은 거의 같고, 높이(줄 높이를 무엇으로 볼지)는 맞춰야 한다 — 어센트 + 디센트 + 줄 간격으로 시작하고 D2D 값과 대조해 고친다.
-- 크기는 D2D처럼 정수로 버린다(지금 그림과 맞추기 위해. 렌더 분리 설계 9.3절의 "버림" 항목은 그대로 남는다).
+- A character missing from a font is looked up in the next font (in list order). The fallback that DirectWrite used to do is done by hand.
+- If the values of `MeasureText` differ from DirectWrite, text positions (centre and right alignment) change. With the same font file the character widths are almost the same, and the height (what is taken as the line height) must be matched — start with ascent + descent + line gap and correct it by checking against the D2D values.
+- The size is truncated to an integer like D2D (to match the current pictures. The "truncation" item in section 9.3 of the render separation design stays as it is).
 
-### 3.4 보관 경로의 주인
+### 3.4 The owner of retained paths
 
-`DisplayListPainter`는 곡선·면 경로를 지오메트리의 칸(`renderAttachment`)에 한 번 만들어 둔다. 두 백엔드가 같은 데이터셋을 그리면(비교 테스트) Skia 페인터가 D2D가 만든 경로를 집어 `SkiaRenderer`에 넘기고, 백엔드는 "남의 경로는 그리지 않는다"로 **아무것도 안 그린다**. 설계 문서 3.1이 미리 적어 둔 한계다.
+`DisplayListPainter` builds curve and area paths once in a slot on the geometry (`renderAttachment`). If two backends draw the same dataset (the comparison test), the Skia painter picks up a path that D2D built and hands it to `SkiaRenderer`, and the backend, following "do not draw someone else's path", **draws nothing**. This is a limitation that section 3.1 of the design document noted in advance.
 
-**고친다(R6a)**: 칸에 경로를 만든 렌더러를 같이 적고, 다르면 다시 만든다. 비교 테스트는 데이터셋 하나에 두 백엔드를 번갈아 돌리지 않고 한 백엔드로 끝까지 그린 뒤 다음으로 넘어가면 다시 만드는 일이 한 번뿐이다.
+**Fix (R6a)**: record the renderer that built the path alongside it in the slot, and rebuild if it differs. If the comparison test does not alternate the two backends on one dataset but draws to the end with one backend and then moves to the next, the rebuild happens only once.
 
-### 3.5 그리기 순회를 중립 코드로
+### 3.5 Drawing traversal in neutral code
 
-Linux에서 그림을 내려면 "어떤 인스트럭션을 어떤 순서로"가 중립이어야 한다. 지금 그 순회는 `LayerManager`(Windows, MFC)에 있고, 소비자 예제와 테스트는 디스플레이 리스트를 저장 순서로 돈다(그림용 순서가 아니다).
+To produce pictures on Linux, "which instructions in which order" must be neutral. Today that traversal is in `LayerManager` (Windows, MFC), and the consumer example and the tests walk the display list in storage order (not the order for a picture).
 
-- `LayerManager::DrawS100Layers`의 순회(우선순위 → 레이어 → 종류)를 `opens100::portrayal`의 함수 하나로 옮기고 `LayerManager`가 그것을 부른다. **D2D 그림은 동일해야 한다**(808개 셀).
-- R4b(표시면까지 넣은 셀 간 병합 정렬)가 손대는 자리와 같다. R6에서는 순서를 **바꾸지 않고 옮기기만** 한다. R4b는 그 함수 하나를 고치는 일이 된다.
-- 수심 가림(`DepthSuppression`)은 클립이 필요해 R6의 Skia 그림에는 빠진다. KOR TDS 808개 셀 비교는 가림이 켜지지 않는 조건이라 영향이 없는지 **확인해야 한다**(확인하지 않았다).
+- Move the traversal of `LayerManager::DrawS100Layers` (priority → layer → kind) into a single function in `opens100::portrayal` and have `LayerManager` call it. **The D2D pictures must be identical** (808 cells).
+- It is the same place that R4b (the cross-cell merge sort that also includes display planes) touches. In R6 the order is **only moved, not changed**. R4b then becomes a matter of changing that one function.
+- Depth suppression (`DepthSuppression`) needs a clip, so it is left out of R6's Skia pictures. Whether the KOR TDS 808-cell comparison is unaffected, because suppression is not switched on under its conditions, **must be checked** (not checked).
 
-### 3.6 타깃과 포트 기능
+### 3.6 Targets and port features
 
 ```
-opens100::portrayal      IRenderer.h, DisplayListPainter, (새) SymbolPicture·SymbolPainter·
-                         LineStylePainter·PatternTile, 그리기 순회        ← Skia를 모른다
-opens100::render-skia    SkiaRenderer, SkiaResources, PNG 쓰기 도우미      ← unofficial::skia::skia
+opens100::portrayal      IRenderer.h, DisplayListPainter, (new) SymbolPicture·SymbolPainter·
+                         LineStylePainter·PatternTile, drawing traversal   ← does not know Skia
+opens100::render-skia    SkiaRenderer, SkiaResources, PNG writing helper   ← unofficial::skia::skia
 ```
 
-- CMake 옵션 `OPENS100_BUILD_RENDER_SKIA`(기본 OFF), 포트 기능 `render-skia`(기본 기능 아님, `portrayal`에 의존, `skia`는 `default-features: false`).
-- Visual Studio 솔루션: `OpenS100Tests`가 `render-skia`를 링크해 같은 프로세스에서 D2D와 Skia 그림을 낸다. 뷰어(`OpenS100`)는 R6에서 바꾸지 않는다.
-- 소비자 예제: `--png` 같은 선택 인자로 셀 하나를 그려 파일로 쓴다. Linux에서 처음 나오는 그림이 된다.
+- CMake option `OPENS100_BUILD_RENDER_SKIA` (default OFF), port feature `render-skia` (not a default feature, depends on `portrayal`, `skia` with `default-features: false`).
+- Visual Studio solution: `OpenS100Tests` links `render-skia` and produces D2D and Skia pictures in the same process. The viewer (`OpenS100`) is not changed in R6.
+- Consumer example: an optional argument such as `--png` draws one cell and writes it to a file. It becomes the first picture produced on Linux.
 
-## 4. 검증: "같은 그림"을 무엇으로 볼 것인가
+## 4. Verification: what counts as "the same picture"
 
-Skia와 Direct2D는 안티에일리어싱과 글자 래스터가 달라 바이트 단위로 같을 수 없다. 대신 층을 나눠 본다.
+Skia and Direct2D differ in anti-aliasing and text rasterisation, so they cannot be byte-identical. Instead it is looked at in layers.
 
-1. **호출 열**(이미 있음): 기록 렌더러 해시가 플랫폼 간에 같다. Skia가 틀리면 원시 연산이 틀린 것이다.
-2. **연산별 작은 그림**: 연산 하나만 쓰는 작은 장면(색 채움, 실선, 점선, 호, 회전된 심벌, 무늬, 글자)을 두 백엔드로 그려 비교한다. 어긋남의 원인이 한눈에 보인다.
-3. **종류별 셀 그림**: 808개 셀을 면만·선만·심벌만·글자만 그려 종류마다 비교한다(방문자에서 종류를 거르는 것으로 된다). 전체 그림도 비교한다.
-4. **사람이 본다**(지침 23): 차이가 큰 순으로 셀을 골라 D2D·Skia·차이 그림을 나란히 놓은 쪽을 만들어 사용자가 본다.
+1. **Call sequence** (already exists): the recording renderer's hash is the same across platforms. If Skia is wrong, it is the primitive operations that are wrong.
+2. **Small per-operation pictures**: small scenes that use only one operation (colour fill, solid line, dashed line, arc, rotated symbol, pattern, text) are drawn with both backends and compared. The cause of a mismatch is visible at a glance.
+3. **Per-kind cell pictures**: the 808 cells are drawn with areas only, lines only, symbols only and text only, and compared per kind (done by filtering the kind in the visitor). The full picture is compared too.
+4. **A person looks** (directive 23): cells are picked in order of largest difference, and a page with the D2D, Skia and difference pictures side by side is made for the user to look at.
 
-비교 수치(셀마다):
-- **달라진 픽셀 비율**: 어느 채널이든 16/255 넘게 다른 픽셀의 비율.
-- **1픽셀 어긋남을 봐준 비율**: 상대 그림의 3×3 이웃 안에 가까운 색이 있으면 같은 것으로 친다. 안티에일리어싱 차이는 여기서 사라지고, 빠진 도형·틀린 색·틀린 위치는 남는다.
+Comparison figures (per cell):
+- **Fraction of changed pixels**: the fraction of pixels that differ by more than 16/255 in any channel.
+- **Fraction after forgiving a 1-pixel shift**: if a close colour exists within the 3×3 neighbourhood in the other picture, it counts as the same. Anti-aliasing differences disappear here, and missing shapes, wrong colours and wrong positions remain.
 
-**허용 오차는 미리 정하지 않는다.** 첫 측정(R6a의 색 채움과 실선)에서 분포를 보고 종류별 기준을 이 문서에 적는다. 예상(재 본 것 아님): 안티에일리어싱 없는 채움은 경계 한 줄 안팎으로 거의 같고, 긋기는 가장자리 픽셀만, 글자가 가장 다르다.
+**The tolerance is not fixed in advance.** The distribution is looked at in the first measurement (R6a's colour fills and solid lines) and per-kind thresholds are written in this document. Expectation (not measured): fills without anti-aliasing are nearly the same to within about one row at the boundary, strokes differ only at edge pixels, and text differs the most.
 
-**플랫폼 간 Skia 그림**: 같은 Skia라도 CPU 명령 집합과 부동소수점 경로에 따라 픽셀이 다를 수 있다. Windows와 Linux의 Skia 그림도 위와 같은 수치로 비교하고, 바이트 동일은 기대하지 않는다.
+**Skia pictures across platforms**: even the same Skia can give different pixels depending on the CPU instruction set and the floating-point path. The Windows and Linux Skia pictures are also compared with the same figures as above, and byte identity is not expected.
 
-**성능**: `RenderSmoke`의 시간(첫 그리기, 다음 4프레임)을 Skia로도 낸다. D2D 소프트웨어 렌더(150개 셀 다음 4프레임 17.95 s)가 기준이다. 목표 수치는 첫 측정 뒤에 정한다.
+**Performance**: `RenderSmoke`'s times (first draw, next 4 frames) are produced for Skia too. D2D software rendering (17.95 s for the next 4 frames of 150 cells) is the baseline. The target figure is set after the first measurement.
 
-## 5. 결정 (2026-11-19, 모두 권고대로)
+## 5. Decisions (2026-11-19, all as recommended)
 
-1. **심벌·선 스타일·무늬를 어떻게 그릴지** — 권고: (가) 중립 모델을 새로 쓰고 공용 코드가 경로 연산으로 그린다(3.2). 대안: Skia의 SVG 모듈.
-2. **서체를 어디서 가져올지**
-   - (A) 플랫폼의 서체 관리자(Windows는 DirectWrite, macOS는 CoreText, Linux는 fontconfig)에서 이름으로 찾는다. Windows에서 지금 그림과 가장 가깝다. 플랫폼마다 그림이 다르고, 설치된 서체에 달렸다. Linux는 `fontconfig` 의존이 붙는다.
-   - (B) **권고**: 응용 프로그램이 서체 파일을 넘긴다(순서 있는 목록, 대체용 포함). 전 플랫폼에서 FreeType으로 읽는다. 플랫폼 간 그림이 가장 가깝고, 설치된 서체에 기대지 않고, WASM에서도 같다. 뷰어는 설정의 서체 이름을 파일로 바꿔 넘겨야 한다(Windows 서체 폴더에서 찾기). 패키지는 서체를 싣지 않는다 — "Malgun Gothic"은 재배포할 수 없고, 저장소에 있는 것은 일부 카탈로그의 Droid Sans·Open Sans(한글 없음)뿐이다.
-   - 테스트용 서체: (B)라면 저장소의 Open Sans로 글자 테스트를 고정할 수 있다(한글은 따로).
-3. **R6가 어디서 끝나는지** — 권고: "Skia가 808개 셀을 화면 없이 그리고, D2D와의 차이가 정한 기준 안이며, Linux에서도 그림이 나온다"까지. 뷰어를 Skia로 바꾸고 1.3의 직접 그리기를 옮겨 D2D를 지우는 일은 R7로 뗀다.
-4. **지금 D2D의 버릇을 따를지** — 권고: 그림의 의도는 따르고, 명백한 결함은 고치며, 고친 것은 "알려진 차이"로 적어 비교에서 구분한다. 해당하는 것:
-   - 선 스타일: 선분 길이가 띠 길이의 정확한 배수면 그리지 않는다(결함으로 본다 → 그린다).
-   - 선 스타일: 대시를 펜 굵기와 무관하게 1픽셀로 그린다(카탈로그의 굵기를 따르면 그림이 눈에 띄게 달라진다 → **먼저 1픽셀로 맞추고**, 굵기 반영은 따로 묻는다).
-   - 선 스타일: 띠가 선분마다 처음부터 다시 시작한다(꺾이는 곳에서 무늬가 끊긴다 → 먼저 그대로).
-   - 렌더 분리 설계 9.3절의 면·선·텍스트 항목(해치·픽스맵 채움 없음, 글자 크기 버림 등)은 공용 페인터의 것이라 Skia에서도 그대로다.
-5. **의존성 범위** — 권고: `skia[core,png]` + (2B라면) `freetype`. GPU·ICU·HarfBuzz·JPEG·WebP·DNG는 뺀다. 글자 조합(아랍·인도계)은 나중 기능으로.
+1. **How to draw symbols, line styles and patterns** — recommended: (a) write a new neutral model and have shared code draw with path operations (3.2). Alternative: Skia's SVG module.
+2. **Where the fonts come from**
+   - (A) Look them up by name in the platform's font manager (DirectWrite on Windows, CoreText on macOS, fontconfig on Linux). Closest to the current picture on Windows. The picture differs per platform and depends on the installed fonts. Linux gains a `fontconfig` dependency.
+   - (B) **Recommended**: the application passes font files (an ordered list, including fallbacks). They are read with FreeType on every platform. The pictures are closest across platforms, nothing relies on installed fonts, and it is the same in WASM. The viewer has to turn the font name in its settings into a file to pass (by looking in the Windows fonts folder). The package does not ship fonts — "Malgun Gothic" cannot be redistributed, and all the repository has is the Droid Sans and Open Sans of some catalogues (no Hangul).
+   - Test font: with (B), the text tests can be pinned to the repository's Open Sans (Hangul separately).
+3. **Where R6 ends** — recommended: up to "Skia draws the 808 cells without a screen, the difference from D2D is within the set threshold, and pictures come out on Linux too". Switching the viewer to Skia, moving the direct drawing of 1.3 and deleting D2D is split off as R7.
+4. **Whether to follow D2D's current quirks** — recommended: follow the intent of the picture, fix obvious defects, and record what was fixed as "known differences" so that they are told apart in the comparison. What this applies to:
+   - Line style: a segment whose length is an exact multiple of the strip length is not drawn (treated as a defect → draw it).
+   - Line style: dashes are drawn 1 pixel wide regardless of the pen width (following the catalogue's width would change the picture noticeably → **match 1 pixel first**, and ask separately about applying the width).
+   - Line style: the strip restarts from the beginning on every segment (the pattern breaks at bends → as is, first).
+   - The area, line and text items in section 9.3 of the render separation design (no hatch or pixmap fill, truncated text size, etc.) belong to the shared painter, so they are the same in Skia.
+5. **Scope of dependencies** — recommended: `skia[core,png]` + (if 2B) `freetype`. GPU, ICU, HarfBuzz, JPEG, WebP and DNG are left out. Text shaping (Arabic, Indic) as a later feature.
 
-### 5.1 추가 결정 (2026-11-20)
+### 5.1 Additional decisions (2026-11-20)
 
-사용자와 R6c 뒤에 정한 것:
+Decided with the user after R6c:
 
-6. **D2D는 Windows용으로도 남기지 않는다.** `IRenderer` 뒤에 D2D를 Windows 백엔드로 두는 안을 검토했고 버렸다. 남기면 그림이 두 벌이 되고(이미 다르다: 한 바퀴 호, 심벌 20개의 모서리, 글자의 진하기), 심벌·선 스타일·무늬의 S-100 로직이 `S100Engine`에 한 벌 더 남으며, `IRenderer`에서 `DrawSymbol`·`StrokeLineStyle`·무늬 `Fill`을 내릴 수 없고, 검증이 백엔드마다 든다. 지침 24대로 R7에서 지운다.
-7. **GPU는 뷰어의 표면에서 쓴다. 렌더러는 그대로다.** `SkiaRenderer`는 캔버스만 받으므로 CPU 래스터와 GPU가 같은 코드다. CPU 경로는 남긴다 — GPU가 없는 곳(서버, Docker, CI)에서 그림을 내고, 플랫폼 간에 같은 그림으로 검증하고, GPU 초기화가 실패한 PC에서 내려갈 곳이 된다. GPU 백엔드는 포트의 선택 기능으로 둔다(기본 기능에 넣지 않는다).
-9. **(R6f의 측정에서 나온 것. 2026-11-24 결정: 저장소에 Skia 오버레이 포트를 둔다 — 8.8)** Windows에서 vcpkg가 MSVC로 빌드한 Skia는 CPU 래스터가 GCC 빌드보다 5.6배 느리다(8.6절). R7에서 뷰어를 Skia로 옮기려면 Windows의 Skia를 clang-cl로 빌드하는 길(포트 오버레이나 트리플렛)을 먼저 내거나, GPU 표면을 기본으로 해야 한다.
-8. **순서**: R6는 CPU 래스터로 끝낸다. R6f에서 프레임 시간을 잰다. R7에서 뷰어의 표면을 정할 때 그 수치로 GPU를 기본으로 할지 정하고, Windows에서 쓸 GPU 백엔드(Direct3D·OpenGL·Vulkan)를 조사한다(아직 하지 않았다). 성능이 모자라면 D2D를 되살리는 것이 아니라 Skia 쪽(GPU 표면, 보관 경로의 변환 비용, 심벌 캐시)을 고친다.
+6. **D2D is not kept, not even for Windows.** Keeping D2D as the Windows backend behind `IRenderer` was considered and rejected. If it were kept, there would be two sets of pictures (they already differ: full-circle arcs, the corners of 20 symbols, the darkness of text), one more copy of the S-100 logic for symbols, line styles and patterns would remain in `S100Engine`, `DrawSymbol`, `StrokeLineStyle` and pattern `Fill` could not be taken out of `IRenderer`, and verification would be needed per backend. It is deleted in R7, as directive 24 says.
+7. **GPU is used at the viewer's surface. The renderer stays as it is.** `SkiaRenderer` receives only a canvas, so CPU raster and GPU are the same code. The CPU path is kept — it produces pictures where there is no GPU (servers, Docker, CI), verifies with the same picture across platforms, and is the place to fall back to on a PC where GPU initialisation fails. GPU backends are optional features of the port (not put in the default features).
+9. **(From the R6f measurements. Decided 2026-11-24: keep a Skia overlay port in the repository — 8.8)** On Windows, the Skia that vcpkg builds with MSVC has a CPU raster 5.6 times slower than the GCC build (section 8.6). To move the viewer to Skia in R7, either a way to build Skia on Windows with clang-cl (a port overlay or a triplet) must be opened first, or the GPU surface must be the default.
+8. **Order**: R6 finishes with CPU raster. Frame times are measured in R6f. When the viewer's surface is decided in R7, those figures decide whether GPU is the default, and the GPU backends to use on Windows (Direct3D, OpenGL, Vulkan) are investigated (not done yet). If performance falls short, D2D is not revived; the Skia side (GPU surface, the transform cost of retained paths, a symbol cache) is fixed instead.
 
-## 6. 단계
+## 6. Phases
 
-각 단계는 빌드·테스트가 통과하는 커밋 단위다. "D2D 그림 동일"은 지금까지와 같은 808개 셀 바이트 비교다.
+Each phase is a commit unit in which the build and the tests pass. "D2D picture identical" is the same 808-cell byte comparison as up to now.
 
-| 단계 | 내용 | D2D 그림 | 끝나면 |
+| Phase | Content | D2D picture | When finished |
 |---|---|---|---|
-| **R6-0** ✔ | 준비: 그리기 순회를 중립 함수로(3.5), 보관 경로에 주인 표시(3.4) | 동일해야 함 | Skia 없이도 의미 있는 정리. R4b의 자리가 생긴다 |
-| **R6a** ✔ | 포트 기능·CMake 타깃·솔루션 연결, Skia 빌드 시간과 크기 측정. `SkiaRenderer`: 변환, 긋기(실선·점선·호), 보관 경로, 색 채움. PNG 쓰기. 비교 도구(4절의 수치와 나란히 보기) | 변경 없음 | **Linux에서 첫 그림**(색 면과 선). 채움·긋기의 허용 오차가 정해진다 |
-| **R6b** ✔ | `SymbolPicture`(중립 SVG 읽기) + `SymbolPainter`. Skia의 `DrawSymbol` | 변경 없음 | 점 심벌 |
-| **R6c** ✔ | 텍스트: 서체 넘기기, 대체, 측정 맞추기 | 변경 없음 | 글자 |
-| **R6d** ✔ | 무늬: 카탈로그 면 채움과 심벌 타일 | 변경 없음 | 면 전체 |
-| **R6e** ✔ | 선 스타일: 중립 배치 계산 + 그리기 | 변경 없음 | 여섯 종류 전부 |
-| **R6f** (측정 ✔, 사용자 확인 대기) | 808개 셀 전체 비교, 차이 큰 셀을 사용자가 확인, 성능 측정, Windows·Linux Skia 그림 대조 | 변경 없음 | R6 완료 판정 |
-| R7(별도) | `IRenderer`에 클립·이미지, 1.3의 직접 그리기 이전, 뷰어를 Skia 표면으로, D2D와 `S100Engine` 제거, `DrawSymbol`·`StrokeLineStyle`·무늬 `Fill`을 인터페이스에서 내림 | 해당 없음 | 지침 24 완료 |
+| **R6-0** ✔ | Preparation: drawing traversal as a neutral function (3.5), owner mark on retained paths (3.4) | Must be identical | A meaningful clean-up even without Skia. A place for R4b appears |
+| **R6a** ✔ | Port feature, CMake target and solution hookup; measuring Skia build time and size. `SkiaRenderer`: transform, strokes (solid, dashed, arc), retained paths, colour fill. PNG writing. Comparison tool (the figures of section 4 and a side-by-side view) | No change | **First picture on Linux** (colour areas and lines). The tolerance for fills and strokes is set |
+| **R6b** ✔ | `SymbolPicture` (neutral SVG reader) + `SymbolPainter`. Skia's `DrawSymbol` | No change | Point symbols |
+| **R6c** ✔ | Text: passing fonts, fallback, matching the measurement | No change | Text |
+| **R6d** ✔ | Patterns: catalogue area fills and symbol tiles | No change | Areas complete |
+| **R6e** ✔ | Line styles: neutral layout computation + drawing | No change | All six kinds |
+| **R6f** (measurement ✔, awaiting the user's confirmation) | Full comparison of the 808 cells, the user checks the cells with large differences, performance measurement, cross-check of the Windows and Linux Skia pictures | No change | R6 completion verdict |
+| R7 (separate) | Clip and image in `IRenderer`, moving the direct drawing of 1.3, the viewer on a Skia surface, removing D2D and `S100Engine`, taking `DrawSymbol`, `StrokeLineStyle` and pattern `Fill` out of the interface | Not applicable | Directive 24 complete |
 
-R6b~R6e는 서로 거의 독립이라 순서를 바꿀 수 있다. 심벌(R6b)이 무늬와 선 스타일의 선행이다.
+R6b to R6e are almost independent of one another, so their order can be changed. Symbols (R6b) are a prerequisite for patterns and line styles.
 
-작업량 감각(추정, 측정 아님): R6-0 작음~중간, R6a 중간(빌드 연결이 변수), R6b 중간, R6c 중간, R6d 작음, R6e 중간~큼, R6f 중간(사람 확인 포함).
+Sense of the amount of work (estimate, not measurement): R6-0 small to medium, R6a medium (the build hookup is the variable), R6b medium, R6c medium, R6d small, R6e medium to large, R6f medium (including the human check).
 
-## 7. 위험과 모르는 것
+## 7. Risks and unknowns
 
-- **Skia 빌드**: 시간·크기를 재지 않았다. vcpkg 바이너리 캐시가 없으면 CI와 소비자 쪽 첫 설치가 길어진다. `render-skia`를 기본 기능에서 빼는 이유다.
-- **Skia API의 변동**: 버전마다 이름이 바뀐다(경로, 서체 관리자). vcpkg 기준선을 올릴 때마다 `render-skia`가 깨질 수 있다. Skia 헤더를 쓰는 파일을 `SkiaRenderer.cpp` 등 소수로 묶어 둔다(공개 헤더에는 `SkCanvas` 전방 선언만).
-- **글자**: 가장 다를 부분. 같은 서체 파일을 써도 DirectWrite와 FreeType의 힌팅·래스터가 다르다. 허용 오차를 글자만 따로 둔다.
-- **안티에일리어싱 없는 채움의 경계**: 픽셀 중심이 변에 정확히 걸릴 때의 규칙이 백엔드마다 다를 수 있다. 이웃한 면 사이에 한 줄짜리 틈이나 겹침이 생기는지 연산별 작은 그림으로 먼저 본다.
-- **굵기 고정 긋기**: Skia에는 "변환과 무관한 굵기"가 0(헤어라인) 말고는 없다. R6a는 처음부터 **경로를 장치 좌표로 바꿔 긋는다**(`SkPath::makeTransform`) — 굵기와 점선 길이가 그대로 장치 픽셀이다. 보관 경로도 그릴 때마다 변환하므로 비용이 있다. 성능은 R6f에서 재고, 문제면 굵기를 배율로 나누는 방식과 비교한다.
-- **macOS**: 이 PC에서 확인할 수 없다. CI는 수동 실행(지침)이라 사용자가 돌려야 한다.
-- **카탈로그 심벌의 실제 범위**: R6b에서 세었다(8.3절). S-101은 지금 읽는 범위 안에 있고, S-131·S-411·S-412는 밖에 있는 것이 있다.
+- **Skia build**: time and size have not been measured. Without the vcpkg binary cache, the first install in CI and on the consumer side gets long. That is why `render-skia` is kept out of the default features.
+- **Skia API churn**: names change with every version (paths, font manager). `render-skia` can break every time the vcpkg baseline is raised. The files that use Skia headers are confined to a few, such as `SkiaRenderer.cpp` (public headers have only a forward declaration of `SkCanvas`).
+- **Text**: the part that will differ most. Even with the same font file, DirectWrite and FreeType differ in hinting and rasterisation. A separate tolerance is kept for text alone.
+- **Boundaries of fills without anti-aliasing**: the rule for when a pixel centre lies exactly on an edge may differ per backend. Whether one-row gaps or overlaps appear between neighbouring areas is looked at first with the small per-operation pictures.
+- **Fixed-width strokes**: Skia has no "width independent of the transform" other than 0 (hairline). R6a **strokes the path after converting it to device coordinates** from the start (`SkPath::makeTransform`) — the width and the dash lengths are then device pixels as they are. Retained paths are also transformed on every draw, so there is a cost. Performance is measured in R6f and, if it is a problem, compared with the approach of dividing the width by the scale.
+- **macOS**: cannot be checked on this PC. CI is run manually (directive), so the user has to run it.
+- **Actual range of the catalogue symbols**: counted in R6b (section 8.3). S-101 is within the range read today; S-131, S-411 and S-412 have some outside it.
 
-## 8. 진행 기록
+## 8. Progress record
 
-| 날짜 | 내용 | 커밋 | 검증 |
+| Date | Content | Commit | Verification |
 |---|---|---|---|
-| 2026-11-19 | 설계 초안 작성. 조사: `IRenderer` 연산별 난이도, D2D 백엔드가 기대는 자원, `IRenderer`를 거치지 않는 그리기, vcpkg Skia 포트(148)의 기능 | (문서만) | 코드 변경 없음. Skia는 빌드하지 않았다 |
-| 2026-11-19 | **R6-0 준비**. ① 새 `DrawingOrder`(`opens100::portrayal`): `CollectInstructions`(뷰가 보여 주는 인스트럭션을 우선순위·종류별로 모은다), `SuppressSharedCurves`(선 인스트럭션들이 함께 쓰는 곡선은 높은 우선순위가 한 번만 그린다 — 전의 `LayerManager::SuppressS101Lines`), `PaintPriority`(한 우선순위를 면·선·광선·경로·점·글자 순으로). `LayerManager`는 이 셋을 부르고, Direct2D가 묶음 사이에 해야 하는 일(뷰 변환, S-98 수심 가림)만 `DrawingStages` 구현으로 갖는다. 같은 코드가 두 번 있던 모으기(`DrawS100Layer`, `SetDrawingInstruction`)가 하나가 됐다(`LayerManager.cpp` 437줄 감소). ② `IRenderer::Backend()`: 보관 경로와 잰 글자 크기에 만든 백엔드를 적고, 다른 백엔드가 그리면 다시 만든다(3.4). ③ 소비자 예제와 테스트가 저장 순서가 아니라 **프레임 순서**(모으기 → 억제 → 우선순위)로 그린다 | a2d91cdb | **D2D 그림**: KOR TDS 808개 셀이 기준(`base_sw`)과 바이트 단위로 동일. **페인터 출력**: 808개 셀 전부 Windows(MSVC)와 Linux(GCC)에서 해시 동일 — 이제 프레임 기준이라 수가 전과 다르다: 심벌 2,335,705개, 글자 93,154개, 채움 383,168회, 긋기 687,295회, 선 스타일 10,015회. 디스플레이 리스트 해시도 동일. 테스트 215/218(새 테스트 `DrawingOrder.SampleCellFrameIsPaintedInOrder`, 골든 `73fcde194fa8c275`; 다른 백엔드가 그리면 경로·크기를 다시 만드는 것도 확인). 시간은 재지 않았다(그리는 호출은 그대로이고 가상 호출 몇 개가 더해졌다). 미확인: 셀 묶음 그리기(`DrawS100Layers`)와 `onIC` 경로의 그림 — 808개 셀 테스트는 셀 하나씩이라 `DrawS100Layer`만 탄다(세 경로가 같은 `PaintPriority`·`CollectInstructions`를 쓴다). 뷰어 화면, macOS, CI |
+| 2026-11-19 | Wrote the design draft. Investigated: difficulty per `IRenderer` operation, the resources the D2D backend relies on, drawing that does not go through `IRenderer`, the features of the vcpkg Skia port (148) | (document only) | No code change. Skia was not built |
+| 2026-11-19 | **R6-0 preparation**. ① New `DrawingOrder` (`opens100::portrayal`): `CollectInstructions` (gathers the instructions the view shows, by priority and kind), `SuppressSharedCurves` (a curve shared by several line instructions is drawn only once, by the higher priority — formerly `LayerManager::SuppressS101Lines`), `PaintPriority` (one priority in the order areas, lines, rays, paths, points, text). `LayerManager` calls these three and keeps, as its `DrawingStages` implementation, only what Direct2D has to do between batches (view transform, S-98 depth suppression). The gathering, which existed as the same code twice (`DrawS100Layer`, `SetDrawingInstruction`), became one (`LayerManager.cpp` is 437 lines shorter). ② `IRenderer::Backend()`: retained paths and measured text sizes record the backend that made them, and are rebuilt when another backend draws (3.4). ③ The consumer example and the tests draw not in storage order but in **frame order** (gather → suppress → priorities) | a2d91cdb | **D2D pictures**: the KOR TDS 808 cells are byte-identical to the reference (`base_sw`). **Painter output**: all 808 cells have identical hashes on Windows (MSVC) and Linux (GCC) — the counts differ from before because they are now per frame: 2,335,705 symbols, 93,154 texts, 383,168 fills, 687,295 strokes, 10,015 line styles. The display list hashes are identical too. Tests 215/218 (new test `DrawingOrder.SampleCellFrameIsPaintedInOrder`, golden `73fcde194fa8c275`; also confirmed that paths and sizes are rebuilt when another backend draws). Time was not measured (the drawing calls are unchanged and a few virtual calls were added). Unverified: the pictures of drawing a batch of cells (`DrawS100Layers`) and of the `onIC` path — the 808-cell test does one cell at a time, so it only goes through `DrawS100Layer` (the three paths use the same `PaintPriority` and `CollectInstructions`). The viewer screen, macOS, CI |
 
-| 2026-11-20 | **R6a Skia 빌드와 첫 그림**. ① 포트 기능 `render-skia`(저장소 매니페스트와 `ports/opens100`), CMake 옵션 `OPENS100_BUILD_RENDER_SKIA`(기본 OFF), 타깃 `opens100::render-skia`(새 디렉터리 `RenderSkia`). ② `SkiaRenderer(SkCanvas&)`: 변환, 긋기(실선·점선·호), 보관 경로, 색 채움(짝홀 규칙, 안티에일리어싱 없음). 심벌·선 스타일·무늬 채움·글자는 그리지 않고 센다(`NotDrawn`). ③ `SkiaImage`: 메모리 표면(N32 premul, 색 공간 없음)과 PNG 쓰기. ④ 새 `ColorPalette`(`opens100::portrayal`): 카탈로그의 색 프로파일 파일에서 팔레트 하나를 읽어 토큰의 색을 답한다 — 백엔드가 없는 쪽에서 색을 얻는 길이 없었다. ⑤ 소비자 예제 `--png <디렉터리>`: 프레임을 그림으로. 예제의 뷰를 뷰어와 같게 맞췄다(`SetMap` 뒤 `SetMapFromScreen`: 지도 범위가 화면이 보여 주는 범위) — 축척이 달라져 프레임에 드는 인스트럭션 수가 R6-0 때와 다르다. ⑥ 비교 도구 `tools/compare-pictures.py`(4절의 두 수치, 나란히 보기). ⑦ D2D 기준 그림: `RenderSmoke.DrawsCellsFromEnvironment`에 `S100_RENDER_PRIMITIVES=paths` — 테스트 안의 `PathsOnly`(경로 긋기와 색 채움만 통과시키는 `IRenderer`)를 `D2DRenderer` 앞에 두고 중립 프레임으로 그린다. 라이브러리의 D2D 코드는 바꾸지 않았다 | 1c962623 | **Linux 첫 그림**: Docker Ubuntu 24.04(GCC)에서 포트(`render-skia` 포함)를 빌드해 KOR TDS 808개 셀을 그렸다. **Windows Skia 대 Linux Skia**: 808장 중 768장이 픽셀 단위로 같고, 나머지도 다른 픽셀이 최대 0.006%. **페인터 출력**: 808개 셀 해시가 Windows와 Linux에서 동일(새 뷰 기준 합계: 심벌 900,934, 글자 34,773, 채움 370,155, 긋기 507,639, 선 스타일 2,300), 디스플레이 리스트 해시도 동일. **D2D 대 Skia(경로만)**: 8.2절. 테스트 216/219(새 테스트 `ColorPalette.ReadsThePalettesOfTheS101Catalogue`). D2D 그림은 다시 비교하지 않았다(`LayerManager`와 D2D 쪽 코드에 변경 없음). 미확인: macOS, CI, Skia 쪽 시간(808장을 그리는 데 포트레이얼 포함 8.2분 — 프레임 시간은 따로 재지 않았다) |
+| 2026-11-20 | **R6a Skia build and first picture**. ① Port feature `render-skia` (the repository manifest and `ports/opens100`), CMake option `OPENS100_BUILD_RENDER_SKIA` (default OFF), target `opens100::render-skia` (new directory `RenderSkia`). ② `SkiaRenderer(SkCanvas&)`: transform, strokes (solid, dashed, arc), retained paths, colour fill (even-odd rule, no anti-aliasing). Symbols, line styles, pattern fills and text are not drawn but counted (`NotDrawn`). ③ `SkiaImage`: an in-memory surface (N32 premul, no colour space) and PNG writing. ④ New `ColorPalette` (`opens100::portrayal`): reads one palette from the catalogue's colour profile file and answers the colour of a token — there was no way to get colours on the side that has no backend. ⑤ Consumer example `--png <directory>`: frames to pictures. The example's view was made the same as the viewer's (`SetMapFromScreen` after `SetMap`: the map extent is the extent the screen shows) — the scale changed, so the number of instructions in a frame differs from R6-0. ⑥ Comparison tool `tools/compare-pictures.py` (the two figures of section 4, side-by-side view). ⑦ D2D reference pictures: `S100_RENDER_PRIMITIVES=paths` in `RenderSmoke.DrawsCellsFromEnvironment` — `PathsOnly` in the test (an `IRenderer` that lets only path strokes and colour fills through) is put in front of `D2DRenderer` and draws with the neutral frame. The library's D2D code was not changed | 1c962623 | **First picture on Linux**: built the port (including `render-skia`) on Docker Ubuntu 24.04 (GCC) and drew the KOR TDS 808 cells. **Windows Skia vs Linux Skia**: 768 of the 808 pictures are pixel-identical, and in the rest at most 0.006% of pixels differ. **Painter output**: the hashes of the 808 cells are identical on Windows and Linux (totals for the new view: 900,934 symbols, 34,773 texts, 370,155 fills, 507,639 strokes, 2,300 line styles), and the display list hashes are identical too. **D2D vs Skia (paths only)**: section 8.2. Tests 216/219 (new test `ColorPalette.ReadsThePalettesOfTheS101Catalogue`). The D2D pictures were not compared again (no change to `LayerManager` or the D2D-side code). Unverified: macOS, CI, the time on the Skia side (drawing the 808 pictures took 8.2 minutes including portrayal — frame time was not measured separately) |
 
-| 2026-11-20 | **R6b 심벌**. ① 새 `SymbolPicture`(`opens100::portrayal`): 심벌 파일(SVG)을 pugixml로 읽은 중립 모델 — 도형(꺾은선 여러 개 또는 원), 채움/긋기, 색 토큰, 굵기(mm), 투명도, 상자. `SymbolLibrary`가 카탈로그의 심벌을 이름으로 찾아 처음 쓸 때 읽는다. ② `DrawSymbolPicture`·`DrawSymbol`: 심벌을 `IRenderer`의 `FillPath`·`StrokePath`로 그린다(배율 → 회전 → 이동). 원은 화면에서 반 픽셀 이하의 현으로 된 닫힌 꺾은선. 없는 이름은 `QUESMRK1`, `INFORM01`은 설정에 따라 숨김(D2D와 같다). ③ `Fill::smooth`: 심벌의 채움은 안티에일리어싱한다(D2D가 그렇게 그린다. 해도의 면은 지금처럼 끈다). D2D 백엔드는 이 값을 보지 않는다 — 심벌을 제 방식으로 그리므로 받을 일이 없다. ④ `SkiaResources`(심벌 라이브러리, 색 조회)와 `SkiaRenderer::DrawSymbol`: 공용 코드에 넘기는 얇은 전달. 백엔드는 심벌이 무엇인지 모른다. ⑤ D2D 기준 그림에 `S100_RENDER_PRIMITIVES=paths,symbols` | ad7e7902 | **D2D 대 Skia(경로+심벌)**: 8.3절. **Windows Skia 대 Linux Skia**: 808장 중 766장이 픽셀 단위로 같고, 나머지도 다른 픽셀 최대 0.004%. **페인터 출력**: 808개 셀 해시가 Windows와 Linux에서 동일. Skia가 못 그린 심벌 0개(900,934개 전부). 테스트 219/222(새 테스트 3개: 심벌 파일 읽기, 경로로 그리기, S-101 카탈로그의 심벌 718개를 빠짐없이 읽기). D2D 그림은 다시 비교하지 않았다(D2D 쪽 코드에 변경 없음 — `IRenderer.h`에 필드 하나가 늘었을 뿐). 미확인: macOS, CI, 시간 |
+| 2026-11-20 | **R6b symbols**. ① New `SymbolPicture` (`opens100::portrayal`): a neutral model of a symbol file (SVG) read with pugixml — shapes (several polylines or a circle), fill/stroke, colour token, width (mm), opacity, box. `SymbolLibrary` finds the catalogue's symbols by name and reads them on first use. ② `DrawSymbolPicture`, `DrawSymbol`: draw the symbol with `IRenderer`'s `FillPath` and `StrokePath` (scale → rotation → translation). A circle is a closed polyline made of chords of half a pixel or less on screen. A missing name gives `QUESMRK1`; `INFORM01` is hidden depending on the setting (the same as D2D). ③ `Fill::smooth`: symbol fills are anti-aliased (D2D draws them that way. Chart areas stay off as now). The D2D backend does not look at this value — it draws symbols its own way, so it never receives it. ④ `SkiaResources` (symbol library, colour lookup) and `SkiaRenderer::DrawSymbol`: a thin forwarding to shared code. The backend does not know what a symbol is. ⑤ `S100_RENDER_PRIMITIVES=paths,symbols` for the D2D reference pictures | ad7e7902 | **D2D vs Skia (paths + symbols)**: section 8.3. **Windows Skia vs Linux Skia**: 766 of the 808 pictures are pixel-identical, and in the rest at most 0.004% of pixels differ. **Painter output**: the hashes of the 808 cells are identical on Windows and Linux. Symbols Skia could not draw: 0 (all 900,934). Tests 219/222 (3 new tests: reading a symbol file, drawing with paths, reading all 718 symbols of the S-101 catalogue without omission). The D2D pictures were not compared again (no change to the D2D-side code — only one field was added to `IRenderer.h`). Unverified: macOS, CI, time |
 
-| 2026-11-20 | **R6c 글자**. ① `SkiaFonts`: 응용 프로그램이 넘긴 서체 파일의 목록. 첫 서체가 표시 서체(줄 높이를 준다)이고, 그 서체에 없는 글자는 뒤의 서체에서 순서대로 찾는다. FreeType으로 읽고 시스템 서체는 찾지 않는다. ② `SkiaRenderer::MeasureText`·`FillText`: 글자를 서체별 구간으로 나눠 놓는다(조합·양방향 없음). 상자의 폭은 전진 폭의 합(끝의 빈칸 제외 — DirectWrite의 `width`와 같다), 높이는 표시 서체의 어센트+디센트+줄 간격. 크기는 정수로 버린다(D2D와 같다). 회색조 안티에일리어싱, 부화소 위치, 힌팅 없음, 선형 전진 폭. 기울임은 서체에 기울임꼴이 없으면 20° 기울인다. ③ `SkiaImage`의 표면은 글자 대비를 최대로 둔다(작은 글자의 가는 획이 옅게 번지는 것을 줄인다). ④ 소비자 예제 `--font <파일>`(여러 번, 순서대로). ⑤ D2D 기준 그림에 `S100_RENDER_PRIMITIVES=paths,symbols,texts` | f29c608a | 서체는 양쪽 모두 맑은 고딕(`malgun.ttf`, 이 PC의 파일을 Linux 컨테이너에도 읽기 전용으로 붙였다). **D2D 대 Skia(경로+심벌+글자)**: 8.4절. **Windows Skia 대 Linux Skia**: 808장 중 766장이 픽셀 단위로 같고, 나머지도 다른 픽셀 최대 0.004% — 글자도 플랫폼 간에 같다. **페인터 출력**: 808개 셀 해시가 Windows와 Linux에서 동일. Skia가 못 그린 글자 0개(34,773개 전부). 테스트 219/222(Skia 쪽 단위 테스트는 없다 — 8.2). D2D 그림은 다시 비교하지 않았다(D2D 쪽 코드에 변경 없음). 미확인: 기울임 글자(본 셀에 없었다), 대체 서체(맑은 고딕 하나로 다 그려졌다), 커닝, macOS, CI, 시간 |
+| 2026-11-20 | **R6c text**. ① `SkiaFonts`: the list of font files passed by the application. The first font is the display font (it gives the line height), and characters missing from that font are looked up in the following fonts in order. They are read with FreeType and system fonts are not searched. ② `SkiaRenderer::MeasureText`, `FillText`: the text is split into per-font runs and placed (no shaping, no bidi). The width of the box is the sum of the advance widths (excluding trailing spaces — the same as DirectWrite's `width`), the height is the display font's ascent + descent + line gap. The size is truncated to an integer (the same as D2D). Greyscale anti-aliasing, subpixel positioning, no hinting, linear advance widths. For slant, the text is skewed by 20° if the font has no italic face. ③ The surface of `SkiaImage` sets the text contrast to the maximum (this reduces the faint smearing of the thin strokes of small text). ④ Consumer example `--font <file>` (several times, in order). ⑤ `S100_RENDER_PRIMITIVES=paths,symbols,texts` for the D2D reference pictures | f29c608a | The font is Malgun Gothic on both sides (`malgun.ttf`; this PC's file was also attached read-only to the Linux container). **D2D vs Skia (paths + symbols + text)**: section 8.4. **Windows Skia vs Linux Skia**: 766 of the 808 pictures are pixel-identical, and in the rest at most 0.004% of pixels differ — text too is the same across platforms. **Painter output**: the hashes of the 808 cells are identical on Windows and Linux. Texts Skia could not draw: 0 (all 34,773). Tests 219/222 (there are no unit tests on the Skia side — 8.2). The D2D pictures were not compared again (no change to the D2D-side code). Unverified: slanted text (there was none in the cells looked at), fallback fonts (everything was drawn with Malgun Gothic alone), kerning, macOS, CI, time |
 
-| 2026-11-20 | **R6d 무늬 채움**. ① 새 `PatternTile`(`opens100::portrayal`): 격자(v1, v2)와 심벌에서 타일을 만든다 — 정수 픽셀의 사각형과 심벌이 놓이는 자리들. 곧은 격자는 네 모서리, 엇갈린 격자는 두 줄 높이의 타일에 네 모서리와 가운데(D2D의 `S100PCManager::DrawAreaFill`·`GetAreaFillRect`와 같은 규칙). `AreaFillLibrary`가 카탈로그의 면 채움 파일(`AreaFills/*.xml`)을 이름으로 찾는다(대소문자 무시). `TileOf`가 `Fill`(이름이 있는 면 채움과 그 대체, 또는 규칙이 준 격자)에서 타일을 낸다. ② `SkiaRenderer`: 타일을 `SkPicture`로 기록하고(공용 코드가 이 백엔드의 렌더러에 심벌을 그린다) 반복 셰이더로 채운다. 경로를 장치 좌표로 바꿔 그리므로 무늬는 변환과 무관하게 장치 픽셀에 표면의 모서리부터 놓인다. 만든 셰이더는 렌더러가 갖고 있다가 다시 쓴다(D2D는 규칙이 준 격자의 타일을 채울 때마다 새로 만든다). ③ `SkiaResources::areaFills`. ④ D2D 기준 그림에 `patterns`(환경 변수는 이제 쉼표로 나눈 목록) | b1c6f777 | **무늬의 자리**: D2D와 Skia 각각에서 무늬를 켰을 때 달라지는 픽셀을 뽑아 서로 대조했다(표본 101개 셀). 1픽셀 안에 짝이 없는 픽셀의 비율이 중앙값 0.03%, 90% 0.25%, 최대 1.7% — 무늬는 같은 자리에 같은 모양으로 놓인다. **D2D 대 Skia 전체**(경로+심벌+글자+무늬, 808장): 달라진 픽셀 중앙값 1.179%, 99% 10.194%, 최대 16.040%(글자가 지배한다 — 8.4). Skia가 못 그린 무늬 0개(159,169회 전부). **Windows Skia 대 Linux Skia**: 문턱 16으로는 다른 픽셀 최대 0.004%로 전과 같다. 다만 **픽셀 단위로 같은 그림은 808장 중 4장으로 줄었다** — 무늬가 깔린 곳의 픽셀이 채널당 최대 5만큼 다르다(표본 81장에서 그런 픽셀이 중앙값 1.2%, 4를 넘는 것은 0.0001% 이하). 눈에 보이지 않는 크기이고, 반복 셰이더의 타일을 만드는 부동소수점 경로가 플랫폼마다 다른 것으로 본다(확인하지 않았다). **페인터 출력**: 808개 셀 해시가 Windows와 Linux에서 동일. 테스트 221/224(새 테스트 2개: 격자에서 타일 만들기, S-101 카탈로그의 면 채움 25개 읽기와 그 심벌이 모두 있는지). D2D 그림은 다시 비교하지 않았다(D2D 쪽 코드에 변경 없음). 미확인: 엇갈린 격자의 실제 그림(S-101 면 채움 중 어느 것이 엇갈린 격자인지 세지 않았다), 타일 크기를 정수로 버리면서 생기는 반 픽셀 어긋남(자리는 버리지 않는다 — D2D와 같게 두었다), macOS, CI, 시간 |
+| 2026-11-20 | **R6d pattern fill**. ① New `PatternTile` (`opens100::portrayal`): builds a tile from the lattice (v1, v2) and the symbol — an integer-pixel rectangle and the places where the symbol is put. A straight lattice gives the four corners; a staggered lattice gives the four corners and the centre on a tile two rows high (the same rule as D2D's `S100PCManager::DrawAreaFill` and `GetAreaFillRect`). `AreaFillLibrary` finds the catalogue's area fill files (`AreaFills/*.xml`) by name (case-insensitive). `TileOf` produces the tile from a `Fill` (a named area fill and its fallback, or a lattice given by the rules). ② `SkiaRenderer`: records the tile as an `SkPicture` (shared code draws the symbols on this backend's renderer) and fills with a repeating shader. Because the path is converted to device coordinates before it is drawn, the pattern is laid in device pixels from the corner of the surface regardless of the transform. The shaders it has built are kept by the renderer and reused (D2D builds the tile of a lattice given by the rules anew on every fill). ③ `SkiaResources::areaFills`. ④ `patterns` for the D2D reference pictures (the environment variable is now a comma-separated list) | b1c6f777 | **Pattern positions**: in D2D and in Skia separately, the pixels that change when patterns are switched on were extracted and matched against each other (a sample of 101 cells). The fraction of pixels with no counterpart within 1 pixel has median 0.03%, 90% 0.25%, maximum 1.7% — the patterns are laid in the same places with the same shapes. **D2D vs Skia, everything** (paths + symbols + text + patterns, 808 pictures): changed pixels median 1.179%, 99% 10.194%, maximum 16.040% (text dominates — 8.4). Patterns Skia could not draw: 0 (all 159,169 times). **Windows Skia vs Linux Skia**: with threshold 16 the differing pixels are at most 0.004%, the same as before. However, **the pixel-identical pictures dropped to 4 of the 808** — pixels where patterns are laid differ by up to 5 per channel (in a sample of 81 pictures such pixels have median 1.2%, and those above 4 are 0.0001% or less). It is a magnitude that cannot be seen, and it is taken to be the floating-point path that builds the repeating shader's tile differing per platform (not checked). **Painter output**: the hashes of the 808 cells are identical on Windows and Linux. Tests 221/224 (2 new tests: building a tile from a lattice; reading the 25 area fills of the S-101 catalogue and whether all their symbols exist). The D2D pictures were not compared again (no change to the D2D-side code). Unverified: the actual picture of a staggered lattice (which of the S-101 area fills are staggered lattices was not counted), the half-pixel shift that comes from truncating the tile size to an integer (the positions are not truncated — left the same as D2D), macOS, CI, time |
 
-| 2026-11-24 | **R6e 선 스타일**. ① 새 `LineStylePicture`(`opens100::portrayal`): 선 스타일 파일(`LineStyles/*.xml`)을 읽은 중립 모델 — 한 간격 안의 대시(어디서, 얼마나)와 심벌(어디에, 얼마나 돌려서), 펜의 색 토큰. 복합 선 스타일은 나란한 선들(오프셋, 굵기, 색). `LineStyleLibrary`가 카탈로그의 선 스타일을 이름으로 찾는다. ② `DrawLineStyle`: 꺾은선의 선분마다 첫 점에서 띠를 다시 시작해 선분 방향으로 놓는다. 대시는 `StrokePath` 한 번(선분의 모든 간격), 심벌은 `DrawSymbol`. 마지막 간격은 선분이 끝나는 데까지 — 대시는 거기서 자르고, 심벌은 자리가 선분 위에 있으면 통째로 그린다. 색이 주어지고 20픽셀보다 짧은 선분은 가는 점선. 없는 이름은 `QUESMRK1`. 길이의 단위는 D2D가 써 온 그대로다(선을 따라 mm당 6.25픽셀, 심벌은 표시 심벌 배율, 대시는 펜 굵기와 무관하게 1픽셀 — 결정 4). ③ `SkiaRenderer::StrokeLineStyle`: 공용 코드에 넘기는 얇은 전달. ④ `SkiaResources::lineStyles`. ⑤ D2D 기준 그림에 `linestyles` | 60b81207 | **Skia가 여섯 종류를 모두 그린다**: 808개 셀에서 못 그린 것 0개(심벌 900,934, 글자 34,773, 무늬 159,169, 선 스타일 2,300). **선 스타일의 자리**: 8.5절. **D2D 대 Skia 전체**(808장): 달라진 픽셀 중앙값 1.181%, 90% 2.781%, 99% 10.206%, 최대 16.040%; 1픽셀 어긋남을 봐준 뒤 중앙값 1.030%, 최대 15.426%(글자가 지배한다 — 8.4). **Windows Skia 대 Linux Skia**: 문턱 16으로 다른 픽셀 최대 0.004%(픽셀 단위 동일은 808장 중 4장 — R6d의 무늬 때문, 선 스타일로 달라지지 않았다). **페인터 출력**: 808개 셀 해시가 Windows와 Linux에서 동일. 테스트 223/226(새 테스트 2개: S-101 카탈로그의 선 스타일 59개 읽기와 그 심벌이 모두 있는지, 선을 따라 놓기 — 간격의 반복, 끝에서 자르기, 정확한 배수, 방향, 짧은 선분, 복합, 대체). D2D 그림은 다시 비교하지 않았다(D2D 쪽 코드에 변경 없음). 미확인: 복합 선 스타일의 실제 그림(아래), macOS, CI, 시간 |
+| 2026-11-24 | **R6e line styles**. ① New `LineStylePicture` (`opens100::portrayal`): a neutral model of a line style file (`LineStyles/*.xml`) — the dashes (where, how long) and the symbols (where, rotated by how much) within one interval, and the pen's colour token. A composite line style is a set of parallel lines (offset, width, colour). `LineStyleLibrary` finds the catalogue's line styles by name. ② `DrawLineStyle`: for each segment of the polyline, the strip restarts at the first point and is laid in the direction of the segment. Dashes are one `StrokePath` (all the intervals of the segment), symbols are `DrawSymbol`. The last interval runs up to where the segment ends — dashes are cut there, and a symbol is drawn whole if its position is on the segment. A segment that is given a colour and is shorter than 20 pixels is a thin dashed line. A missing name gives `QUESMRK1`. The units of length are exactly what D2D has been using (6.25 pixels per mm along the line, symbols at the display symbol scale, dashes 1 pixel regardless of the pen width — decision 4). ③ `SkiaRenderer::StrokeLineStyle`: a thin forwarding to shared code. ④ `SkiaResources::lineStyles`. ⑤ `linestyles` for the D2D reference pictures | 60b81207 | **Skia draws all six kinds**: 0 not drawn in the 808 cells (900,934 symbols, 34,773 texts, 159,169 patterns, 2,300 line styles). **Line style positions**: section 8.5. **D2D vs Skia, everything** (808 pictures): changed pixels median 1.181%, 90% 2.781%, 99% 10.206%, maximum 16.040%; after forgiving a 1-pixel shift, median 1.030%, maximum 15.426% (text dominates — 8.4). **Windows Skia vs Linux Skia**: with threshold 16 the differing pixels are at most 0.004% (pixel-identical in 4 of the 808 pictures — because of the patterns of R6d; line styles did not change it). **Painter output**: the hashes of the 808 cells are identical on Windows and Linux. Tests 223/226 (2 new tests: reading the 59 line styles of the S-101 catalogue and whether all their symbols exist; laying along a line — repetition of the interval, cutting at the end, exact multiples, direction, short segments, composite, fallback). The D2D pictures were not compared again (no change to the D2D-side code). Unverified: the actual picture of composite line styles (below), macOS, CI, time |
 
-| 2026-11-24 | **R6f 전체 비교와 성능 측정**(사용자 확인은 남았다). ① 소비자 예제 `--frames <수>`: 그림을 그만큼 더 그리고 프레임마다 시간을 낸다(뷰가 보여 주는 것을 모으는 데서 마지막 글자까지, 렌더러와 무늬는 프레임마다 새로). `SkiaImage::Clear`. ② 선 스타일의 심벌을 공용 심벌 코드가 아니라 렌더러에게 청한다(`IRenderer::DrawSymbol`) — 백엔드가 심벌을 보관하고 싶을 때 한 군데서 하게 된다. `DrawLineStyle`에서 심벌 라이브러리 인자가 빠졌다. 그림은 그대로다 | 3841a173 | **뷰어의 D2D 그림**: 808장이 기준(`base_sw`)과 바이트 단위로 동일 — R6 내내 D2D 쪽은 바뀌지 않았다. **뷰어의 그림 대 Skia**(808장, 테스트용 걸러내기가 아니라 뷰어가 실제로 그리는 그림): 달라진 픽셀 중앙값 1.226%, 90% 2.847%, 99% 10.422%, 최대 16.158%; 1픽셀 어긋남을 봐준 뒤 중앙값 1.072%, 최대 15.525%. Skia가 못 그린 것 0개. 최종 코드로 다시 그린 Skia 그림 808장은 시간을 잰 실행의 그림과 바이트 단위로 동일. **성능**: 8.6절. 테스트 223/226. 확인용 페이지를 만들었다(저장소 밖 산출물: `build/r6f-review/index.html`, 판단 거리 세 가지의 확대와 셀 12개의 D2D·Skia·차이). 미확인: 사용자의 확인(R6 완료 판정), macOS, CI |
-| 2026-11-24 | **Skia 오버레이 포트**(9번 결정). `ports/skia`: vcpkg의 `skia` 포트(148, 기준선 커밋 `6cf5a361`)의 복사본에 Windows x64(UWP 제외)에서 `clang_win`을 주는 줄만 더했다(`OpenS100` 표시, `ports/skia/README.md`). 루트 `vcpkg-configuration.json`이 `ports`를 오버레이로 가리켜 이 저장소의 매니페스트 빌드가 따로 인자 없이 이 포트를 쓴다. 소비자는 이미 `overlay-ports`를 `ports/`로 두므로 같이 받는다. README와 포트의 사용 안내에 적었다 | `89d01b26` | Windows: 평소 빌드 스크립트(오버레이 인자 없음)가 `ports/skia`를 집어 clang-cl로 빌드(`args.gn`에 `clang_win`), Skia 6.3분. `101KR002F4000`의 그림이 8.8절 실험의 그림과 바이트 단위로 동일. VS 솔루션 빌드와 테스트 223/226 그대로(루트 `vcpkg-configuration.json`이 솔루션의 매니페스트 설치를 깨지 않는다). Linux 컨테이너(Ubuntu 24.04, 포트를 `ports/`에서): Skia는 그 포트로 GCC 빌드(4분, Windows 전용 줄은 타지 않는다), 전 기능 포트 설치·소비자 예제·808개 셀 통과, 해시는 앞선 실행과 동일. **Windows(clang-cl)의 그림과 Linux의 그림이 808장 중 763장 바이트 단위로 동일**(MSVC 빌드일 때는 4장이었다 — 무늬 픽셀의 작은 차이는 MSVC 빌드의 스칼라 경로에서 온 것이었다). 설명하지 못한 것: 이번 Linux 그림이 R6f의 시간을 잰 Linux 실행의 그림과는 2장만 동일하다(견본 4장에서 픽셀의 0.8~2.7%가 조금 다르다, 16/255 넘는 것은 아님) — 그때의 그림이 되돌린 실험 코드로 그려졌을 수 있으나 확인하지 않았다. 미확인: CI, x86·arm64, 정적 링크, 디버그 구성의 실행 |
+| 2026-11-24 | **R6f full comparison and performance measurement** (the user's confirmation remains). ① Consumer example `--frames <count>`: draws the picture that many more times and reports the time of each frame (from gathering what the view shows to the last text; the renderer and the patterns are new for every frame). `SkiaImage::Clear`. ② The symbols of line styles are requested from the renderer (`IRenderer::DrawSymbol`), not from the shared symbol code — when a backend wants to retain symbols, it can do so in one place. The symbol library argument was removed from `DrawLineStyle`. The pictures are unchanged | 3841a173 | **The viewer's D2D pictures**: the 808 pictures are byte-identical to the reference (`base_sw`) — the D2D side did not change throughout R6. **The viewer's pictures vs Skia** (808 pictures; not the filtering used for the tests but the pictures the viewer actually draws): changed pixels median 1.226%, 90% 2.847%, 99% 10.422%, maximum 16.158%; after forgiving a 1-pixel shift, median 1.072%, maximum 15.525%. Not drawn by Skia: 0. The 808 Skia pictures drawn again with the final code are byte-identical to the pictures of the timed run. **Performance**: section 8.6. Tests 223/226. A review page was made (an artefact outside the repository: `build/r6f-review/index.html`, enlargements of the three matters to be judged, and D2D, Skia and difference for 12 cells). Unverified: the user's confirmation (R6 completion verdict), macOS, CI |
+| 2026-11-24 | **Skia overlay port** (decision 9). `ports/skia`: a copy of vcpkg's `skia` port (148, baseline commit `6cf5a361`) with only the lines that pass `clang_win` on Windows x64 (except UWP) added (marked `OpenS100`, `ports/skia/README.md`). The root `vcpkg-configuration.json` points to `ports` as an overlay, so this repository's manifest build uses this port without any extra argument. Consumers already set `overlay-ports` to `ports/`, so they get it as well. This was written in the README and in the port's usage notice | `89d01b26` | Windows: the usual build script (no overlay argument) picks up `ports/skia` and builds with clang-cl (`clang_win` in `args.gn`), Skia 6.3 minutes. The picture of `101KR002F4000` is byte-identical to the picture from the experiment in section 8.8. The VS solution build and tests 223/226 are as before (the root `vcpkg-configuration.json` does not break the solution's manifest install). Linux container (Ubuntu 24.04, the port from `ports/`): Skia is built from that port with GCC (4 minutes; the Windows-only lines are not taken), the install of the port with all features, the consumer example and the 808 cells pass, and the hashes are identical to the earlier run. **The Windows (clang-cl) pictures and the Linux pictures are byte-identical in 763 of the 808** (with the MSVC build it was 4 — the small differences in the pattern pixels came from the scalar path of the MSVC build). Not explained: this time's Linux pictures are identical to the pictures of the timed Linux run of R6f in only 2 cases (in 4 sample pictures 0.8 to 2.7% of the pixels differ slightly, none by more than 16/255) — the pictures of that time may have been drawn with experimental code that was reverted, but this was not checked. Unverified: CI, x86 and arm64, static linking, running the debug configuration |
 
-### 8.1 R6-0에서 본, 고치지 않은 것
+### 8.1 Things seen in R6-0 and not fixed
 
-- **곡선의 억제 표시는 프레임마다 지워지지 않는다.** `SuppressSharedCurves`가 켠 표시(`SCurve::SetSuppress`)는 데이터셋을 읽을 때만 꺼진다. 같은 조건으로 다시 그리면 결과가 같아서 드러나지 않지만, 피처 종류를 끄거나 축척이 바뀌어 "먼저 그리는 쪽"이 사라지면 그 곡선은 아무도 그리지 않는다. 옮기기 전과 같은 동작이다.
-- **억제를 거는 조건이 경로마다 다르다.** 셀 하나를 그리는 경로는 제품과 무관하게 억제하고, 묶음·`onIC` 경로는 S-101에만 건다.
-- **`DrawS100Layer` 등의 `offset` 인자는 쓰이지 않는다**(경도 한 바퀴 옆의 복사본을 그리려던 자리). 시그니처는 그대로 두었다.
-- **수심 가림은 `DrawingStages`의 D2D 구현에 있다.** Skia 프레임에는 빠진다(R7에서 `IRenderer`의 클립으로).
+- **The suppression mark on curves is not cleared every frame.** The mark that `SuppressSharedCurves` sets (`SCurve::SetSuppress`) is cleared only when the dataset is read. Drawing again under the same conditions gives the same result, so it does not show, but if a feature type is switched off or the scale changes so that "the one that draws first" disappears, nobody draws that curve. This is the same behaviour as before the move.
+- **The condition for applying suppression differs per path.** The path that draws one cell suppresses regardless of the product; the batch and `onIC` paths apply it only to S-101.
+- **The `offset` argument of `DrawS100Layer` and others is not used** (the place that was meant for drawing the copy one turn of longitude to the side). The signatures were left as they are.
+- **Depth suppression is in the D2D implementation of `DrawingStages`.** It is missing from the Skia frame (in R7, via the clip of `IRenderer`).
 
-### 8.2 R6a의 측정: 경로만 그린 D2D와 Skia
+### 8.2 R6a measurements: D2D and Skia drawing paths only
 
-KOR TDS 808개 셀, 1600×1000, Day 팔레트, 흰 바탕. D2D는 소프트웨어 렌더. 두 쪽 모두 경로 긋기와 색 채움만 그렸다. 수치는 4절의 정의대로(문턱 16/255).
+KOR TDS 808 cells, 1600×1000, Day palette, white background. D2D is software rendering. Both sides drew only path strokes and colour fills. The figures are as defined in section 4 (threshold 16/255).
 
-| | 중앙값 | 90% | 99% | 최대 |
+| | Median | 90% | 99% | Maximum |
 |---|---|---|---|---|
-| 달라진 픽셀 (한 바퀴 호를 D2D처럼 안 그릴 때) | 0.106% | 0.317% | 0.852% | 1.461% |
-| 1픽셀 어긋남을 봐준 뒤 (같은 조건) | 0.069% | 0.243% | 0.654% | 1.117% |
-| 달라진 픽셀 (한 바퀴 호를 원으로 그릴 때 — 지금 코드) | 0.110% | 0.421% | 1.137% | 5.989% |
-| 1픽셀 어긋남을 봐준 뒤 (같은 조건) | 0.073% | 0.325% | 1.025% | 5.642% |
+| Changed pixels (when full-circle arcs are not drawn, like D2D) | 0.106% | 0.317% | 0.852% | 1.461% |
+| After forgiving a 1-pixel shift (same conditions) | 0.069% | 0.243% | 0.654% | 1.117% |
+| Changed pixels (when full-circle arcs are drawn as circles — the current code) | 0.110% | 0.421% | 1.137% | 5.989% |
+| After forgiving a 1-pixel shift (same conditions) | 0.073% | 0.325% | 1.025% | 5.642% |
 
-본 것:
+What was seen:
 
-- **색 채움**: 눈에 띄는 차이가 없다. 이웃한 면 사이의 틈이나 겹침은 확대해 본 곳에서는 보이지 않았다(전부를 본 것은 아니다).
-- **실선**: 가장자리 픽셀의 안티에일리어싱만 다르다. 굵은 선(등화 구역의 호처럼 테두리가 있는 것)에서 차이 픽셀이 많이 잡힌다.
-- **점선**: 한 선을 따라 잉크와 틈의 길이를 재 보면 두 백엔드가 1픽셀 안에서 같다. 다른 것은 선의 양 끝이다 — D2D는 선의 끝이 평평하고 대시의 끝만 둥근데, Skia는 끝 모양이 하나라 둘 다 둥글다(굵기의 반만큼 더 나온다).
-- **한 바퀴 호(D2D의 결함)**: 전방위 등화의 구역은 규칙이 180°에서 540°까지의 호로 준다. D2D는 시작점과 끝점이 같은 호를 그리지 못해 **아무것도 그리지 않는다**. Skia 백엔드는 원으로 그린다(결정 4: 명백한 결함은 고친다). 808개 셀 중 차이가 큰 셀은 거의 이것이다(`101KR001F0000`: 원 수십 개). **그림이 눈에 띄게 달라지는 변경이라 사용자가 확인해야 한다** — 원이 맞지 않다면 `SkiaRenderer.cpp`의 `Build`에서 한 줄이다.
+- **Colour fill**: no noticeable difference. Gaps or overlaps between neighbouring areas were not visible in the places that were enlarged (not everything was looked at).
+- **Solid lines**: only the anti-aliasing of the edge pixels differs. Thick lines (those with a border, such as the arcs of light sectors) register many differing pixels.
+- **Dashed lines**: measuring the lengths of ink and gap along one line, the two backends agree within 1 pixel. What differs is the two ends of the line — in D2D the ends of the line are flat and only the ends of the dashes are round, whereas Skia has a single cap shape, so both are round (they extend by half the width).
+- **Full-circle arcs (a D2D defect)**: the sector of an all-round light is given by the rules as an arc from 180° to 540°. D2D cannot draw an arc whose start and end points are the same and **draws nothing**. The Skia backend draws a circle (decision 4: obvious defects are fixed). Among the 808 cells, almost all the cells with large differences are this (`101KR001F0000`: dozens of circles). **It is a change that alters the picture noticeably, so the user must confirm it** — if the circle is not right, it is one line in `Build` in `SkiaRenderer.cpp`.
 
-**허용 오차(경로)**: 한 바퀴 호를 뺀 조건에서 "1픽셀 어긋남을 봐준 뒤 1.5% 이하"를 경로의 기준으로 둔다(최대 1.117%). 원을 그리는 지금 코드는 D2D와의 비교에서 이 기준을 넘는 셀이 있고(원 때문), 그것은 의도한 차이다. R6f에서 D2D 쪽 기준 그림을 낼 때 한 바퀴 호를 같은 조건으로 맞출지 정한다.
+**Tolerance (paths)**: under the conditions without full-circle arcs, "1.5% or less after forgiving a 1-pixel shift" is set as the threshold for paths (maximum 1.117%). The current code, which draws the circles, has cells that exceed this threshold in the comparison with D2D (because of the circles), and that is an intended difference. Whether to bring full-circle arcs to the same conditions when producing the D2D-side reference pictures is decided in R6f.
 
-**설계와 달라진 것**:
+**What changed from the design**:
 
-- `SkiaRenderer`의 생성자는 캔버스만 받는다. `SkiaResources`는 넣을 것이 생기는 R6b(심벌)·R6c(서체)에서 더한다.
-- Visual Studio 솔루션에는 Skia를 연결하지 않았다(3.6은 `OpenS100Tests`가 링크한다고 적었다). 연결하면 솔루션을 빌드하는 모든 사람이 Skia를 빌드해야 한다. 대신 두 프로세스가 각자 PNG를 쓰고 도구가 파일을 비교한다 — Linux 그림도 같은 방식으로 비교된다. `SkiaRenderer`의 단위 테스트는 그래서 아직 없다(CMake 쪽에 테스트 타깃이 없다). R7에서 뷰어가 Skia를 쓰게 되면 솔루션에 들어온다.
-- 연산별 작은 그림(4절의 2)은 만들지 않았다. 808개 셀의 경로 그림으로 충분히 갈렸다고 보았다. 심벌·글자에서 필요해지면 만든다.
+- The constructor of `SkiaRenderer` takes only a canvas. `SkiaResources` is added in R6b (symbols) and R6c (fonts), when there is something to put in it.
+- Skia was not hooked into the Visual Studio solution (3.6 said that `OpenS100Tests` links it). Hooking it in would make everyone who builds the solution build Skia. Instead, two processes each write PNGs and a tool compares the files — the Linux pictures are compared the same way. That is why there are no unit tests for `SkiaRenderer` yet (there is no test target on the CMake side). It comes into the solution in R7, when the viewer comes to use Skia.
+- The small per-operation pictures (item 2 of section 4) were not made. The path pictures of the 808 cells were judged to tell things apart well enough. They will be made if they become necessary for symbols and text.
 
-### 8.3 R6b의 측정과 심벌 파일의 범위
+### 8.3 R6b measurements and the range of the symbol files
 
-**D2D 대 Skia, 경로와 심벌** (조건은 8.2와 같다. 한 바퀴 호는 원으로 그린다):
+**D2D vs Skia, paths and symbols** (conditions as in 8.2. Full-circle arcs are drawn as circles):
 
-| | 중앙값 | 90% | 99% | 최대 |
+| | Median | 90% | 99% | Maximum |
 |---|---|---|---|---|
-| 달라진 픽셀 | 0.589% | 1.501% | 2.345% | 4.994% |
-| 1픽셀 어긋남을 봐준 뒤 | 0.493% | 1.307% | 2.025% | 4.629% |
+| Changed pixels | 0.589% | 1.501% | 2.345% | 4.994% |
+| After forgiving a 1-pixel shift | 0.493% | 1.307% | 2.025% | 4.629% |
 
-- 경로만일 때(중앙값 0.073%)보다 크다. 확대해 보면 **모양과 위치는 같고**, 다른 것은 가는 선(심벌의 선은 대개 0.32 mm = 1.2픽셀)의 안티에일리어싱이다 — 같은 선이 D2D에서는 조금 더 진하고 좁게, Skia에서는 더 옅고 넓게 번진다. 심벌이 빽빽한 영역 하나에서 잉크의 양(바탕과의 차이의 합)을 재면 두 백엔드가 1.7% 안에서 같다. 수심 숫자가 심벌이라 화면 대부분에 이 차이가 깔린다.
-- "1픽셀 어긋남을 봐준 수치"는 진하기의 차이를 봐주지 않는다. 가는 선에서는 이 수치가 모양의 차이를 가려내지 못하므로, 심벌은 사람이 보는 것(R6f)과 잉크의 양으로 본다.
-- 가장 다른 셀 둘은 여전히 전방위 등화의 원 때문이다(8.2).
+- Larger than with paths only (median 0.073%). Enlarged, **shape and position are the same**, and what differs is the anti-aliasing of thin lines (the lines of symbols are mostly 0.32 mm = 1.2 pixels) — the same line comes out a little darker and narrower in D2D, and fainter and wider in Skia. Measuring the amount of ink (the sum of the differences from the background) in one area dense with symbols, the two backends agree within 1.7%. Sounding digits are symbols, so this difference is spread over most of the screen.
+- "The figure after forgiving a 1-pixel shift" does not forgive differences in darkness. For thin lines this figure cannot pick out differences in shape, so symbols are judged by a person looking (R6f) and by the amount of ink.
+- The two most different cells are still due to the circles of all-round lights (8.2).
 
-**D2D의 읽기와 달라진 것** (결정 4: 명백한 결함은 고친다):
+**What changed from D2D's reading** (decision 4: obvious defects are fixed):
 
-- **경로의 `M`이 둘 이상**: D2D의 `SVGReader`는 경로의 숫자를 전부 한 꺾은선으로 잇는다. 그래서 `M -2,0 M -1.66,-1.6 L ...`의 첫 점이 도형에 끼어든다. 중립 읽기는 `M`마다 새 도형을 시작한다. S-101에서 20개 심벌(BCNTOW22~50, BOYCAN30·31, BOYPIL22~50, EMCOLREG, EMMARS01)이 해당한다 — 색 띠의 모서리가 달라진다.
-- **`Z`**: D2D는 닫지 않는다. S-101에서 `Z`가 있는 경로 250개는 모두 채움이라 그림은 같다(채움은 열린 도형도 닫힌 것으로 친다).
-- **사각형**: D2D는 첫 점을 다시 찍은 열린 꺾은선, 중립 모델은 닫힌 도형(모서리 하나의 이음이 다르다).
-- **굵기가 없는 긋기**: 그리지 않는다(D2D도 굵기 0으로 그려 보이지 않는다. Skia에서 굵기 0은 헤어라인이라 그대로 넘기면 선이 생긴다).
-- D2D가 읽고도 쓰지 않는 것(`transform`의 회전, `stroke-dasharray`)은 읽지 않는다.
+- **More than one `M` in a path**: D2D's `SVGReader` joins all the numbers of a path into one polyline. So the first point of `M -2,0 M -1.66,-1.6 L ...` intrudes into the shape. The neutral reader starts a new shape at every `M`. In S-101 this applies to 20 symbols (BCNTOW22~50, BOYCAN30·31, BOYPIL22~50, EMCOLREG, EMMARS01) — the corners of the colour bands change.
+- **`Z`**: D2D does not close. In S-101 the 250 paths with `Z` are all fills, so the picture is the same (a fill treats an open shape as closed too).
+- **Rectangles**: in D2D an open polyline with the first point plotted again; in the neutral model a closed shape (the join at one corner differs).
+- **Strokes with no width**: not drawn (D2D also draws them with width 0 and they do not show. In Skia width 0 is a hairline, so passing it on as is would produce a line).
+- What D2D reads and does not use (the rotation of `transform`, `stroke-dasharray`) is not read.
 
-**넓힌 것**: 상대 명령(`m`, `l`)과 `H`·`V`·`h`·`v`·`z`. 곡선(`C`, `Q`)과 호(`A`)는 읽지 않는다 — 그 명령을 만나면 경로를 거기까지만 두고 `SymbolPicture::unsupported`에 센다.
+**What was widened**: relative commands (`m`, `l`) and `H`, `V`, `h`, `v`, `z`. Curves (`C`, `Q`) and arcs (`A`) are not read — on meeting such a command the path is kept only up to that point and it is counted in `SymbolPicture::unsupported`.
 
-**심벌 파일 전체를 센 것** (`ProgramData/PC` 아래 27개 카탈로그, `<svg>`의 자식만):
+**Count over all the symbol files** (27 catalogues under `ProgramData/PC`, children of `<svg>` only):
 
-- S-101(718개 파일): `rect`, `path`, `circle`뿐. 경로 명령은 `M`·`L`·`Z`뿐. **읽지 못하는 것이 없다**(테스트로 고정).
-- S-131(126개): `<g>` 7개(그 안의 도형 35개는 읽지 않는다 — D2D도 같다), 곡선 명령 `q`·`Q`·`c`·`C`가 있는 경로.
-- S-411(49개): `polygon` 20개, `polyline` 68개, `text`, `<g>`, 호 명령 `A` — 대부분 지금 범위 밖이다. D2D도 그리지 않는다.
-- S-412(83개): 곡선 `C` 하나.
-- 나머지 카탈로그는 `M`·`L`·`Z` 범위 안이다(S-121·S-123·S-413은 `transform`이 있는 경로가 있다 — 회전이 적용되지 않는다. D2D도 같다).
+- S-101 (718 files): only `rect`, `path`, `circle`. The path commands are only `M`, `L`, `Z`. **There is nothing that cannot be read** (pinned by a test).
+- S-131 (126): 7 `<g>` (the 35 shapes inside them are not read — the same in D2D), paths with the curve commands `q`, `Q`, `c`, `C`.
+- S-411 (49): 20 `polygon`, 68 `polyline`, `text`, `<g>`, the arc command `A` — mostly outside the current range. D2D does not draw them either.
+- S-412 (83): one curve `C`.
+- The remaining catalogues are within the `M`, `L`, `Z` range (S-121, S-123 and S-413 have paths with `transform` — the rotation is not applied. The same in D2D).
 
-이 범위를 넓히는 일(`<g>`, `polygon`·`polyline`, 곡선, `transform`)은 R6 밖의 별도 항목이다. S-101 그림에는 영향이 없다.
+Widening this range (`<g>`, `polygon`, `polyline`, curves, `transform`) is a separate item outside R6. It does not affect the S-101 pictures.
 
-### 8.4 R6c의 측정: 글자
+### 8.4 R6c measurements: text
 
-**D2D 대 Skia, 경로·심벌·글자** (조건은 8.2와 같다. 서체는 양쪽 모두 맑은 고딕):
+**D2D vs Skia, paths, symbols and text** (conditions as in 8.2. The font is Malgun Gothic on both sides):
 
-| | 중앙값 | 90% | 99% | 최대 |
+| | Median | 90% | 99% | Maximum |
 |---|---|---|---|---|
-| 달라진 픽셀 | 1.113% | 2.573% | 10.158% | 16.047% |
-| 1픽셀 어긋남을 봐준 뒤 | 0.999% | 2.370% | 9.783% | 15.446% |
+| Changed pixels | 1.113% | 2.573% | 10.158% | 16.047% |
+| After forgiving a 1-pixel shift | 0.999% | 2.370% | 9.783% | 15.446% |
 
-- **위치와 크기는 맞는다.** 확대해 본 곳(`EAST SEA`처럼 가운데 맞춘 글자, 수심 옆의 지명)에서 글자가 같은 픽셀 열에서 시작하고 끝난다. 맑은 고딕은 hhea와 OS/2 win의 어센트·디센트가 같아(2229/495, 줄 간격 0) DirectWrite와 FreeType이 같은 줄 높이(크기 × 1.330)를 낸다. **다른 서체에서는 두 표가 다를 수 있고 그러면 세로 위치가 달라진다**(재 보지 않았다).
-- **진하기가 다르다.** D2D는 ClearType(부화소, 색 번짐)에 대비 보정이 있어 작은 글자가 진하다. Skia는 회색조이고 가는 획이 두 픽셀에 걸쳐 옅게 나온다. 표면의 글자 대비를 최대로 올려 조금 줄였고(대비 0.5 → 1.0), 힌팅(`kSlight`)은 눈에 띄는 차이가 없어 끈 채로 두었다. 그래도 Skia 쪽이 옅다 — **읽기에 충분한지는 사용자가 보아야 한다**(R6f). 더 진하게 하려면 LCD 부화소 렌더링을 켜는 길이 있다(표면의 화소 배열을 알아야 하고 화면에 따라 달라져, 설계 3.1은 쓰지 않기로 했다).
-- 글자가 빽빽한 셀(`101KR004F4G10` 16%)은 글자 픽셀이 거의 전부 "다른 픽셀"로 잡힌 것이다. 이 수치는 글자에 대해서는 "글자가 얼마나 많은가"를 재는 셈이라 허용 오차로 쓸 수 없다. 글자의 기준은 위치(상자의 시작과 끝)와 사람의 확인으로 둔다.
+- **Position and size match.** In the places that were enlarged (centred text such as `EAST SEA`, place names next to soundings) the text starts and ends in the same pixel columns. Malgun Gothic has the same ascent and descent in hhea and OS/2 win (2229/495, line gap 0), so DirectWrite and FreeType give the same line height (size × 1.330). **In other fonts the two tables can differ, and then the vertical position changes** (not measured).
+- **The darkness differs.** D2D has ClearType (subpixel, colour fringing) with contrast correction, so small text is dark. Skia is greyscale and thin strokes come out faint across two pixels. Raising the surface's text contrast to the maximum reduced this a little (contrast 0.5 → 1.0), and hinting (`kSlight`) made no noticeable difference, so it was left off. Even so the Skia side is fainter — **whether it is enough to read is for the user to see** (R6f). To make it darker there is the option of turning on LCD subpixel rendering (it needs to know the pixel layout of the surface and varies with the screen, so design 3.1 decided not to use it).
+- For a cell dense with text (`101KR004F4G10`, 16%), nearly all the text pixels were registered as "differing pixels". For text, this figure in effect measures "how much text there is", so it cannot be used as a tolerance. The criterion for text is position (the start and end of the box) and a person's check.
 
-**설계와 달라진 것 / 남은 것**:
+**What changed from the design / what remains**:
 
-- 서체는 `SkiaResources`가 아니라 `SkiaFonts`(파일 목록)로 받고 `SkiaResources`가 그것을 가리킨다.
-- `SkiaImage`의 글자 대비는 메모리 표면에만 해당한다. 응용 프로그램이 제 표면을 쓰면 그 표면의 설정을 따른다.
-- 커닝: DirectWrite의 레이아웃은 서체의 커닝을 적용하고 Skia의 `drawSimpleText`는 하지 않는다. 폭이 달라지는 글자 쌍이 있는지 재 보지 않았다(맑은 고딕의 라틴 글자에서 눈에 띄는 차이는 보지 못했다).
-- 글자 조합(아랍·인도계 문자)과 양방향: 없다(2절). HarfBuzz·ICU를 켜는 포트 기능으로 나중에 더한다.
-- 서체 파일을 어디서 얻는가는 응용 프로그램의 일이다. 패키지는 서체를 싣지 않는다(결정 2).
+- Fonts are received not through `SkiaResources` but as `SkiaFonts` (a list of files), and `SkiaResources` points to it.
+- The text contrast of `SkiaImage` applies only to the in-memory surface. If the application uses its own surface, that surface's settings apply.
+- Kerning: DirectWrite's layout applies the font's kerning and Skia's `drawSimpleText` does not. Whether there are character pairs whose width differs was not measured (no noticeable difference was seen in the Latin letters of Malgun Gothic).
+- Text shaping (Arabic and Indic scripts) and bidi: absent (section 2). They are added later as a port feature that turns on HarfBuzz and ICU.
+- Where the font files are obtained is the application's business. The package does not ship fonts (decision 2).
 
-### 8.5 R6e의 측정과 D2D와 달라진 것: 선 스타일
+### 8.5 R6e measurements and what changed from D2D: line styles
 
-**자리**: D2D와 Skia 각각에서 선 스타일을 켰을 때 달라지는 픽셀을 뽑아 서로 대조했다(표본 101개 셀 중 선 스타일이 있는 10개). 1픽셀 안에 짝이 없는 픽셀의 비율이 중앙값 3.1%, 90% 9.0%, 최대 10.6%. 확대해 보면 대시와 심벌이 같은 자리에 같은 모양으로 놓이고, 다른 것은 굵기다.
+**Positions**: in D2D and in Skia separately, the pixels that change when line styles are switched on were extracted and matched against each other (the 10 cells that have line styles among the sample of 101). The fraction of pixels with no counterpart within 1 pixel has median 3.1%, 90% 9.0%, maximum 10.6%. Enlarged, dashes and symbols are laid in the same places with the same shapes, and what differs is the width.
 
-**굵기**: D2D는 띠를 비트맵으로 만들어 선분마다 돌려 찍는다(선형 보간). 1픽셀 대시가 비스듬한 선분에서 두세 픽셀로 번져 굵고 흐리게 보인다. 공용 코드는 대시를 경로로 긋기 때문에 1픽셀 그대로 선명하다. 선 스타일이 그린 픽셀 수는 Skia가 D2D의 0.81배(중앙값)다. **눈에 띄는 차이라 사용자가 보아야 한다**(R6f) — 대시를 카탈로그의 펜 굵기로 긋는 일(결정 4에서 따로 묻기로 한 것)과 함께 정하면 된다.
+**Width**: D2D makes the strip as a bitmap and stamps it, rotated, on every segment (linear interpolation). A 1-pixel dash smears to two or three pixels on an oblique segment and looks thick and blurry. Shared code strokes the dashes as paths, so they stay 1 pixel and sharp. The number of pixels drawn by line styles in Skia is 0.81 times that of D2D (median). **It is a noticeable difference, so the user must look at it** (R6f) — it can be decided together with stroking the dashes at the catalogue's pen width (which decision 4 said to ask about separately).
 
-**D2D와 일부러 다르게 한 것**(결정 4):
+**Deliberately made different from D2D** (decision 4):
 
-- **선분 길이가 간격의 정확한 배수일 때**: D2D는 그 선분을 그리지 않는다(`fmodf(length, width) == 0`). 그린다.
-- **마지막 간격의 심벌**: D2D는 띠 비트맵을 선분 끝에서 잘라 심벌이 반쪽이 될 수 있다. 심벌의 자리가 선분 위에 있으면 통째로 그리고, 아니면 그리지 않는다. `IRenderer`에 클립이 없어서이기도 하다(R7에서 클립이 생겨도 반쪽 심벌로 되돌릴 이유는 없다고 본다).
-- **띠의 높이로 잘리던 심벌**: D2D는 띠 비트맵의 높이(첫 심벌의 상자에서 계산)를 넘는 부분을 자른다. 자르지 않는다.
-- **복합 선 스타일**(`INDHLT02`, `SCLBDY51`): D2D는 100×100 비트맵에 선을 y = 오프셋/0.32에 그리고 그 비트맵을 선에 가운데 맞춰 찍는다 — 선들이 선에서 50픽셀 떨어져 그려지고 100픽셀마다 이음매가 생긴다. 결함으로 보고, 선에서 오프셋만큼 떨어진 나란한 선으로 그린다. 구성 선의 대시는 읽지 않는다(둘 다 간격 전체가 대시다). 808개 셀에 이 두 스타일이 쓰였는지는 세지 않았다.
+- **When the segment length is an exact multiple of the interval**: D2D does not draw that segment (`fmodf(length, width) == 0`). It is drawn.
+- **The symbol of the last interval**: D2D cuts the strip bitmap at the end of the segment, so a symbol can be cut in half. If the symbol's position is on the segment it is drawn whole, and otherwise it is not drawn. This is also because `IRenderer` has no clip (even when a clip arrives in R7, there seems to be no reason to go back to half symbols).
+- **Symbols that were cut by the height of the strip**: D2D cuts the part that exceeds the height of the strip bitmap (computed from the box of the first symbol). It is not cut.
+- **Composite line styles** (`INDHLT02`, `SCLBDY51`): D2D draws the lines at y = offset/0.32 in a 100×100 bitmap and stamps that bitmap centred on the line — the lines are drawn 50 pixels away from the line and a seam appears every 100 pixels. This is treated as a defect, and they are drawn as parallel lines offset from the line by the offset. The dashes of the component lines are not read (in both, the whole interval is a dash). Whether these two styles are used in the 808 cells was not counted.
 
-**그대로 둔 것**(결정 4: 먼저 그대로):
+**Left as is** (decision 4: as is, first):
 
-- 띠가 선분마다 처음부터 다시 시작한다(꺾이는 곳에서 무늬가 끊긴다).
-- 대시가 펜 굵기와 무관하게 1픽셀이다.
-- 선을 따라가는 길이는 mm당 6.25픽셀인데 심벌은 mm당 5픽셀(표시 심벌 배율)로 그린다 — 심벌이 대시에 비해 작다.
-- 간격의 길이를 정수 픽셀로 버린다(대시와 심벌의 자리는 버리지 않는다).
-- 화면 밖으로 길게 나가는 선분도 전부 놓는다(자르지 않는다).
+- The strip restarts from the beginning on every segment (the pattern breaks at bends).
+- Dashes are 1 pixel regardless of the pen width.
+- Lengths along the line are 6.25 pixels per mm, but symbols are drawn at 5 pixels per mm (the display symbol scale) — the symbols are small compared with the dashes.
+- The length of the interval is truncated to integer pixels (the positions of dashes and symbols are not truncated).
+- Segments that run far off the screen are also laid in full (not cut).
 
-### 8.6 R6f의 측정: 프레임 시간
+### 8.6 R6f measurements: frame time
 
-KOR TDS 808개 셀, 1600×1000. 셀마다 첫 프레임 뒤의 네 프레임을 평균하고 셀에 걸쳐 더했다. 한 번에 하나씩 돌렸다. Skia의 프레임은 뷰가 보여 주는 것을 모으는 데서 마지막 글자까지(표면 지우기 포함, PNG 쓰기 제외), D2D의 프레임은 뷰어의 `Draw` 한 번이다.
+KOR TDS 808 cells, 1600×1000. For each cell the four frames after the first were averaged, and these were summed over the cells. They were run one at a time. A Skia frame is from gathering what the view shows to the last text (including clearing the surface, excluding PNG writing); a D2D frame is one `Draw` of the viewer.
 
-| 백엔드 | 첫 프레임의 합 | 다음 프레임의 합 | 중앙값 | 90% | 최대 |
+| Backend | Sum of first frames | Sum of following frames | Median | 90% | Maximum |
 |---|---|---|---|---|---|
-| Skia, CPU, Windows (vcpkg가 MSVC로 빌드) | 136.8 s | 134.0 s | 152 ms | 281 ms | 1673 ms |
-| Skia, CPU, Linux 컨테이너 (vcpkg가 GCC로 빌드, 같은 PC) | 25.2 s | 24.1 s | 25 ms | 54 ms | 350 ms |
-| Direct2D, 소프트웨어 렌더 | 41.9 s | 32.2 s | 35 ms | 65 ms | 412 ms |
-| Direct2D, 디스플레이 어댑터(뷰어의 기본) | 213.9 s | 49.8 s | 44 ms | 87 ms | 661 ms |
+| Skia, CPU, Windows (built by vcpkg with MSVC) | 136.8 s | 134.0 s | 152 ms | 281 ms | 1673 ms |
+| Skia, CPU, Linux container (built by vcpkg with GCC, same PC) | 25.2 s | 24.1 s | 25 ms | 54 ms | 350 ms |
+| Direct2D, software rendering | 41.9 s | 32.2 s | 35 ms | 65 ms | 412 ms |
+| Direct2D, display adapter (the viewer's default) | 213.9 s | 49.8 s | 44 ms | 87 ms | 661 ms |
 
-- **GCC로 빌드한 Skia는 CPU만으로 D2D보다 빠르다**: D2D 소프트웨어의 0.75배, 뷰어 기본(어댑터)의 0.48배 시간. Docker(WSL2) 안에서 잰 것이라 Windows에서 같은 코드가 내는 수치는 아니지만, 같은 PC의 같은 CPU다.
-- **MSVC로 빌드한 Skia는 그 5.6배 느리다.** 원인은 Skia 쪽에 있다: `src/opts/SkRasterPipeline_opts.h`가 컴파일러가 Clang도 GCC도 아니면 `SKRP_CPU_SCALAR`를 정의한다 — 픽셀을 처리하는 경로가 SIMD 없이 컴파일된다. 무늬 채움 하나(`101KR003G2M00`: 넓은 면 하나를 무늬로 채운다)가 MSVC 빌드에서 107 ms, GCC 빌드에서 6 ms다. vcpkg의 Skia 포트는 Windows에서 MSVC를 쓴다(`win_vc`).
-- 원인을 찾기 전에 시도한 것(효과 없어 되돌렸다): 심벌을 `SkPicture`로 한 번 기록해 다시 쓰기, 무늬 타일을 기록한 그림이 아니라 비트맵으로 — MSVC 빌드에서 두 가지 모두 시간이 그대로였다. 그리는 준비가 아니라 픽셀을 채우는 쪽이 느렸기 때문이다. GCC 빌드에서 이 두 가지가 도움이 되는지는 재지 않았다.
-- 종류별(MSVC 빌드, `101KR002F4000`, 프레임 611 ms): 심벌·무늬·선 스타일을 빼면 165 ms, 글자까지 빼면 134 ms. 심벌 5,169개에 약 370 ms.
-- D2D의 어댑터 경로는 첫 프레임이 특히 느리다(합 213.9 s). DC 렌더 타깃이라 프레임마다 GDI 표면으로 되읽는 비용이 있고, 이 PC에서는 소프트웨어 렌더보다 느렸다.
+- **Skia built with GCC is faster than D2D on CPU alone**: 0.75 times the time of D2D software, 0.48 times that of the viewer default (adapter). It was measured inside Docker (WSL2), so it is not the figure the same code gives on Windows, but it is the same CPU of the same PC.
+- **Skia built with MSVC is 5.6 times slower than that.** The cause is on the Skia side: `src/opts/SkRasterPipeline_opts.h` defines `SKRP_CPU_SCALAR` when the compiler is neither Clang nor GCC — the path that processes pixels is compiled without SIMD. A single pattern fill (`101KR003G2M00`: one wide area filled with a pattern) takes 107 ms in the MSVC build and 6 ms in the GCC build. vcpkg's Skia port uses MSVC on Windows (`win_vc`).
+- What was tried before the cause was found (no effect, so reverted): recording symbols once as an `SkPicture` and reusing them, and making pattern tiles bitmaps instead of recorded pictures — in the MSVC build the time stayed the same with both. This is because what was slow was not the preparation for drawing but the filling of pixels. Whether these two help in the GCC build was not measured.
+- Per kind (MSVC build, `101KR002F4000`, frame 611 ms): 165 ms without symbols, patterns and line styles, 134 ms without text as well. About 370 ms for 5,169 symbols.
+- D2D's adapter path is especially slow on the first frame (sum 213.9 s). Because it is a DC render target, there is the cost of reading back to the GDI surface on every frame, and on this PC it was slower than software rendering.
 
-**이것이 뜻하는 것**: 성능에서 Skia가 D2D를 대신하는 데 걸림돌은 Skia 자체가 아니라 **Windows에서의 빌드**다. R7 전에 Windows의 Skia를 clang-cl로 빌드하는 길을 확인해야 한다(이 PC에는 clang-cl이 설치되어 있지 않아 재 보지 못했다). 길은 셋으로 보인다: vcpkg 포트를 오버레이해 `clang_win`을 주기, clang-cl 트리플렛, 또는 뷰어는 GPU 표면을 쓰기(결정 7). vcpkg 레지스트리에 올라가는 `opens100` 포트는 소비자가 받는 Skia를 고를 수 없으므로, 이 문제는 포트의 사용 안내에도 적어야 한다.
+**What this means**: in performance, the obstacle to Skia replacing D2D is not Skia itself but **the build on Windows**. Before R7, a way to build Skia on Windows with clang-cl must be confirmed (clang-cl is not installed on this PC, so it could not be measured). There appear to be three ways: overlaying the vcpkg port to pass `clang_win`, a clang-cl triplet, or having the viewer use a GPU surface (decision 7). The `opens100` port that goes into the vcpkg registry cannot choose the Skia that its consumers get, so this problem must also be written in the port's usage notice.
 
-**기준 그림에 대한 주의**: R6a~R6e의 단계별 비교는 테스트가 중립 프레임(`DrawingOrder`)으로 `D2DRenderer`에 직접 그린 그림을 기준으로 썼다. 이 그림은 뷰어가 실제로 그리는 그림과 조금 다르다 — 모든 종류를 켠 테스트의 그림과 뷰어의 그림을 대조하면 달라진 픽셀이 중앙값 0.06%, 99% 0.8%, 최대 1.7%(`101KR004F2K30`)다. 원인은 찾지 않았다(후보: 뷰어 쪽의 피처 켜기/끄기 걸러내기, S-98 수심 가림, 글자 묶음 앞의 붓 설정). 위의 최종 비교는 뷰어의 실제 그림으로 했으므로 결론은 그대로지만, R7에서 뷰어를 옮기기 전에 이 차이가 무엇인지 알아야 한다.
+**A caution about the reference pictures**: the phase-by-phase comparisons of R6a to R6e used as the reference the pictures that the test drew directly on `D2DRenderer` with the neutral frame (`DrawingOrder`). These pictures differ slightly from the pictures the viewer actually draws — comparing the test's pictures with every kind switched on against the viewer's pictures, the changed pixels are median 0.06%, 99% 0.8%, maximum 1.7% (`101KR004F2K30`). The cause was not looked for (candidates: the feature on/off filtering on the viewer side, S-98 depth suppression, the brush setting before the text batch). The final comparison above was made with the viewer's actual pictures, so the conclusion stands, but what this difference is must be known before the viewer is moved in R7.
 
-**(2026-11-24 추가) 원인을 찾았다**: [R7 설계 7.1](2026-11-24-r7-viewer-on-skia-design.md). 테스트가 캔버스를 지우지 않고 다섯 프레임을 겹쳐 그린 것(뷰어 그림 쪽의 잘못)과, 광선이 변환을 정하지 않아 훅 없는 프레임에서 빠진 것(중립 프레임과 Skia 쪽의 잘못)이었다. 이 절의 "뷰어의 그림 대 Skia" 수치는 두 잘못이 든 그림끼리의 것이다.
+**(Added 2026-11-24) The cause was found**: [R7 design 7.1](2026-11-24-r7-viewer-on-skia-design.md). The test drew five frames on top of one another without clearing the canvas (a fault on the side of the viewer pictures), and rays did not set the transform and so were missing from the frame that has no hooks (a fault on the side of the neutral frame and Skia). The "viewer's pictures vs Skia" figures in this section are between pictures that contain the two faults.
 
-### 8.7 R6의 판정에 남은 것
+### 8.7 What remains for the R6 verdict
 
-Skia가 KOR TDS 808개 셀을 화면 없이 그리고(결정 3의 조건 첫째), Linux에서도 그린다(셋째). 둘째 — "D2D와의 차이가 정한 기준 안" — 은 경로에 대해서만 수치 기준이 있고(8.2: 1.5%), 심벌·글자·선 스타일은 수치가 모양을 가려내지 못해 사람이 본다고 적었다(8.3~8.5). 사용자가 볼 것:
+Skia draws the KOR TDS 808 cells without a screen (the first condition of decision 3) and draws on Linux too (the third). The second — "the difference from D2D is within the set threshold" — has a numerical threshold only for paths (8.2: 1.5%), and for symbols, text and line styles it was written that the figures cannot pick out shape, so a person looks (8.3 to 8.5). What the user is to look at:
 
-1. 전방위 등화의 원(8.2) — 원으로 두기로 이미 정했다. 전체 그림에서 다시 본다.
-2. 글자의 진하기(8.4) — 회색조 + 최대 대비로 충분한가, LCD 부화소를 켤 것인가.
-3. 선 스타일의 굵기(8.5) — 1픽셀 그대로인가, 카탈로그의 펜 굵기를 따를 것인가.
+1. The circles of all-round lights (8.2) — it was already decided to keep them as circles. They are looked at again in the full picture.
+2. The darkness of text (8.4) — is greyscale + maximum contrast enough, or should LCD subpixel be turned on.
+3. The width of line styles (8.5) — stay at 1 pixel, or follow the catalogue's pen width.
 
-그리고 9번 결정(Windows의 Skia 빌드) — 8.8절에서 길을 확인했다.
+And decision 9 (the Skia build on Windows) — the way was confirmed in section 8.8.
 
-**(2026-11-24) 세 가지 판단은 미뤘다**(사용자: "일단 넘어가보자"). 지금 값으로 R7을 진행하고, 뷰어가 Skia로 그리게 되면 화면에서 본다.
+**(2026-11-24) The three judgements were put off** (the user: "let's move on for now"). R7 proceeds with the current values, and they are looked at on screen once the viewer draws with Skia.
 
-### 8.8 Windows의 Skia를 clang-cl로 빌드 (2026-11-24, 실험)
+### 8.8 Building Skia on Windows with clang-cl (2026-11-24, experiment)
 
-**결과: 다섯 줄로 된다. clang-cl로 빌드한 Skia는 Windows에서 D2D보다 빠르다.**
+**Result: it takes five lines. Skia built with clang-cl is faster than D2D on Windows.**
 
-- Skia의 GN 빌드는 `clang_win="<LLVM 폴더>"` 인자 하나로 Windows에서 clang-cl과 lld-link를 쓴다(`gn/BUILDCONFIG.gn`, `gn/toolchain/BUILD.gn`). vcpkg의 Skia 포트는 이 인자를 주지 않는다.
-- 실험: vcpkg의 `ports/skia`를 저장소 밖에 복사하고 `portfile.cmake`의 `win_sdk` 줄 뒤에 다음을 더해 오버레이 포트로 썼다(`-DVCPKG_OVERLAY_PORTS=`). 다른 것은 바꾸지 않았다.
+- Skia's GN build uses clang-cl and lld-link on Windows with the single argument `clang_win="<LLVM folder>"` (`gn/BUILDCONFIG.gn`, `gn/toolchain/BUILD.gn`). vcpkg's Skia port does not pass this argument.
+- Experiment: vcpkg's `ports/skia` was copied outside the repository, the following was added after the `win_sdk` line of `portfile.cmake`, and it was used as an overlay port (`-DVCPKG_OVERLAY_PORTS=`). Nothing else was changed.
 
   ```cmake
   vcpkg_find_acquire_program(CLANG)
@@ -381,24 +381,24 @@ Skia가 KOR TDS 808개 셀을 화면 없이 그리고(결정 3의 조건 첫째)
   string(APPEND OPTIONS " clang_win=\"${CLANG_WIN}\"")
   ```
 
-  `vcpkg_find_acquire_program(CLANG)`은 vcpkg가 LLVM(이 PC에서는 21.1.8)을 제 도구 폴더로 가져오게 한다 — 사용자가 LLVM이나 Visual Studio의 Clang 구성 요소를 설치할 필요가 없다. Windows SDK와 MSVC의 헤더·라이브러리는 그대로 쓴다.
-- 빌드는 처음에 성공했다. 패키지(MSVC, `/WX`)와 소비자 예제는 고치지 않고 이 `skia.dll`에 링크됐다. 매니페스트 전체 5.8분(MSVC의 Skia로 7.2분이었다), `skia.dll` 7.2 MB(MSVC 5.6 MB).
+  `vcpkg_find_acquire_program(CLANG)` makes vcpkg fetch LLVM (21.1.8 on this PC) into its own tools folder — the user does not need to install LLVM or the Clang component of Visual Studio. The Windows SDK and the headers and libraries of MSVC are used as they are.
+- The build succeeded the first time. The package (MSVC, `/WX`) and the consumer example linked against this `skia.dll` without being changed. The whole manifest took 5.8 minutes (it was 7.2 minutes with the MSVC Skia), `skia.dll` is 7.2 MB (MSVC 5.6 MB).
 
-| 백엔드 (808개 셀, 8.6절과 같은 방법) | 첫 프레임의 합 | 다음 프레임의 합 | 중앙값 | 90% | 최대 |
+| Backend (808 cells, same method as section 8.6) | Sum of first frames | Sum of following frames | Median | 90% | Maximum |
 |---|---|---|---|---|---|
-| Skia, CPU, Windows, **clang-cl 빌드** | 24.0 s | 22.5 s | 23 ms | 50 ms | 340 ms |
-| Skia, CPU, Windows, MSVC 빌드 | 136.8 s | 134.0 s | 152 ms | 281 ms | 1673 ms |
-| Skia, CPU, Linux 컨테이너, GCC 빌드 | 25.2 s | 24.1 s | 25 ms | 54 ms | 350 ms |
-| Direct2D, 소프트웨어 렌더 | 41.9 s | 32.2 s | 35 ms | 65 ms | 412 ms |
-| Direct2D, 디스플레이 어댑터(뷰어의 기본) | 213.9 s | 49.8 s | 44 ms | 87 ms | 661 ms |
+| Skia, CPU, Windows, **clang-cl build** | 24.0 s | 22.5 s | 23 ms | 50 ms | 340 ms |
+| Skia, CPU, Windows, MSVC build | 136.8 s | 134.0 s | 152 ms | 281 ms | 1673 ms |
+| Skia, CPU, Linux container, GCC build | 25.2 s | 24.1 s | 25 ms | 54 ms | 350 ms |
+| Direct2D, software rendering | 41.9 s | 32.2 s | 35 ms | 65 ms | 412 ms |
+| Direct2D, display adapter (the viewer's default) | 213.9 s | 49.8 s | 44 ms | 87 ms | 661 ms |
 
-- MSVC 빌드의 0.17배, D2D 소프트웨어의 0.70배, 뷰어 기본(어댑터)의 0.45배 시간이다.
-- **그림**: MSVC 빌드의 그림 808장과 대조해 16/255 넘게 다른 픽셀이 한 장에도 없다. 바이트 단위로 같은 것은 4장이다(Windows 대 Linux에서 본 것과 같은, 채널당 작은 차이). Skia가 못 그린 것 0개.
+- 0.17 times the time of the MSVC build, 0.70 times that of D2D software, 0.45 times that of the viewer default (adapter).
+- **Pictures**: compared against the 808 pictures of the MSVC build, not one picture has a pixel that differs by more than 16/255. 4 pictures are byte-identical (the same small per-channel differences as seen in Windows vs Linux). Not drawn by Skia: 0.
 
-**결정(2026-11-24, 사용자)**: 1 — 저장소에 둔다. 2(microsoft/vcpkg에 제안)는 하지 않았고, 하려면 사용자의 확인이 필요하다. 아래는 그때의 선택지다.
+**Decision (2026-11-24, the user)**: 1 — keep it in the repository. 2 (proposing it to microsoft/vcpkg) was not done, and doing it needs the user's confirmation. Below are the options as they were at that time.
 
-1. 이 저장소에 Skia 오버레이 포트(`ports/skia`)를 둔다 — 뷰어와 이 저장소의 빌드는 바로 빨라진다. vcpkg의 포트가 바뀔 때마다 따라가야 한다(패치 14개와 보조 파일을 복사해 들고 있게 된다).
-2. microsoft/vcpkg의 Skia 포트에 이 선택지를 제안한다(기능이나 트리플렛 변수) — 받아들여지면 `opens100` 포트의 소비자도 빠른 Skia를 받는다. 외부에 내는 일이라 사용자의 확인이 필요하고 시간이 걸린다.
-3. 둘 다: 1을 먼저 하고, 2가 받아들여지면 1을 지운다.
+1. Keep a Skia overlay port (`ports/skia`) in this repository — the viewer and this repository's builds get faster straight away. It has to be kept up every time vcpkg's port changes (14 patches and auxiliary files end up being copied and carried).
+2. Propose this option to the Skia port of microsoft/vcpkg (a feature or a triplet variable) — if it is accepted, consumers of the `opens100` port get the fast Skia too. It is something sent outside, so it needs the user's confirmation and takes time.
+3. Both: do 1 first, and delete 1 if 2 is accepted.
 
-vcpkg 레지스트리의 `opens100` 포트는 소비자가 받는 Skia를 고를 수 없으므로, 2가 되기 전에는 포트의 사용 안내에 "Windows에서 CPU 래스터는 vcpkg의 기본 Skia로는 느리다"를 적어야 한다. 미확인: 디버그 구성의 실행, x86·arm64, 정적 링크(`x64-windows-static`), CI의 러너에서 `vcpkg_find_acquire_program(CLANG)`이 도는지.
+The `opens100` port in the vcpkg registry cannot choose the Skia that its consumers get, so until 2 happens the port's usage notice must say "on Windows, CPU raster is slow with vcpkg's default Skia". Unverified: running the debug configuration, x86 and arm64, static linking (`x64-windows-static`), whether `vcpkg_find_acquire_program(CLANG)` works on the CI runners.

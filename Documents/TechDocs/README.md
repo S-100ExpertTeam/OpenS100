@@ -1,27 +1,27 @@
 # TechDocs
 
-OpenS100 개발자용 기술 문서. 새 세션은 **DIRECTIVES → 로드맵 → Phase 0 작업 로그** 순으로 읽는다.
+Technical documents for OpenS100 developers. A new session reads them in the order **DIRECTIVES → roadmap → Phase 0 work log**.
 
-| 문서 | 내용 |
+| Document | Content |
 |---|---|
-| [DIRECTIVES.md](DIRECTIVES.md) | 소유자가 직접 밝힌 방향·작업 방식·참조 자원. 다른 문서보다 우선 |
-| [2026-11-08-roadmap-library-first.md](2026-11-08-roadmap-library-first.md) | OpenS100을 S-100 핵심 C++ 라이브러리로 만들고 vcpkg에 등록하는 로드맵. 목표 아키텍처, 단계, KHOA 뷰어·opens100-web과의 관계 |
-| [2026-11-08-backport-plan-from-opens100-web.md](2026-11-08-backport-plan-from-opens100-web.md) | opens100-web에서 앞선 기능·기술을 OpenS100으로 역이식하는 항목과 우선순위 |
-| [2026-11-08-upstream-plan-from-khoa-viewer.md](2026-11-08-upstream-plan-from-khoa-viewer.md) | KHOA S-100 Viewer에만 있는 코어 기능을 OpenS100으로 올려보내는 계획 |
-| [2026-11-08-code-assessment.md](2026-11-08-code-assessment.md) | OpenS100 코드베이스 평가 |
-| [2026-11-08-phase0-worklog.md](2026-11-08-phase0-worklog.md) | 선행 정리 작업 목록. 체크박스와 커밋 해시 |
-| [2026-11-08-phase1-core-decoupling.md](2026-11-08-phase1-core-decoupling.md) | Phase 1: 코어에서 MFC·Direct2D 분리. 결합 인벤토리와 5단계 계획, 진행 기록 |
-| [2026-11-09-render-verification.md](2026-11-09-render-verification.md) | 렌더 검증 기록: 오프스크린 렌더 테스트, 결과 이미지, 성능 기준선 |
-| [2026-11-09-cmake-vcpkg-skeleton.md](2026-11-09-cmake-vcpkg-skeleton.md) | CMake 빌드·설치·오버레이 포트·외부 소비자 예제. Phase 4·5의 선행 뼈대와 다음 할 일 |
-| [2026-11-10-system-database.md](2026-11-10-system-database.md) | System Database: 데이터셋·FC·PC·지원 파일을 관리하는 로컬 DB와 S-98 E-1 기반 데이터셋 선택. 예전 Dataset Manager의 문제, 스키마, 작업 항목(SDB-1~7 완료: 재시작 후에도 선택대로 로딩·언로딩), 남은 항목 |
+| [DIRECTIVES.md](DIRECTIVES.md) | The direction, way of working and reference resources stated by the owner directly. Takes precedence over the other documents |
+| [2026-11-08-roadmap-library-first.md](2026-11-08-roadmap-library-first.md) | Roadmap for making OpenS100 the core S-100 C++ library and registering it in vcpkg. Target architecture, phases, relationship with the KHOA viewer and opens100-web |
+| [2026-11-08-backport-plan-from-opens100-web.md](2026-11-08-backport-plan-from-opens100-web.md) | Items and priorities for backporting to OpenS100 the features and techniques in which opens100-web is ahead |
+| [2026-11-08-upstream-plan-from-khoa-viewer.md](2026-11-08-upstream-plan-from-khoa-viewer.md) | Plan for sending up to OpenS100 the core features that exist only in the KHOA S-100 Viewer |
+| [2026-11-08-code-assessment.md](2026-11-08-code-assessment.md) | Assessment of the OpenS100 codebase |
+| [2026-11-08-phase0-worklog.md](2026-11-08-phase0-worklog.md) | List of preliminary clean-up work. Checkboxes and commit hashes |
+| [2026-11-08-phase1-core-decoupling.md](2026-11-08-phase1-core-decoupling.md) | Phase 1: separating MFC and Direct2D from the core. Coupling inventory, a 5-phase plan, progress record |
+| [2026-11-09-render-verification.md](2026-11-09-render-verification.md) | Render verification record: off-screen render tests, result images, performance baseline |
+| [2026-11-09-cmake-vcpkg-skeleton.md](2026-11-09-cmake-vcpkg-skeleton.md) | CMake build, install, overlay port, external consumer example. The preliminary skeleton for Phases 4 and 5 and what to do next |
+| [2026-11-10-system-database.md](2026-11-10-system-database.md) | System Database: a local DB that manages datasets, FC, PC and support files, and dataset selection based on S-98 E-1. The problems of the old Dataset Manager, schema, work items (SDB-1~7 done: loading and unloading as selected even after a restart), remaining items |
 
-| [2026-11-11-coverage-backport-plan.md](2026-11-11-coverage-backport-plan.md) | 커버리지 역이식: PC zip 설치, S-102 표시(PC의 Lua와 커버리지 래스터), 강화 안전등심선(ESC), 수위 보정(WLA). 웹 구현 요약, 모듈 설계, 작업 항목 CV-0~8 |
-| [2026-11-17-render-separation-design.md](2026-11-17-render-separation-design.md) | 그리기를 인스트럭션 모델 밖으로 빼는 설계: 인스트럭션은 데이터만, `IRenderer` 뒤의 D2D·Skia, 단계 R1~R6. 초안(결정 대기) |
-| [2026-11-19-r6-skia-backend-design.md](2026-11-19-r6-skia-backend-design.md) | R6 Skia 백엔드 설계: `IRenderer` 연산별 난이도, D2D 백엔드가 기대는 자원, vcpkg Skia 포트, 중립 심벌 모델, 서체, 비교 방법, 단계 R6-0~R6f. R6-0·R6a~R6e 완료(Skia가 여섯 종류를 모두 그린다, Linux 포함). R6f 측정 완료: GCC로 빌드한 Skia는 CPU만으로 D2D보다 빠르고, MSVC로 빌드한 Skia는 5.6배 느리다. clang-cl로 빌드하면 Windows에서도 D2D보다 빠르다(8.8) — 그렇게 빌드하는 Skia 오버레이 포트를 `ports/skia`에 두었다. 그림에 대한 사용자 확인 대기 |
-| [2026-11-24-r7-viewer-on-skia-design.md](2026-11-24-r7-viewer-on-skia-design.md) | R7: 뷰어를 Skia로, Direct2D 제거 — 조사(뷰어의 프레임, `IRenderer`를 거치지 않는 그리기), 단계, 결정 | 뷰어는 Skia로만 그린다. Direct2D·`S100Engine`·GDI+ 제거 완료. 배경 지도도 Skia. 남은 것: 한 프레임 구조, Win32·ARM64 구성과 CI 확인 |
-| [2026-11-24-r8-view-on-every-platform.md](2026-11-24-r8-view-on-every-platform.md) | R8: 뷰(레이어 관리자, 격자, 교환 카탈로그, System Database 차트)를 모든 플랫폼에서 — 그리기 함수가 `HDC` 대신 `ViewFrame`을 받는다, CMake 타깃 `view`·`view-skia`, 예제 `opens100_view`. Linux에서 여러 레이어의 뷰를 PNG로 그린다. 그림이 실행마다 흔들리던 것(4.1)은 프레임이 카탈로그의 것을 주소로 기억해서였다 — 고침(4.3) |
-| [2026-11-27-route-backport-plan.md](2026-11-27-route-backport-plan.md) | 항로 기능 역이식: opens100-web `core/src/route`(모델·편집·선회 호·XTD 회랑·검사·감시)를 새 모듈 `opens100::route`로, 경보 탐지·그리기(`RouteScene` → `IRenderer`)·S-421/RTZ 읽기·쓰기·편집 세션. 단계 RT-0~9. 계획만 작성 |
-| [2026-11-27-opens100-render.md](2026-11-27-opens100-render.md) | `opens100-render`: JSON 작업 파일 하나(카탈로그·데이터셋·중심·축척·팔레트·표시 설정·컨텍스트 파라미터)로 PNG를 그리는 콘솔 프로그램(`apps/render`, 포트 기능 `apps`). 쓰는 법은 `apps/render/README.md`. Windows·Linux 확인. 만들다 고친 것: S-101 규칙에 컨텍스트 파라미터의 값이 가지 않았다. 남은 것: 회전한 뷰 |
-| [2026-11-27-view-rotation.md](2026-11-27-view-rotation.md) | 뷰 회전: 회전을 `Scaler`의 좌표 변환 한곳에서 한다(전에는 그리는 쪽이 일곱 군데에서 손으로 돌렸고 축소한 화면의 면은 돌지 않았다). 뷰어 툴바에 왼쪽·오른쪽·북쪽 위 버튼, `opens100-render`에 `view.rotation`. 격자 데이터의 회전은 따로 커밋 |
+| [2026-11-11-coverage-backport-plan.md](2026-11-11-coverage-backport-plan.md) | Coverage backport: PC zip install, S-102 display (the PC's Lua and coverage rasters), enhanced safety contour (ESC), water level adjustment (WLA). Summary of the web implementation, module design, work items CV-0~8 |
+| [2026-11-17-render-separation-design.md](2026-11-17-render-separation-design.md) | Design for taking drawing out of the instruction model: instructions are data only, D2D and Skia behind `IRenderer`, phases R1~R6. Draft (awaiting decisions) |
+| [2026-11-19-r6-skia-backend-design.md](2026-11-19-r6-skia-backend-design.md) | R6 Skia backend design: difficulty per `IRenderer` operation, the resources the D2D backend relies on, the vcpkg Skia port, neutral symbol model, fonts, comparison method, phases R6-0~R6f. R6-0 and R6a~R6e done (Skia draws all six kinds, Linux included). R6f measurement done: Skia built with GCC is faster than D2D on CPU alone, and Skia built with MSVC is 5.6 times slower. Built with clang-cl it is faster than D2D on Windows too (8.8) — a Skia overlay port that builds it that way was placed in `ports/skia`. Awaiting the user's confirmation of the pictures |
+| [2026-11-24-r7-viewer-on-skia-design.md](2026-11-24-r7-viewer-on-skia-design.md) | R7: the viewer on Skia, Direct2D removed — investigation (the viewer's frame, drawing that does not go through `IRenderer`), phases, decisions | The viewer draws with Skia only. Removal of Direct2D, `S100Engine` and GDI+ is done. The background map is Skia too. Remaining: the one-frame structure, checking the Win32 and ARM64 configurations and CI |
+| [2026-11-24-r8-view-on-every-platform.md](2026-11-24-r8-view-on-every-platform.md) | R8: the view (layer manager, grids, exchange catalogue, System Database charts) on every platform — the drawing functions take a `ViewFrame` instead of an `HDC`, CMake targets `view` and `view-skia`, example `opens100_view`. On Linux a view of several layers is drawn to a PNG. The picture wavering from run to run (4.1) was because the frame remembered things of the catalogue by address — fixed (4.3) |
+| [2026-11-27-route-backport-plan.md](2026-11-27-route-backport-plan.md) | Route feature backport: opens100-web `core/src/route` (model, editing, turn arcs, XTD corridor, checks, monitoring) into a new module `opens100::route`, plus alert detection, drawing (`RouteScene` → `IRenderer`), S-421/RTZ reading and writing, and the editing session. Phases RT-0~9. Only the plan is written |
+| [2026-11-27-opens100-render.md](2026-11-27-opens100-render.md) | `opens100-render`: a console program (`apps/render`, port feature `apps`) that draws a PNG from a single JSON job file (catalogue, dataset, centre, scale, palette, display settings, context parameters). How to use it is in `apps/render/README.md`. Checked on Windows and Linux. Fixed while making it: the values of the context parameters did not reach the S-101 rules. Remaining: rotated views |
+| [2026-11-27-view-rotation.md](2026-11-27-view-rotation.md) | View rotation: rotation is done in one place, the coordinate transform of `Scaler` (before, the drawing side turned things by hand in seven places and the areas of a zoomed-out screen did not turn). Left, right and north-up buttons on the viewer toolbar, `view.rotation` in `opens100-render`. The rotation of gridded data is committed separately |
 
-기존 문서: 상위 `../Functions/`(기능 설명), `../../BUILD.md`, `../../CONVENTIONS.md`, `../../DOXYGEN.md`.
+Existing documents: the parent `../Functions/` (feature descriptions), `../../BUILD.md`, `../../CONVENTIONS.md`, `../../DOXYGEN.md`.

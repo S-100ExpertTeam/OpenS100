@@ -3,60 +3,6 @@ opens100 provides CMake targets:
     find_package(opens100 CONFIG REQUIRED)
     target_link_libraries(main PRIVATE opens100::latlon)
 
-The base package is the geodesy module; headers keep the module directory names:
-
-    #include <LatLonUtility/Geodesy.h>
-
-The feature catalogue (feature "feature-catalogue") is opens100::featurecatalog, the geometry
-primitives (feature "geometry") opens100::geometry:
-
-    #include <FeatureCatalog/FeatureCatalogue.h>
-    #include <GeoMetryLibrary/MBR.h>
-
-The portrayal catalogue (feature "portrayal-catalogue") is opens100::portrayalcatalogue:
-
-    #include <PortrayalCatalogue/PortrayalCatalogue.h>
-
-The System Database (feature "system-database") is opens100::sdb:
-
-    #include <SystemDatabase/SystemDatabase.h>
-
-The dataset model and readers (feature "dataset") are opens100::dataset:
-
-    #include <GISLibrary/S101Cell.h>
-
-The Lua session of S-101 portrayal (feature "lua-scripting") is opens100::luascripting:
-
-    #include <LuaScriptingReference/lua_session.h>
-
-Running the portrayal rules over a dataset (feature "portrayal") is opens100::portrayal. It
-leaves drawing instructions; a renderer of your own visits them:
-
-    #include <GISLibrary/S100Layer.h>
-    #include <GISLibrary/SENC_InstructionVisitor.h>
-
-Drawing the instructions with Skia (feature "render-skia")
-is opens100::render-skia. The canvas is yours, and so are the font files; a surface in memory
-with PNG output is included:
-
-    #include <RenderSkia/SkiaRenderer.h>
-    #include <RenderSkia/SkiaFonts.h>
-    #include <RenderSkia/SkiaImage.h>
-
-A view of several layers (feature "view") is opens100::view: datasets opened as layers, their
-drawing order, grids, exchange catalogues and the System Database chart. It draws on a
-ViewFrame. The frame on Skia (feature "view-skia") is opens100::view-skia; with no window a
-view is drawn and written as a PNG file:
-
-    #include <GISLibrary/GISLibrary.h>
-    #include <GISLibrary/SkiaViewFrame.h>
-
-The feature "apps" installs the program opens100-render (tools/opens100): it draws datasets
-as a PNG file from a JSON job file that names the catalogues, the datasets, the centre and
-scale of the view and the display settings. `opens100-render --help` lists the job file,
-`--example` prints one.
-
-The same instructions as JSON text, identical on every platform (to compare two builds or
-to feed another renderer):
-
-    #include <GISLibrary/DisplayListJson.h>
+Each feature adds a target of its own, such as opens100::dataset, opens100::portrayal,
+opens100::view and opens100::render-skia. The README of the project lists them all:
+https://github.com/S-100ExpertTeam/OpenS100#readme

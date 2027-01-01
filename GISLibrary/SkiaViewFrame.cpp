@@ -45,8 +45,12 @@
 
 namespace
 {
-	// Skia's native 32-bit pixels are what FramePixels says: blue first, premultiplied.
-	static_assert(kN32_SkColorType == kBGRA_8888_SkColorType, "the pixels of a frame are handed out as BGRA");
+	// The pixels of a frame are what FramePixels says on every platform: blue first, premultiplied.
+	// Skia's native order is not asked for, as it is red first on macOS and Android.
+	SkImageInfo FrameInfo(int width, int height)
+	{
+		return SkImageInfo::Make(width, height, kBGRA_8888_SkColorType, kPremul_SkAlphaType);
+	}
 
 	// What a catalogue's instructions are drawn with, read once.
 	struct CatalogueResources
@@ -306,7 +310,7 @@ namespace GISLibrary
 
 			// Texts at full contrast, as SkiaImage sets them.
 			const SkSurfaceProps props(0, kUnknown_SkPixelGeometry, SkSurfaceProps::kMaxContrastInclusive, 2.2f);
-			surface = SkSurfaces::WrapPixels(SkImageInfo::MakeN32Premul(newWidth, newHeight, nullptr), bits,
+			surface = SkSurfaces::WrapPixels(FrameInfo(newWidth, newHeight), bits,
 				static_cast<size_t>(newWidth) * 4, &props);
 			if (!surface)
 			{
@@ -324,7 +328,7 @@ namespace GISLibrary
 				Band band;
 				band.top = static_cast<int>(static_cast<std::int64_t>(newHeight) * i / count);
 				const int bottom = static_cast<int>(static_cast<std::int64_t>(newHeight) * (i + 1) / count);
-				band.surface = SkSurfaces::WrapPixels(SkImageInfo::MakeN32Premul(newWidth, bottom - band.top, nullptr),
+				band.surface = SkSurfaces::WrapPixels(FrameInfo(newWidth, bottom - band.top),
 					static_cast<std::uint8_t*>(bits) + static_cast<size_t>(band.top) * newWidth * 4,
 					static_cast<size_t>(newWidth) * 4, &props);
 				if (!band.surface)
@@ -616,7 +620,7 @@ namespace GISLibrary
 		// A frame that drew nothing left the pixels as they were: the picture is the background.
 		if (state->drawn)
 		{
-			const SkPixmap pixels(SkImageInfo::MakeN32Premul(state->width, state->height, nullptr), state->bits,
+			const SkPixmap pixels(FrameInfo(state->width, state->height), state->bits,
 				static_cast<size_t>(state->width) * 4);
 			const sk_sp<SkImage> layer = SkImages::RasterFromPixmapCopy(pixels);
 			if (!layer)
