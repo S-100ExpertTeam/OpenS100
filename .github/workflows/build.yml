@@ -10,7 +10,7 @@ on:
         description: Which jobs to run
         type: choice
         default: all
-        options: [all, windows, port, triplets]
+        options: [all, windows, port, triplets, features]
       overlay:
         description: "The port the port job builds: the checkout (ports) or a release tag (registry/ports)"
         type: choice
@@ -235,4 +235,83 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: triplet-logs-${{ matrix.triplet }}${{ matrix.skia && '-skia' || '' }}
+          path: ${{ runner.temp }}/logs
+
+  # What the CI of the vcpkg registry does with a pull request that changes a port: on each of
+  # its triplets, the port with no feature, with each feature by itself and with all of them.
+  # vcpkg is at the head of its master branch here, as that is what such a request is merged with.
+  features:
+    if: inputs.jobs == 'features'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, triplet: x86-windows }
+          - { os: windows-2025, triplet: x64-windows }
+          - { os: windows-2025, triplet: x64-windows-release }
+          - { os: windows-2025, triplet: x64-windows-static }
+          - { os: windows-2025, triplet: x64-windows-static-md }
+          - { os: windows-2025, triplet: arm64-windows }
+          - { os: windows-2025, triplet: arm64-windows-static-md }
+          - { os: macos-latest, triplet: arm64-osx }
+          - { os: ubuntu-latest, triplet: x64-linux }
+          - { os: ubuntu-24.04-arm, triplet: arm64-linux }
+          - { os: ubuntu-latest, triplet: x64-android }
+          - { os: ubuntu-latest, triplet: arm64-android }
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/../vcpkg
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-features-${{ matrix.triplet }}-${{ github.run_id }}
+          restore-keys: vcpkg-features-${{ matrix.triplet }}-
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build pkg-config
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja pkg-config
+
+      - name: Name the Android NDK
+        if: contains(matrix.triplet, 'android')
+        run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - name: Get vcpkg at the head of master
+        run: |
+          mkdir -p "$VCPKG_ROOT" vcpkg-cache
+          git -C "$VCPKG_ROOT" init -q
+          git -C "$VCPKG_ROOT" remote add origin https://github.com/microsoft/vcpkg.git
+          git -C "$VCPKG_ROOT" fetch --depth 1 origin master
+          git -C "$VCPKG_ROOT" checkout FETCH_HEAD
+          if [ "$RUNNER_OS" = Windows ]; then "$VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics; else "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics; fi
+          if [ "${{ matrix.triplet }}" = x64-windows-release ]; then echo "TRIPLET_ARG=--host-triplet=${{ matrix.triplet }}" >> "$GITHUB_ENV"; else echo "TRIPLET_ARG=--triplet=${{ matrix.triplet }}" >> "$GITHUB_ENV"; fi
+
+      - name: Install dependencies (cached)
+        working-directory: ${{ github.workspace }}/../vcpkg
+        run: ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt nlohmann-json "skia[core,freetype,png]" --triplet "${{ matrix.triplet }}" $TRIPLET_ARG
+
+      # The cache is only read here, so that opens100 itself is never taken from it.
+      - name: Test the features of the port
+        env:
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,read"
+        working-directory: ${{ github.workspace }}/../vcpkg
+        run: ./vcpkg x-test-features opens100 $TRIPLET_ARG --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}/opens100" --ci-feature-baseline=scripts/ci.feature.baseline.txt --failure-logs="$RUNNER_TEMP/logs"
+
+      - name: Upload vcpkg build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feature-logs-${{ matrix.triplet }}
           path: ${{ runner.temp }}/logs
