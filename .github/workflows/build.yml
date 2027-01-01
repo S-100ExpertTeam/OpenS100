@@ -155,8 +155,8 @@ jobs:
         include:
           - { os: ubuntu-24.04-arm, triplet: arm64-linux }
           - { os: ubuntu-latest, triplet: arm64-android }
-          # LuaJIT for a 32-bit target is built by a 32-bit program, which this machine does not run.
-          - { os: ubuntu-latest, triplet: arm-neon-android, without: lua }
+          # arm-neon-android is not here: the port does not support 32-bit Android, as LuaJIT
+          # for a 32-bit target is built by a 32-bit program, which a 64-bit Linux host lacks.
           - { os: ubuntu-latest, triplet: x64-android }
           - { os: windows-2025, triplet: x86-windows }
           - { os: windows-2025, triplet: x64-windows-release }
@@ -202,8 +202,7 @@ jobs:
       - name: Install dependencies (cached)
         working-directory: ${{ github.workspace }}/../vcpkg
         run: |
-          if [ "${{ matrix.without }}" = lua ]; then luajit=""; else luajit=luajit; fi
-          ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry $luajit libxml2 libxslt --triplet "${{ matrix.triplet }}"
+          ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt --triplet "${{ matrix.triplet }}"
 
       # As in the port job: opens100 itself is never taken from the binary cache.
       - name: Build the port
@@ -211,7 +210,6 @@ jobs:
           VCPKG_BINARY_SOURCES: "clear"
         working-directory: ${{ github.workspace }}/../vcpkg
         run: |
-          if [ "${{ matrix.without }}" = lua ]; then FEATURES="${FEATURES/,lua-scripting/}"; FEATURES="${FEATURES/,portrayal,view/}"; fi
           ./vcpkg install "$FEATURES" --triplet "${{ matrix.triplet }}" --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
 
       - name: Collect vcpkg build logs
