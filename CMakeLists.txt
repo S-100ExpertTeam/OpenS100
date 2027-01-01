@@ -12,7 +12,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(opens100
-    VERSION 0.2.2
+    VERSION 0.2.3
     DESCRIPTION "Core C++ library for IHO S-100 hydrographic data"
     HOMEPAGE_URL "https://github.com/S-100ExpertTeam/OpenS100"
     # C is here for the packages of the C libraries (HDF5, libxml2, OpenSSL): the checks they
