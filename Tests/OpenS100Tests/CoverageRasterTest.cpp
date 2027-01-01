@@ -141,6 +141,29 @@ TEST(CoverageInstructions, FourShadesGiveFiveEntries)
 	EXPECT_EQ(lookupCoverageEntry(instructions[0].lookup, 1.5)->index, 1u);
 }
 
+TEST(CoverageRamp, ColoursValuesAlongTheStopsOrInBands)
+{
+	const ColorRamp ramp{ .stops = { Rgb{ 0, 0, 0 }, Rgb{ 200, 100, 0 } } };
+
+	const CellColor smooth = rampCellColor(ramp, 10.0, 20.0);
+	EXPECT_EQ(smooth(10.0), (Rgba{ 0, 0, 0, 255 }));
+	EXPECT_EQ(smooth(15.0), (Rgba{ 100, 50, 0, 255 }));
+	EXPECT_EQ(smooth(20.0), (Rgba{ 200, 100, 0, 255 }));
+	EXPECT_EQ(smooth(-5.0), (Rgba{ 0, 0, 0, 255 })) << "below the range: the colour of its lower end";
+	EXPECT_EQ(smooth(99.0), (Rgba{ 200, 100, 0, 255 }));
+
+	// Two bands: the lower half one colour, the upper the other.
+	ColorRamp banded = ramp;
+	banded.classes = 2;
+	const CellColor bands = rampCellColor(banded, 10.0, 20.0);
+	EXPECT_EQ(bands(10.0), bands(14.9));
+	EXPECT_EQ(bands(14.9), (Rgba{ 0, 0, 0, 255 }));
+	EXPECT_EQ(bands(15.1), (Rgba{ 200, 100, 0, 255 }));
+	EXPECT_EQ(bands(20.0), bands(15.1));
+
+	EXPECT_FALSE(rampCellColor(ColorRamp{}, 0.0, 1.0)(0.5)) << "no stops, no colour";
+}
+
 TEST(CoverageInstructions, ColoursValuesByTheirEntryAndLeavesTheRestEmpty)
 {
 	auto instructions = parseCoverageInstructions("CoverageColor:DEPIT,0;LookupEntry:a,,0,ltSemiInterval;"

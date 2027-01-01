@@ -270,6 +270,7 @@
     <ClCompile Include="S421Reader.cpp" />
     <ClCompile Include="S421Writer.cpp" />
     <ClCompile Include="Turn.cpp" />
+    <ClCompile Include="RouteSimulation.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ActionPoint.h" />
@@ -290,6 +291,7 @@
     <ClInclude Include="S421Reader.h" />
     <ClInclude Include="S421Writer.h" />
     <ClInclude Include="Turn.h" />
+    <ClInclude Include="RouteSimulation.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LatLonUtility\LatLonUtility.vcxproj">
