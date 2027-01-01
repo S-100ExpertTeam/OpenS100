@@ -296,18 +296,18 @@ jobs:
           git -C "$VCPKG_ROOT" fetch --depth 1 origin master
           git -C "$VCPKG_ROOT" checkout FETCH_HEAD
           if [ "$RUNNER_OS" = Windows ]; then "$VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics; else "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics; fi
-          if [ "${{ matrix.triplet }}" = x64-windows-release ]; then echo "TRIPLET_ARG=--host-triplet=${{ matrix.triplet }}" >> "$GITHUB_ENV"; else echo "TRIPLET_ARG=--triplet=${{ matrix.triplet }}" >> "$GITHUB_ENV"; fi
+          if [ "${{ matrix.triplet }}" = x64-windows-release ]; then echo "HOST_ARG=--host-triplet=${{ matrix.triplet }}" >> "$GITHUB_ENV"; fi
 
       - name: Install dependencies (cached)
         working-directory: ${{ github.workspace }}/../vcpkg
-        run: ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt nlohmann-json "skia[core,freetype,png]" --triplet "${{ matrix.triplet }}" $TRIPLET_ARG
+        run: ./vcpkg install geographiclib pugixml utfcpp hdf5 openssl sqlite3 zlib polyclipping boost-geometry luajit libxml2 libxslt nlohmann-json "skia[core,freetype,png]" --triplet "${{ matrix.triplet }}" $HOST_ARG
 
       # The cache is only read here, so that opens100 itself is never taken from it.
       - name: Test the features of the port
         env:
           VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,read"
         working-directory: ${{ github.workspace }}/../vcpkg
-        run: ./vcpkg x-test-features opens100 $TRIPLET_ARG --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}/opens100" --ci-feature-baseline=scripts/ci.feature.baseline.txt --failure-logs="$RUNNER_TEMP/logs"
+        run: ./vcpkg x-test-features opens100 --triplet "${{ matrix.triplet }}" $HOST_ARG --overlay-ports="$GITHUB_WORKSPACE/${{ inputs.overlay }}/opens100" --ci-feature-baseline=scripts/ci.feature.baseline.txt --failure-logs="$RUNNER_TEMP/logs"
 
       - name: Upload vcpkg build logs
         if: failure()
