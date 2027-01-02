@@ -110,8 +110,9 @@ OPENS100_C_API int opens100_view_add_layer(opens100_view* view, const char* data
 /* Called with how much is done of something long: the features the rules of an S-101 dataset have
  * drawn, while a layer is added or the layers are rebuilt (each dataset counts from the start), and
  * the bytes or files of an import into the database. Return 0 to end it: no layer is added, a
- * rebuild leaves the datasets it had not finished as they were, an import installs nothing, and the
- * function fails with OPENS100_ERROR_CANCELLED. It runs on the thread of that function, and must
+ * rebuild leaves the datasets it had not finished as they were, an exchange set installs nothing,
+ * the import of a folder keeps the files it had finished, and the function fails with
+ * OPENS100_ERROR_CANCELLED. It runs on the thread of that function, and must
  * not call the API. NULL ends the calls. */
 typedef int (*opens100_progress)(size_t done, size_t total, void* user);
 OPENS100_C_API int opens100_view_set_progress(opens100_view* view, opens100_progress callback, void* user);
@@ -161,9 +162,6 @@ OPENS100_C_API const uint8_t* opens100_view_pixels(const opens100_view* view, in
 /* Writes the last draw as a PNG file, over a white background. */
 OPENS100_C_API int opens100_view_write_png(const opens100_view* view, const char* png_file);
 
-/* Copies the last draw into pixels of the caller: height rows of row_bytes bytes, at least four
- * bytes a pixel of the draw's width. The layout is that of opens100_view_pixels. Fails when the
- * buffer is smaller than the draw (see the width and height of opens100_view_pixels). */
 /* Draws straight into the pixels of the caller, without a copy: `height` rows of row_bytes, as large
  * as the view, laid out as those of opens100_view_pixels. They need not be cleared. The view has no
  * pixels of its own afterwards. */
@@ -174,6 +172,9 @@ OPENS100_C_API int opens100_view_draw_into(opens100_view* view, void* pixels, in
  * its pixels stay as they are. */
 OPENS100_C_API int opens100_view_export_png(opens100_view* view, const char* file, int width, int height, double pixels_per_cm);
 
+/* Copies the last draw into pixels of the caller: height rows of row_bytes bytes, at least four
+ * bytes a pixel of the draw's width. The layout is that of opens100_view_pixels. Fails when the
+ * buffer is smaller than the draw (see the width and height of opens100_view_pixels). */
 OPENS100_C_API int opens100_view_copy_pixels(const opens100_view* view, uint8_t* pixels, int width, int height, size_t row_bytes);
 
 /* ---- where the view looks ---- */

@@ -62,6 +62,22 @@ jobs:
         run: |
           & "${{ matrix.configuration }}_x64/OpenS100Tests.exe" --gtest_output=xml:test-results.xml
 
+      # The C API as another language loads it: the shared library, with the packages the
+      # solution has installed.
+      - name: Build and test the C API
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          cmake -S . -B build/c-api -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_MODE=OFF `
+            -DVCPKG_TARGET_TRIPLET=x64-windows "-DVCPKG_INSTALLED_DIR=$PWD/vcpkg_installed/x64-windows" `
+            -DOPENS100_BUILD_VIEW=ON -DOPENS100_BUILD_RENDER_SKIA=ON `
+            -DOPENS100_BUILD_C_API=ON -DOPENS100_BUILD_C_API_SHARED=ON -DOPENS100_BUILD_C_API_TESTS=ON
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build/c-api --config ${{ matrix.configuration }} --target c-shared -- -m -v:minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build/c-api -C ${{ matrix.configuration }} -j 4 --output-on-failure
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

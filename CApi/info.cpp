@@ -333,7 +333,7 @@ const char* opens100_view_update_files(const opens100_view* view, int layer)
 		{
 			Append(files, Quoted(Utf8(std::filesystem::path(found[i]))));
 		}
-		return Keep(view, "{\"update\":" + Quoted(now) + ",\"files\":" + files + "]}");
+		return Keep(view, "{\"update\":" + Quoted(std::to_string(number)) + ",\"files\":" + files + "]}");
 	});
 }
 

@@ -362,6 +362,25 @@ if(OPENS100_BUILD_C_API)
     endif()
 endif()
 
+# The tests of the C API (Tests/CApiTests): Python, which loads the shared library as another
+# language does. Run them with ctest.
+option(OPENS100_BUILD_C_API_TESTS "Add the tests of the C API (needs OPENS100_BUILD_C_API_SHARED and Python 3.10)" OFF)
+if(OPENS100_BUILD_C_API_TESTS)
+    if(NOT TARGET c-shared)
+        message(FATAL_ERROR "The tests of the C API need opens100::c-shared (OPENS100_BUILD_C_API and OPENS100_BUILD_C_API_SHARED)")
+    endif()
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+    enable_testing()
+    foreach(name IN ITEMS api view content settings over edit grids database)
+        add_test(NAME c_api_${name}
+            COMMAND "${Python3_EXECUTABLE}" -B -m unittest -v test_${name}
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Tests/CApiTests")
+        set_tests_properties(c_api_${name} PROPERTIES
+            ENVIRONMENT "OPENS100_LIBRARY=$<TARGET_FILE:c-shared>;PYTHONUTF8=1"
+            TIMEOUT 300)
+    endforeach()
+endif()
+
 option(OPENS100_BUILD_EXAMPLES "Build the examples that are part of this build (examples/view, examples/c)" OFF)
 if(OPENS100_BUILD_EXAMPLES AND TARGET c)
     # The C API called from C. The libraries behind it are C++, so the C++ linker links it.
