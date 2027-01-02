@@ -30,6 +30,7 @@
 #include "SENC_Instruction.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
+#include "../PortrayalCatalogue/S100_Font.h"
 
 namespace
 {
@@ -1030,4 +1031,13 @@ TEST(TextFontWeight, IsReadFromItsName)
 	EXPECT_FALSE(font.isBold());
 	font.weight = SENC_CommonFuc::GetFontWeight(L"Bold");
 	EXPECT_TRUE(font.isBold());
+
+	// A font given a weight and no slant stays upright.
+	S100_Font named;
+	named.SetWeight(std::string("Light"));
+	EXPECT_TRUE(named.isUpright());
+	named.SetSlant(std::string("Italics"));
+	EXPECT_FALSE(named.isUpright());
+	named.SetSlant(std::string("Upright"));
+	EXPECT_TRUE(named.isUpright());
 }

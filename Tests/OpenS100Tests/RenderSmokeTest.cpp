@@ -59,6 +59,7 @@
 #include "PCOutputSchemaManager.h"
 #include "S100Layer.h"
 #include "SENC_DisplayList.h"
+#include "SENC_TextInstruction.h"
 #include "SkiaViewFrame.h"
 #include "../RenderSkia/SkiaFonts.h"
 #include "../RenderSkia/SkiaRenderer.h"
@@ -252,6 +253,66 @@ namespace
 					<< std::count(json.begin(), json.end(), '\n') - 2
 					<< ", extent: " << opened->m_mbr.xmin << " " << opened->m_mbr.ymin << " " << opened->m_mbr.xmax << " " << opened->m_mbr.ymax << std::endl;
 				std::ofstream(OutputDirectory() / (cell.stem().string() + ".json"), std::ios::binary) << json;
+			}
+		}
+
+		// S100_RENDER_TEXT, S100_RENDER_ZOOM: the view closes in on the first text that reads as
+		// given, halving what it shows as many times as the number says (4 unless given), to
+		// look at one text of a chart that is crowded when seen whole.
+		{
+			char* value = nullptr;
+			std::size_t length = 0;
+			std::wstring wanted;
+			int halvings = 4;
+			if (_dupenv_s(&value, &length, "S100_RENDER_TEXT") == 0 && value)
+			{
+				const std::string given(value);   // plain letters and digits
+				wanted.assign(given.begin(), given.end());
+				free(value);
+			}
+			value = nullptr;
+			if (_dupenv_s(&value, &length, "S100_RENDER_ZOOM") == 0 && value)
+			{
+				halvings = std::atoi(value);
+				free(value);
+			}
+			SENC_TextInstruction* found = nullptr;
+			for (Layer* opened : gis.GetLayerManager()->layers)
+			{
+				auto* dataset = dynamic_cast<S100SpatialObject*>(opened->m_spatialObject);
+				if (wanted.empty() || found || !dataset || !dataset->pcManager || !dataset->pcManager->displayListSENC)
+				{
+					continue;
+				}
+				for (const auto& [key, instruction] : dataset->pcManager->displayListSENC->displayInstructions)
+				{
+					auto* text = dynamic_cast<SENC_TextInstruction*>(instruction);
+					if (text && text->textPoint && !text->textPoint->elements.empty()
+						&& text->textPoint->elements.front()->text.value == wanted)
+					{
+						found = text;
+						break;
+					}
+				}
+			}
+			for (int i = 0; found && i < halvings; i++)
+			{
+				std::vector<GISLibrary::PointF> points;
+				found->GetDrawPoints(gis.GetScaler(), points);
+				if (points.empty())
+				{
+					break;
+				}
+				// The text is brought to the middle, and the view closes in about it.
+				double mx = 0;
+				double my = 0;
+				gis.GetScaler()->DeviceToWorld(static_cast<long>(points.front().x), static_cast<long>(points.front().y), &mx, &my);
+				gis.MoveMap(kWidth / 2, kHeight / 2, mx, my);
+				gis.ZoomIn(50, kWidth / 2, kHeight / 2);
+			}
+			if (!wanted.empty())
+			{
+				std::cout << "[ text     ] " << (found ? "found" : "not found") << ", 1:" << gis.GetScaler()->GetCurrentScale() << std::endl;
 			}
 		}
 
