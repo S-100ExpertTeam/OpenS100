@@ -46,6 +46,7 @@
       "dependencies": [
         "boost-geometry",
         "hdf5",
+        "openssl",
         "polyclipping",
         "pugixml",
         {

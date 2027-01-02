@@ -84,6 +84,7 @@ if(OPENS100_BUILD_DATASET)
     find_package(pugixml CONFIG REQUIRED)
     find_package(polyclipping CONFIG REQUIRED)
     find_package(Boost REQUIRED)   # Boost.Geometry, header-only
+    find_package(OpenSSL REQUIRED) # Base64 of the certificates in an exchange catalogue
 endif()
 if(OPENS100_BUILD_LUASCRIPTING)
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -228,7 +229,8 @@ if(OPENS100_BUILD_DATASET)
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GISLibraryDatasetSources.cmake")
     opens100_add_module(dataset GISLibrary
         DEPENDS latlon geometry featurecatalog portrayalcatalogue
-                pugixml::pugixml polyclipping::polyclipping Boost::headers ${OPENS100_HDF5_TARGET}
+                pugixml::pugixml polyclipping::polyclipping Boost::headers OpenSSL::Crypto
+                ${OPENS100_HDF5_TARGET}
         EXCLUDE ${OPENS100_GISLIBRARY_NON_DATASET_SOURCES})
     target_compile_definitions(dataset
         # spatial_association (a plain struct of the Lua scripting module) is named by the feature
