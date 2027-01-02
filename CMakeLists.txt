@@ -327,6 +327,38 @@ if(OPENS100_BUILD_C_API)
     # What C, and every language that calls C, sees of the library: one header, no C++ type.
     opens100_add_module(c CApi DEPENDS view-skia)
     target_compile_definitions(c PRIVATE OPENS100_VERSION="${PROJECT_VERSION}")
+
+    # The same API as one shared library (opens100.dll, libopens100.so) with the modules inside
+    # it: what a language without a C++ linker loads (C#, Swift, Kotlin, Python). Where position
+    # independent code is not the default, the modules need CMAKE_POSITION_INDEPENDENT_CODE=ON.
+    option(OPENS100_BUILD_C_API_SHARED "Build opens100::c-shared (the C API as a shared library)" OFF)
+    if(OPENS100_BUILD_C_API_SHARED)
+        add_library(c-shared SHARED CApi/opens100.cpp)
+        add_library(opens100::c-shared ALIAS c-shared)
+        set_target_properties(c-shared PROPERTIES
+            OUTPUT_NAME "opens100"
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON
+            VERSION ${PROJECT_VERSION}
+            SOVERSION 0)
+        target_include_directories(c-shared PUBLIC
+            "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
+            "$<INSTALL_INTERFACE:${OPENS100_INSTALL_INCLUDEDIR}>")
+        target_compile_definitions(c-shared
+            PUBLIC OPENS100_C_SHARED
+            PRIVATE OPENS100_C_BUILDING OPENS100_VERSION="${PROJECT_VERSION}")
+        target_link_libraries(c-shared PRIVATE view-skia)
+        if(MSVC)
+            target_compile_options(c-shared PRIVATE /utf-8 /W4 /permissive-)
+            target_compile_definitions(c-shared PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
+        else()
+            target_compile_options(c-shared PRIVATE -Wall -Wextra)
+        endif()
+        install(TARGETS c-shared EXPORT opens100Targets
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
 endif()
 
 option(OPENS100_BUILD_EXAMPLES "Build the examples that are part of this build (examples/view, examples/c)" OFF)

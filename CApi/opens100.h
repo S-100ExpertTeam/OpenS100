@@ -115,6 +115,95 @@ OPENS100_C_API const uint8_t* opens100_view_pixels(const opens100_view* view, in
 /* Writes the last draw as a PNG file, over a white background. */
 OPENS100_C_API int opens100_view_write_png(const opens100_view* view, const char* png_file);
 
+/* Copies the last draw into pixels of the caller: height rows of row_bytes bytes, at least four
+ * bytes a pixel of the draw's width. The layout is that of opens100_view_pixels. Fails when the
+ * buffer is smaller than the draw (see the width and height of opens100_view_pixels). */
+OPENS100_C_API int opens100_view_copy_pixels(const opens100_view* view, uint8_t* pixels, int width, int height, size_t row_bytes);
+
+/* ---- where the view looks ---- */
+
+/* Degrees the chart is turned clockwise about the middle of the view; 0 is north up. */
+OPENS100_C_API int opens100_view_rotation(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_rotation(opens100_view* view, int degrees);
+
+/* The range of longitudes and latitudes that holds what the view shows. */
+OPENS100_C_API int opens100_view_extent(const opens100_view* view, double* west, double* south, double* east, double* north);
+
+/* Shows a range of longitudes and latitudes, whole. */
+OPENS100_C_API int opens100_view_fit_extent(opens100_view* view, double west, double south, double east, double north);
+
+/* ---- layers: index 0 is the first one added, drawn first ---- */
+
+/* Closes a layer. The layers after it move down one index. */
+OPENS100_C_API int opens100_view_remove_layer(opens100_view* view, int index);
+
+/* Whether a layer is drawn. */
+OPENS100_C_API int opens100_view_layer_visible(const opens100_view* view, int index);
+OPENS100_C_API int opens100_view_set_layer_visible(opens100_view* view, int index, int visible);
+
+/* The file of a layer, or NULL for no such layer. The text is the view's and holds until the
+ * next call on it. */
+OPENS100_C_API const char* opens100_view_layer_path(const opens100_view* view, int index);
+
+/* The range of longitudes and latitudes that holds a layer, and a view of all of it. */
+OPENS100_C_API int opens100_view_layer_extent(const opens100_view* view, int index, double* west, double* south, double* east, double* north);
+OPENS100_C_API int opens100_view_fit_layer(opens100_view* view, int index);
+
+/* ---- display settings: those of the process, shared by its views ---- */
+
+#define OPENS100_PALETTE_DAY 0
+#define OPENS100_PALETTE_DUSK 1
+#define OPENS100_PALETTE_NIGHT 2
+
+/* The colours of the chart: one of OPENS100_PALETTE_*. Takes effect at the next draw. */
+OPENS100_C_API int opens100_view_palette(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_palette(opens100_view* view, int palette);
+
+#define OPENS100_DISPLAY_BASE 0
+#define OPENS100_DISPLAY_STANDARD 1
+#define OPENS100_DISPLAY_ALL 2
+
+/* How much of the chart is shown: one of OPENS100_DISPLAY_*. Takes effect at the next draw. */
+OPENS100_C_API int opens100_view_display_mode(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_display_mode(opens100_view* view, int mode);
+
+/* Whether texts are drawn. */
+OPENS100_C_API int opens100_view_text_visible(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_text_visible(opens100_view* view, int visible);
+
+/* Whether a feature is left out at scales smaller than its scale minimum (SCAMIN). */
+OPENS100_C_API int opens100_view_scale_minimum_applied(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_scale_minimum_applied(opens100_view* view, int applied);
+
+/* How large symbols are drawn: 1 is the size of the catalogue. */
+OPENS100_C_API double opens100_view_symbol_scale(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_symbol_scale(opens100_view* view, double scale);
+
+/* The pixels in a centimetre of the device, which every scale is counted with (a display of
+ * 96 pixels an inch has 37.8). Set it before the view is sized and the layers are added. */
+OPENS100_C_API double opens100_view_pixels_per_cm(const opens100_view* view);
+OPENS100_C_API int opens100_view_set_pixels_per_cm(opens100_view* view, double pixels_per_cm);
+
+/* ---- context parameters of a product's portrayal catalogue ("S-101": SafetyContour,
+ *      SafetyDepth, ShallowContour, DeepContour, SimplifiedSymbols, PlainBoundaries, ...) ---- */
+
+/* The number of parameters the catalogue of a product has; 0 without that catalogue. */
+OPENS100_C_API int opens100_view_context_parameter_count(const opens100_view* view, const char* product);
+
+/* The name of a parameter by index, or NULL. The text is the view's and holds until the next
+ * call on it. */
+OPENS100_C_API const char* opens100_view_context_parameter_name(const opens100_view* view, const char* product, int index);
+
+/* The value of a parameter as text ("30", "true"), or NULL when the catalogue has none of that
+ * name. The text is the view's and holds until the next call on it. */
+OPENS100_C_API const char* opens100_view_context_parameter(const opens100_view* view, const char* product, const char* name);
+
+/* Sets a parameter. The layers keep the drawing they have until opens100_view_rebuild. */
+OPENS100_C_API int opens100_view_set_context_parameter(opens100_view* view, const char* product, const char* name, const char* value);
+
+/* Runs the portrayal rules of every layer again, with the context parameters as they are now. */
+OPENS100_C_API int opens100_view_rebuild(opens100_view* view);
+
 #ifdef __cplusplus
 }
 #endif

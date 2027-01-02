@@ -24,7 +24,10 @@ int main(int argc, char** argv)
 	const uint8_t* pixels;
 	int width = 0, height = 0, i, x, y, drawn = 0, scale;
 	size_t row_bytes = 0;
-	double longitude = 0, latitude = 0;
+	double longitude = 0, latitude = 0, west = 0, south = 0, east = 0, north = 0;
+	const char* value;
+	uint8_t* buffer;
+	char night[1024];
 
 	if (argc < 5)
 	{
@@ -117,6 +120,41 @@ int main(int argc, char** argv)
 		opens100_view_destroy(view);
 		return 1;
 	}
+
+	/* The display: what the view shows in degrees, the chart turned and at night, a context
+	 * parameter of the S-101 catalogue changed and the rules run again. */
+	if (!opens100_view_fit(view) || !opens100_view_extent(view, &west, &south, &east, &north))
+	{
+		return fail(view);
+	}
+	printf("extent:  %.4f %.4f %.4f %.4f\n", west, south, east, north);
+	printf("layer 0: %s, %s\n", opens100_view_layer_path(view, 0), opens100_view_layer_visible(view, 0) ? "shown" : "hidden");
+	printf("context: %d parameters of S-101", opens100_view_context_parameter_count(view, "S-101"));
+	value = opens100_view_context_parameter(view, "S-101", "SafetyContour");
+	printf(", SafetyContour %s\n", value != NULL ? value : "(none)");
+	if (value != NULL && (!opens100_view_set_context_parameter(view, "S-101", "SafetyContour", "10") || !opens100_view_rebuild(view)))
+	{
+		return fail(view);
+	}
+	if (!opens100_view_set_palette(view, OPENS100_PALETTE_NIGHT) || !opens100_view_set_rotation(view, 30)
+		|| !opens100_view_draw(view))
+	{
+		return fail(view);
+	}
+	buffer = (uint8_t*)malloc((size_t)width * 4 * (size_t)height);
+	if (buffer == NULL || !opens100_view_copy_pixels(view, buffer, width, height, (size_t)width * 4))
+	{
+		free(buffer);
+		return fail(view);
+	}
+	printf("night:   turned %d degrees, the first pixel %d %d %d %d\n", opens100_view_rotation(view),
+		buffer[0], buffer[1], buffer[2], buffer[3]);
+	free(buffer);
+	if (snprintf(night, sizeof night, "%s.night.png", argv[3]) >= (int)sizeof night || !opens100_view_write_png(view, night))
+	{
+		return fail(view);
+	}
+	printf("picture: %s\n", night);
 
 	opens100_view_destroy(view);
 	return 0;
