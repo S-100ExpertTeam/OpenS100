@@ -303,6 +303,7 @@ namespace
 			text += " size";
 			Number(font.size);
 			text += font.italic ? " italic" : " upright";
+			text += font.bold ? " bold" : "";
 			text += " color";
 			Number(color.r);
 			Number(color.g);

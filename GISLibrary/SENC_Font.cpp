@@ -34,3 +34,8 @@ bool SENC_Font::isItalics()
 {
 	return slant == 1;
 }
+
+bool SENC_Font::isBold() const
+{
+	return weight == BOLD;
+}

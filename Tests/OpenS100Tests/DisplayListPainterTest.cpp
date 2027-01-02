@@ -24,6 +24,9 @@
 #include "S100Layer.h"
 #include "S101Cell.h"
 #include "SENC_DisplayList.h"
+#include "SENC_CommonFuc.h"
+#include "SENC_Define.h"
+#include "SENC_Font.h"
 #include "SENC_Instruction.h"
 #include "../GeoMetryLibrary/Scaler.h"
 #include "../PortrayalCatalogue/PortrayalCatalogue.h"
@@ -243,8 +246,8 @@ namespace
 			const s100::render::ColorF& color) override
 		{
 			texts++;
-			text += std::format("text \"{}\" at {} {} size {} {} color {} {} {} {}\n", filled, Q(topLeft.x), Q(topLeft.y),
-				Q(font.size), font.italic ? "italic" : "upright", Q(color.r), Q(color.g), Q(color.b), Q(color.a));
+			text += std::format("text \"{}\" at {} {} size {} {}{} color {} {} {} {}\n", filled, Q(topLeft.x), Q(topLeft.y),
+				Q(font.size), font.italic ? "italic" : "upright", font.bold ? " bold" : "", Q(color.r), Q(color.g), Q(color.b), Q(color.a));
 		}
 
 		int symbols = 0;
@@ -1011,4 +1014,20 @@ TEST(LineStylePicture, IsLaidAlongALine)
 	EXPECT_TRUE(s100::render::DrawLineStyle(questionMark, lineStyles, "QUESMRK1", { { 0.0f, 0.0f }, { 300.0f, 0.0f } }, nullptr, color));
 	EXPECT_FALSE(unknown.text.empty());
 	EXPECT_EQ(unknown.text, questionMark.text);
+}
+
+// The weight of a font comes from the portrayal as a name, and only Bold makes a text bold.
+TEST(TextFontWeight, IsReadFromItsName)
+{
+	EXPECT_EQ(SENC_CommonFuc::GetFontWeight(L"Light"), LIGHT);
+	EXPECT_EQ(SENC_CommonFuc::GetFontWeight(L"Medium"), MEDIUM);
+	EXPECT_EQ(SENC_CommonFuc::GetFontWeight(L"Bold"), BOLD);
+	EXPECT_EQ(SENC_CommonFuc::GetFontWeight(L""), 0);
+
+	SENC_Font font;
+	EXPECT_FALSE(font.isBold());
+	font.weight = SENC_CommonFuc::GetFontWeight(L"Medium");
+	EXPECT_FALSE(font.isBold());
+	font.weight = SENC_CommonFuc::GetFontWeight(L"Bold");
+	EXPECT_TRUE(font.isBold());
 }

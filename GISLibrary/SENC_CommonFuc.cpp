@@ -177,7 +177,7 @@ int SENC_CommonFuc::GetVerticalAlignment(std::wstring name)
 int SENC_CommonFuc::GetFontWeight(std::wstring name)
 {
 	ToLower(name);
-	if (!name.compare(L"right"))
+	if (!name.compare(L"light"))
 	{
 		return LIGHT;
 	}

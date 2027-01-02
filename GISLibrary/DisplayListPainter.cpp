@@ -669,6 +669,7 @@ namespace s100::render
 			TextFont font;
 			font.size = (int)(element->bodySize * (float)1.358);
 			font.italic = !element->font.isUpright();
+			font.bold = element->font.isBold();
 
 			const std::string text = pugi::as_utf8(element->text.value);
 

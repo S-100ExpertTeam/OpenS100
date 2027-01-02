@@ -60,6 +60,11 @@ namespace
 			// A face with no italic is slanted by 20 degrees, as DirectWrite slants one.
 			sized.setSkewX(-0.36397f);
 		}
+		if (font.bold && !face->isBold())
+		{
+			// A face with no bold has its outlines thickened, as DirectWrite thickens one.
+			sized.setEmbolden(true);
+		}
 		return sized;
 	}
 }
