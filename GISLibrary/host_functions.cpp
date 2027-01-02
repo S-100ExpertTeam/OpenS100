@@ -548,7 +548,14 @@ int HostPortrayalEmit(lua_State *l)
 
 	resultDrawingInstructions.back().featureID = ls->pop<std::string>();
 
-	ls->push(true);
+	if (!ProcessS101::portrayalEnded && ProcessS101::portrayalProgress)
+	{
+		const std::size_t done = resultDrawingInstructions.size();
+		ProcessS101::portrayalEnded = !ProcessS101::portrayalProgress(done, (std::max)(done, ProcessS101::portrayalTotal));
+	}
+
+	// "True to continue script processing" (S-100 Part 9a).
+	ls->push(!ProcessS101::portrayalEnded);
 
 	return 1;
 }

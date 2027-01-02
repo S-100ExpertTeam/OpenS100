@@ -14,6 +14,7 @@
 #include "Command.h"
 #include "PointInstruction.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 #include <list>
@@ -211,6 +212,13 @@ public:
 	// rules call the debugger hundreds of thousands of times a dataset (traces and performance
 	// marks nothing reads), and each call into the host stops the Lua compiler short.
 	inline static bool traceRules = false;
+
+	// Called after every feature the Lua rules have drawn, with how many they have done and how many
+	// there are in the dataset. False ends the rules: the dataset keeps the drawing it had.
+	inline static std::function<bool(std::size_t done, std::size_t total)> portrayalProgress;
+	// The features of the dataset in hand, and whether its rules were ended.
+	inline static std::size_t portrayalTotal = 0;
+	inline static bool portrayalEnded = false;
 
 public:
 	static int ProcessS101_LUA(std::wstring luaRulePath, S100Layer* layer);

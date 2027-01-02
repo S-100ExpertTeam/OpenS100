@@ -220,6 +220,8 @@ int ProcessS101::ProcessS101_LUA(std::wstring luaRulePath, S100Layer* layer)
 
 		std::string luaRulePath_string = s100::text::ToUtf8(luaRulePath);
 
+		portrayalTotal = static_cast<std::size_t>((std::max)(static_cast<S100SpatialObject*>(layer->m_spatialObject)->GetFeatureCount(), 0));
+		portrayalEnded = false;
 		InitPortrayal(
 			luaRulePath_string.c_str(),
 			(S100SpatialObject*)layer->m_spatialObject,
@@ -244,7 +246,11 @@ int ProcessS101::ProcessS101_LUA(std::wstring luaRulePath, S100Layer* layer)
 		}
 
 		std::list<Result_DrawingInstruction>* drawingInstructionResult = KRS_LUA_SCRIPT_REFERENCE::GetResultDrawingInstructions();
-
+		if (portrayalEnded)
+		{
+			KRS_LUA_SCRIPT_REFERENCE::RemoveResultDrawingInstructions();
+			return 0;
+		}
 
 		S101Cell* c = (S101Cell*)layer->m_spatialObject;
 		c->InitDrawingInstruction();

@@ -219,7 +219,18 @@ int opens100_view_add_layer(opens100_view* view, const char* dataset)
 		{
 			return Fail(view, std::string("no such file: ") + dataset, OPENS100_ERROR_NOT_FOUND);
 		}
-		if (!view->app.AddLayer(path))
+		const PortrayalProgress progress(view);
+		const int layers = view->app.GetLayerManager()->LayerCount();
+		const bool added = view->app.AddLayer(path);
+		if (progress.ended)
+		{
+			while (view->app.GetLayerManager()->LayerCount() > layers)
+			{
+				opens100_view_remove_layer(view, view->app.GetLayerManager()->LayerCount() - 1);
+			}
+			return Fail(view, "the layer was cancelled", OPENS100_ERROR_CANCELLED);
+		}
+		if (!added)
 		{
 			const S100_FileType type = LayerManager::CheckFileType(path);
 			if (type == S100_FileType::FILE_S_100_VECTOR || type == S100_FileType::FILE_S_100_GRID_H5)
@@ -300,6 +311,7 @@ int opens100_view_scale(const opens100_view* view)
 	}
 	try
 	{
+		Enter(view);
 		return App(view).GetCurrentScale();
 	}
 	catch (...)
@@ -930,8 +942,9 @@ int opens100_view_set_time(opens100_view* view, const char* time)
 	});
 }
 
-int opens100_view_water_levels_visible(const opens100_view*)
+int opens100_view_water_levels_visible(const opens100_view* view)
 {
+	Enter(view);
 	return GISLibrary::CoverageDataset::GetDisplaySettings().waterLevels ? 1 : 0;
 }
 
@@ -945,8 +958,9 @@ int opens100_view_set_water_levels_visible(opens100_view* view, int visible)
 	});
 }
 
-int opens100_view_projection(const opens100_view*)
+int opens100_view_projection(const opens100_view* view)
 {
+	Enter(view);
 	return static_cast<int>(GetMapProjection());
 }
 
@@ -984,8 +998,9 @@ int opens100_view_set_feature_type_visible(opens100_view* view, const char* code
 	});
 }
 
-int opens100_view_palette(const opens100_view*)
+int opens100_view_palette(const opens100_view* view)
 {
+	Enter(view);
 	return static_cast<int>(ENCCommon::m_eColorTable);
 }
 
@@ -1002,8 +1017,9 @@ int opens100_view_set_palette(opens100_view* view, int palette)
 	});
 }
 
-int opens100_view_display_mode(const opens100_view*)
+int opens100_view_display_mode(const opens100_view* view)
 {
+	Enter(view);
 	return static_cast<int>(ENCCommon::DISPLAY_MODE);
 }
 
@@ -1019,8 +1035,9 @@ int opens100_view_set_display_mode(opens100_view* view, int mode)
 	});
 }
 
-int opens100_view_text_visible(const opens100_view*)
+int opens100_view_text_visible(const opens100_view* view)
 {
+	Enter(view);
 	return ENCCommon::TEXTOUT ? 1 : 0;
 }
 
@@ -1032,8 +1049,9 @@ int opens100_view_set_text_visible(opens100_view* view, int visible)
 	});
 }
 
-int opens100_view_scale_minimum_applied(const opens100_view*)
+int opens100_view_scale_minimum_applied(const opens100_view* view)
 {
+	Enter(view);
 	return ENCCommon::APPLY_SCALE_MIN ? 1 : 0;
 }
 
@@ -1045,8 +1063,9 @@ int opens100_view_set_scale_minimum_applied(opens100_view* view, int applied)
 	});
 }
 
-double opens100_view_symbol_scale(const opens100_view*)
+double opens100_view_symbol_scale(const opens100_view* view)
 {
+	Enter(view);
 	return ENCCommon::DISPLAY_SYMBOL_SCALE;
 }
 
@@ -1062,8 +1081,9 @@ int opens100_view_set_symbol_scale(opens100_view* view, double scale)
 	});
 }
 
-double opens100_view_pixels_per_cm(const opens100_view*)
+double opens100_view_pixels_per_cm(const opens100_view* view)
 {
+	Enter(view);
 	return GetDotsPerCM();
 }
 
@@ -1153,6 +1173,10 @@ int opens100_view_set_context_parameter(opens100_view* view, const char* product
 		{
 			return Fail(view, std::string("the portrayal catalogue has no context parameter ") + name);
 		}
+		if (parameter->getValue() != value)
+		{
+			view->stale = true;
+		}
 		parameter->setValue(std::string(value));
 		return 1;
 	});
@@ -1161,9 +1185,21 @@ int opens100_view_set_context_parameter(opens100_view* view, const char* product
 int opens100_view_rebuild(opens100_view* view)
 {
 	return Guarded(view, [&] {
+		const PortrayalProgress progress(view);
 		view->app.S101RebuildPortrayal();
+		if (progress.ended)
+		{
+			view->stale = true;
+			return Fail(view, "the rebuild was cancelled", OPENS100_ERROR_CANCELLED);
+		}
+		view->stale = false;
 		return 1;
 	});
+}
+
+int opens100_view_rebuild_needed(const opens100_view* view)
+{
+	return view != nullptr && view->stale && App(view).GetLayerManager()->LayerCount() > 0 ? 1 : 0;
 }
 
 }

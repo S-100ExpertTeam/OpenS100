@@ -13,7 +13,9 @@
 #include "../../GISLibrary/LayerContainer.h"
 #include "../../GISLibrary/S100Layer.h"
 #include "../../GISLibrary/S100SpatialObject.h"
+#include "../../GeoMetryLibrary/ChartProjection.h"
 #include "../../GISLibrary/ManualUpdates.h"
+#include "../../GISLibrary/ProcessS101.h"
 #include "../../GISLibrary/RouteCheck.h"
 #include "../../GISLibrary/S98Interoperability.h"
 #include "../../GISLibrary/S101EditHistory.h"
@@ -51,8 +53,60 @@
 #include <utility>
 #include <vector>
 
+namespace opens100_detail
+{
+	// The display settings the library keeps one of for the process. Every view has its own: they
+	// are put in place when a function of another view than the last is called (Enter).
+	struct Settings
+	{
+		GeoMetryLibrary::ColorTable palette = ENCCommon::m_eColorTable;
+		GeoMetryLibrary::DisplayModeTable mode = ENCCommon::DISPLAY_MODE;
+		bool texts = ENCCommon::TEXTOUT;
+		bool scaleMinimum = ENCCommon::APPLY_SCALE_MIN;
+		float symbolScale = ENCCommon::DISPLAY_SYMBOL_SCALE;
+		std::set<int> hiddenGroups = ENCCommon::HIDDEN_VIEWING_GROUPS;
+		int dateFrom = ENCCommon::VIEWING_DATE_FROM;
+		int dateTo = ENCCommon::VIEWING_DATE_TO;
+		double dotsPerCM = GetDotsPerCM();
+		std::shared_ptr<const ChartProjection> projection = GetChartProjection();
+		GISLibrary::CoverageDataset::DisplaySettings grids = GISLibrary::CoverageDataset::GetDisplaySettings();
+		S100::S98Interoperability* interoperability = S100::S98Interoperability::Active();
+
+		void Install() const
+		{
+			ENCCommon::m_eColorTable = palette;
+			ENCCommon::DISPLAY_MODE = mode;
+			ENCCommon::TEXTOUT = texts;
+			ENCCommon::APPLY_SCALE_MIN = scaleMinimum;
+			ENCCommon::DISPLAY_SYMBOL_SCALE = symbolScale;
+			ENCCommon::HIDDEN_VIEWING_GROUPS = hiddenGroups;
+			ENCCommon::VIEWING_DATE_FROM = dateFrom;
+			ENCCommon::VIEWING_DATE_TO = dateTo;
+			SetDotsPerCM(dotsPerCM);
+			::SetMapProjection(projection);
+			GISLibrary::CoverageDataset::SetDisplaySettings(grids);
+			S100::S98Interoperability::SetActive(interoperability);
+		}
+	};
+
+	// The settings of the process before the first view was made: what a new view begins with.
+	inline const Settings& FirstSettings()
+	{
+		static const Settings first;
+		return first;
+	}
+
+	// The view whose settings are in place, or null.
+	inline const opens100_view* entered = nullptr;
+}
+
 struct opens100_view
 {
+	// The settings of the view while another one's are in place.
+	mutable opens100_detail::Settings settings = opens100_detail::FirstSettings();
+	// A context parameter was changed since the portrayal was made.
+	bool stale = false;
+
 	CGISLibraryApp app;
 	GISLibrary::SkiaViewFrame frame;
 	std::vector<std::filesystem::path> fonts;
@@ -109,6 +163,10 @@ struct opens100_view
 	opens100_view& operator=(const opens100_view&) = delete;
 	~opens100_view()
 	{
+		if (opens100_detail::entered == this)
+		{
+			opens100_detail::entered = nullptr;
+		}
 		if (S100::S98Interoperability::Active() == &interoperability)
 		{
 			S100::S98Interoperability::SetActive(nullptr);
@@ -140,6 +198,22 @@ namespace opens100_detail
 		return 0;
 	}
 
+	// Puts the settings of a view in place, and keeps those of the one before.
+	inline void Enter(const opens100_view* view)
+	{
+		if (view == nullptr || view == entered)
+		{
+			return;
+		}
+		if (entered != nullptr)
+		{
+			entered->settings = Settings();
+		}
+		entered = nullptr;
+		view->settings.Install();
+		entered = view;
+	}
+
 	// Thrown out of a long import when the callback asks for it to end.
 	struct Cancelled
 	{
@@ -155,6 +229,7 @@ namespace opens100_detail
 		}
 		try
 		{
+			Enter(view);
 			return function();
 		}
 		catch (const Cancelled&)
@@ -170,6 +245,27 @@ namespace opens100_detail
 			return Fail(view, "an unknown error");
 		}
 	}
+
+	// Tells the progress callback of the view of the features the rules have drawn, while it lives.
+	class PortrayalProgress
+	{
+	public:
+		explicit PortrayalProgress(const opens100_view* view)
+		{
+			if (view->progress != nullptr)
+			{
+				ProcessS101::portrayalProgress = [this, view](std::size_t done, std::size_t total) {
+					ended = ended || view->progress(done, total, view->progressUser) == 0;
+					return !ended;
+				};
+			}
+		}
+		~PortrayalProgress() { ProcessS101::portrayalProgress = nullptr; }
+		PortrayalProgress(const PortrayalProgress&) = delete;
+		PortrayalProgress& operator=(const PortrayalProgress&) = delete;
+
+		bool ended = false;
+	};
 
 	inline bool Sized(const opens100_view* view)
 	{

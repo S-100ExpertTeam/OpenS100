@@ -22,8 +22,8 @@
  *   - A view is used from one thread at a time, which need not be the same one:
  *     opens100_view_add_layer may run on a worker thread while nothing else uses the view. Only
  *     opens100_view_cancel_draw may be called while another thread is in a function of the view.
- *     The chart projection and the display settings are those of the process, so the views of a
- *     process share them, and views are not used at the same time from several threads.
+ *     Views are not used at the same time from several threads either: the library keeps its
+ *     display settings for the process, and puts those of a view in place when it is called.
  *   - Lists and trees are returned as JSON (UTF-8). A member may be added to an object in a
  *     later version; ignore those you do not know.
  *   - The version is 0.x: a minor version may change the API. From 1.0 the ABI holds within a
@@ -106,6 +106,15 @@ OPENS100_C_API int opens100_view_add_background(opens100_view* view, const char*
 /* Opens a dataset as the top layer: reads it and runs the portrayal rules of its product. The
  * CATALOG.XML of an exchange set opens the set as one layer. */
 OPENS100_C_API int opens100_view_add_layer(opens100_view* view, const char* dataset);
+
+/* Called with how much is done of something long: the features the rules of an S-101 dataset have
+ * drawn, while a layer is added or the layers are rebuilt (each dataset counts from the start), and
+ * the bytes or files of an import into the database. Return 0 to end it: no layer is added, a
+ * rebuild leaves the datasets it had not finished as they were, an import installs nothing, and the
+ * function fails with OPENS100_ERROR_CANCELLED. It runs on the thread of that function, and must
+ * not call the API. NULL ends the calls. */
+typedef int (*opens100_progress)(size_t done, size_t total, void* user);
+OPENS100_C_API int opens100_view_set_progress(opens100_view* view, opens100_progress callback, void* user);
 
 /* The number of layers, the background not counted. */
 OPENS100_C_API int opens100_view_layer_count(const opens100_view* view);
@@ -329,12 +338,6 @@ OPENS100_C_API int opens100_view_start_voyage(opens100_view* view);
 
 /* ---- System Database: catalogues and charts that stay installed ---- */
 
-/* Called during an import with how much is done. Return 0 to end the import, which then installs
- * nothing and fails with OPENS100_ERROR_CANCELLED. It runs on the thread that called the import,
- * and must not call the API. */
-typedef int (*opens100_progress)(size_t done, size_t total, void* user);
-OPENS100_C_API int opens100_view_set_progress(opens100_view* view, opens100_progress callback, void* user);
-
 /* Opens the database under a folder the application may write to, and makes it when there is none.
  * Its catalogues serve every dataset opened afterwards, and its charts are one layer of the view,
  * which chooses the datasets by the scale. */
@@ -548,7 +551,7 @@ OPENS100_C_API int opens100_view_set_water_levels_visible(opens100_view* view, i
 OPENS100_C_API int opens100_measure(double from_longitude, double from_latitude, double to_longitude, double to_latitude,
 	double* rhumb_distance, double* rhumb_bearing, double* geodesic_distance, double* geodesic_bearing);
 
-/* ---- display settings: those of the process, shared by its views ---- */
+/* ---- display settings: every view has its own ---- */
 
 #define OPENS100_PROJECTION_MERCATOR 0
 #define OPENS100_PROJECTION_POLAR_NORTH 1
@@ -556,8 +559,8 @@ OPENS100_C_API int opens100_measure(double from_longitude, double from_latitude,
 #define OPENS100_PROJECTION_EQUIRECTANGULAR 3
 #define OPENS100_PROJECTION_TRANSVERSE_MERCATOR 4   /* of the UTM zone the view is in */
 
-/* The projection of the chart: one of OPENS100_PROJECTION_*. Setting it reads the layers of this
- * view again; set it before other views of the process have layers. */
+/* The projection of the chart: one of OPENS100_PROJECTION_*. Setting it reads the layers of the
+ * view again. */
 OPENS100_C_API int opens100_view_projection(const opens100_view* view);
 OPENS100_C_API int opens100_view_set_projection(opens100_view* view, int projection);
 
@@ -630,6 +633,10 @@ OPENS100_C_API int opens100_view_set_context_parameter(opens100_view* view, cons
 
 /* Runs the portrayal rules of every layer again, with the context parameters as they are now. */
 OPENS100_C_API int opens100_view_rebuild(opens100_view* view);
+
+/* Whether a context parameter was changed since, so that the layers need opens100_view_rebuild. The
+ * other settings take effect at the next draw, and never need it. */
+OPENS100_C_API int opens100_view_rebuild_needed(const opens100_view* view);
 
 #ifdef __cplusplus
 }
