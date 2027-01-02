@@ -155,6 +155,16 @@ OPENS100_C_API int opens100_view_write_png(const opens100_view* view, const char
 /* Copies the last draw into pixels of the caller: height rows of row_bytes bytes, at least four
  * bytes a pixel of the draw's width. The layout is that of opens100_view_pixels. Fails when the
  * buffer is smaller than the draw (see the width and height of opens100_view_pixels). */
+/* Draws straight into the pixels of the caller, without a copy: `height` rows of row_bytes, as large
+ * as the view, laid out as those of opens100_view_pixels. They need not be cleared. The view has no
+ * pixels of its own afterwards. */
+OPENS100_C_API int opens100_view_draw_into(opens100_view* view, void* pixels, int width, int height, size_t row_bytes);
+
+/* Writes the map at another size and resolution, for a print: the same centre, scale and rotation
+ * on width by height pixels, pixels_per_cm of them to a centimetre (300 dpi: 118.11). The view and
+ * its pixels stay as they are. */
+OPENS100_C_API int opens100_view_export_png(opens100_view* view, const char* file, int width, int height, double pixels_per_cm);
+
 OPENS100_C_API int opens100_view_copy_pixels(const opens100_view* view, uint8_t* pixels, int width, int height, size_t row_bytes);
 
 /* ---- where the view looks ---- */
@@ -209,8 +219,9 @@ OPENS100_C_API const char* opens100_view_pick(const opens100_view* view, int x, 
 
 /* One feature, as JSON: {"id","code","name","geometry","attributes":[...],"features":[{"id",
  * "association","role","code","name"}],"informations":[the same]}. An attribute is {"code","name",
- * "value"}, with "label" for the text of an enumerated value, or {"code","name","attributes":
- * [...]} when it is complex. The text is the view's and holds until the next call on it. */
+ * "value"}, with null for a value that is not known and "label" for the text of an enumerated one,
+ * or {"code","name","attributes":[...]} when it is complex. The text is the view's and holds until
+ * the next call on it. */
 OPENS100_C_API const char* opens100_view_feature(const opens100_view* view, int layer, const char* dataset, const char* id);
 
 /* One information type, as opens100_view_feature gives a feature, with no geometry. */
@@ -253,6 +264,68 @@ OPENS100_C_API const char* opens100_view_legend(const opens100_view* view, doubl
  * format are told. The bytes are copied to a temporary file of the view, which is deleted with
  * the view. */
 OPENS100_C_API int opens100_view_add_layer_from_memory(opens100_view* view, const char* name, const void* data, size_t size);
+
+/* The content of the datasets of a layer, as JSON: [{"file","edition","update","issued","features",
+ * "informations","points","curves","surfaces","noGeometry","featureTypes":[{"code","name","count",
+ * "points","curves","surfaces","noGeometry"}],"informationTypes":[the same]}]. */
+OPENS100_C_API const char* opens100_view_dataset_summary(const opens100_view* view, int layer);
+
+/* A file an attribute of a dataset names (fileReference, pictorialRepresentation), found next to the
+ * dataset, in the SUPPORT_FILES folder of its exchange set, or in the database. The bytes are the
+ * view's and hold until the next call of this function. */
+OPENS100_C_API const void* opens100_view_support_file(const opens100_view* view, int layer, const char* dataset, const char* name, size_t* size);
+
+/* The scales the S-101 datasets shown are made for against the scale of the view, as JSON:
+ * [{"layer","dataset","minimum","optimum","maximum" (of its DataCoverage features, or null),
+ * "overscale"}]: 2.0 is a display twice as large as the chart was made for, null one that is not
+ * too large. */
+OPENS100_C_API const char* opens100_view_scale_state(const opens100_view* view);
+
+/* The update files (.001, .002 ...) next to an S-101 cell opened by itself, as JSON:
+ * {"update":"0","files":["..."]}: its update number now, and those that follow it. */
+OPENS100_C_API const char* opens100_view_update_files(const opens100_view* view, int layer);
+/* Applies an update file, the next one of the cell. What was edited before is not undone any more. */
+OPENS100_C_API int opens100_view_apply_update(opens100_view* view, int layer, const char* file);
+
+/* What an S-128 dataset (Catalogue of Nautical Products) says was issued, as JSON: {"date",
+ * "datasets":[{"product","name","edition","update","withdrawn"}]}. With NULL for the file, what the
+ * S-128 datasets installed in the database say together. */
+OPENS100_C_API const char* opens100_view_read_s128(const opens100_view* view, const char* file);
+
+/* Soundings in a text file, a position and a depth in metres on a line, as JSON: {"points":
+ * [[longitude, latitude, depth]],"skipped"}, with how many lines were not soundings. The position
+ * is longitude first, or latitude first when latitude_first is not 0. */
+OPENS100_C_API const char* opens100_view_read_xyz(const opens100_view* view, const char* file, int latitude_first);
+
+/* The pages of ECDIS Chart 1 and the colour test diagram in a folder the S-164 datasets of them
+ * are in, as JSON: [{"path","name","title","colourTest"}]. A page is opened as a layer. */
+OPENS100_C_API const char* opens100_view_chart1_pages(const opens100_view* view, const char* folder);
+
+/* Called with diagnostic text for a developer, of the library and of the portrayal rules, UTF-8. It
+ * is one for the process, called on any thread, one call at a time, and must not call the API. NULL
+ * ends it. Keys and permits are never in the text. */
+typedef void (*opens100_log)(const char* text, void* user);
+OPENS100_C_API void opens100_set_log(opens100_log callback, void* user);
+
+/* ---- manual updates: what the mariner enters by hand (S-98 11.11.1) ---- */
+
+/* Shows the manual updates kept in a file, which is made by the first one. `catalogue_folder` has
+ * the catalogues of S-98 for them (ProgramData/ManualUpdates). They are the last layer. */
+OPENS100_C_API int opens100_view_open_manual_updates(opens100_view* view, const char* catalogue_folder, const char* file);
+
+/* {"symbols":[{"name","feature","geometry":1..3}],"updates":[{"id","feature","name","text",
+ * "entered","removed" (null while it is shown),"positions":[[longitude, latitude]]}]}: what may be
+ * entered, and what is. */
+OPENS100_C_API const char* opens100_view_manual_updates(const opens100_view* view);
+
+/* Enters an update: a feature of the symbols, its geometry (1 point, 2 line, 3 area) and positions,
+ * a name and a remark (or NULL). Returns its identifier, or 0. */
+OPENS100_C_API int opens100_view_add_manual_update(opens100_view* view, const char* feature, int geometry, const double* positions, int count,
+	const char* name, const char* text);
+/* Takes one off the chart, and keeps it for review; `restore` shows it again. */
+OPENS100_C_API int opens100_view_remove_manual_update(opens100_view* view, int id, int restore);
+/* A new voyage: those taken off are no longer kept. */
+OPENS100_C_API int opens100_view_start_voyage(opens100_view* view);
 
 /* ---- System Database: catalogues and charts that stay installed ---- */
 
@@ -297,6 +370,87 @@ OPENS100_C_API int opens100_view_uninstall(opens100_view* view, int kind, long l
 /* Which installed catalogues serve a dataset of a product and edition (NULL: not known), as JSON:
  * {"feature":{"match":"exact"|"other version"|"none","version"},"portrayal":{the same}}. */
 OPENS100_C_API const char* opens100_view_catalogue_match(const opens100_view* view, const char* product, const char* version);
+
+/* ---- editing ----
+ *
+ * The S-101 cells opened by themselves and the datasets made here are edited, named by their layer.
+ * Each function is one step of undo and is shown by the next draw; what it refuses changes nothing.
+ * Between opens100_view_begin_edit and opens100_view_end_edit all of them are one step, and the
+ * dataset is portrayed again only once, at the end. */
+
+/* Makes a dataset of a product ("S-101"), whose catalogues are added, as the last layer. Returns
+ * the index of the layer as text, or NULL. Fit or set the view before the first draw: an empty
+ * dataset has no extent. */
+OPENS100_C_API const char* opens100_view_add_dataset(opens100_view* view, const char* product, const char* name);
+
+/* Writes the dataset: GML for a file named .gml, ISO 8211 for any other. */
+OPENS100_C_API int opens100_view_save_dataset(opens100_view* view, int layer, const char* file);
+
+/* What the feature catalogue finds wrong, as JSON: [{"kind":"feature"|"information","id","code",
+ * "attribute" (its path, or null),"message"}]. Empty when nothing is. */
+OPENS100_C_API const char* opens100_view_validate(const opens100_view* view, int layer);
+
+OPENS100_C_API int opens100_view_begin_edit(opens100_view* view, int layer);
+OPENS100_C_API int opens100_view_end_edit(opens100_view* view, int layer);
+/* Takes back everything since opens100_view_begin_edit, and ends the edit. */
+OPENS100_C_API int opens100_view_cancel_edit(opens100_view* view, int layer);
+OPENS100_C_API int opens100_view_undo(opens100_view* view, int layer);
+OPENS100_C_API int opens100_view_redo(opens100_view* view, int layer);
+
+/* {"undo":2,"redo":0,"open":false,"changed":["12"]}: the steps there are, whether an edit is open,
+ * and the features the last step, undo or redo added or changed. */
+OPENS100_C_API const char* opens100_view_edit_state(const opens100_view* view, int layer);
+
+#define OPENS100_GEOMETRY_NONE 0
+#define OPENS100_GEOMETRY_POINT 1
+#define OPENS100_GEOMETRY_MULTIPOINT 2
+#define OPENS100_GEOMETRY_CURVE 3
+#define OPENS100_GEOMETRY_SURFACE 4
+
+/* Makes a feature of a type, and returns its identifier, or NULL. `positions` holds `count` pairs
+ * of longitude and latitude; a ring is closed by itself. `depths` holds the depth of each sounding
+ * of a multipoint, and is NULL otherwise. */
+OPENS100_C_API const char* opens100_view_create_feature(opens100_view* view, int layer, const char* code, int geometry,
+	const double* positions, const double* depths, int count);
+/* One like it, without its associations. Returns its identifier. */
+OPENS100_C_API const char* opens100_view_copy_feature(opens100_view* view, int layer, const char* id);
+OPENS100_C_API int opens100_view_delete_feature(opens100_view* view, int layer, const char* id);
+OPENS100_C_API int opens100_view_set_feature_type(opens100_view* view, int layer, const char* id, const char* code);
+OPENS100_C_API int opens100_view_set_feature_geometry(opens100_view* view, int layer, const char* id, int geometry,
+	const double* positions, const double* depths, int count);
+OPENS100_C_API int opens100_view_add_hole(opens100_view* view, int layer, const char* id, const double* positions, int count);
+
+OPENS100_C_API const char* opens100_view_create_information(opens100_view* view, int layer, const char* code);
+OPENS100_C_API int opens100_view_delete_information(opens100_view* view, int layer, const char* id);
+
+#define OPENS100_RECORD_FEATURE 0
+#define OPENS100_RECORD_INFORMATION 1
+
+/* Sets an attribute, named by its path: "featureName[2]/name" is the name within the second
+ * featureName. What is missing on the way is added, where the feature catalogue permits it. An
+ * enumeration takes its code or its label. "" is a value that is not known, and adds a complex
+ * attribute; NULL takes the attribute out, with everything within it. */
+OPENS100_C_API int opens100_view_set_attribute(opens100_view* view, int layer, int kind, const char* id, const char* path, const char* value);
+
+/* The associations the feature catalogue permits from one record to another, as JSON:
+ * [{"association","role"}]. */
+OPENS100_C_API const char* opens100_view_association_choices(const opens100_view* view, int layer, int from_kind, const char* from,
+	int to_kind, const char* to);
+/* Adds or takes out an association, at both ends between two features. */
+OPENS100_C_API int opens100_view_add_association(opens100_view* view, int layer, int from_kind, const char* from,
+	int to_kind, const char* to, const char* association, const char* role);
+OPENS100_C_API int opens100_view_remove_association(opens100_view* view, int layer, int from_kind, const char* from,
+	int to_kind, const char* to, const char* association, const char* role);
+
+/* The vertices of a feature, as JSON: [{"record","number","index","longitude","latitude"}]. The
+ * first three name the vertex in the functions below. Features may share it: all of them move. */
+OPENS100_C_API const char* opens100_view_vertices(const opens100_view* view, int layer, const char* id);
+/* The vertex of a feature nearest to a pixel within `radius` pixels, and the place on its lines
+ * nearest to it, where a vertex can be inserted: {"vertex":{...}|null,"segment":{...}|null}. */
+OPENS100_C_API const char* opens100_view_pick_vertex(const opens100_view* view, int layer, const char* id, double x, double y, double radius);
+OPENS100_C_API int opens100_view_move_vertex(opens100_view* view, int layer, int record, int number, int index, double longitude, double latitude);
+OPENS100_C_API int opens100_view_insert_vertex(opens100_view* view, int layer, int record, int number, int index, double longitude, double latitude);
+OPENS100_C_API int opens100_view_delete_vertex(opens100_view* view, int layer, int record, int number, int index);
 
 /* ---- over the chart ---- */
 

@@ -82,6 +82,11 @@ namespace GISLibrary
 		// The same with more drawn over the view in that scene (a feature that is marked).
 		bool Draw(CGISLibraryApp& view, const std::function<void(SkiaViewFrame&)>& over, int offset = 0);
 
+		// The pixels of the draws that follow: memory of the application, `height` rows of
+		// `rowBytes`, laid out as FramePixels says and as large as the view then. Null goes back to
+		// the frame's own; there are no pixels then until the next draw.
+		void SetPixels(void* memory, int width, int height, std::size_t rowBytes);
+
 		// Cuts short the Draw in hand, which comes back soon after. The one function that may be
 		// called while another thread draws. With no Draw in hand it does nothing.
 		void CancelDraw();

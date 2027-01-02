@@ -9,3 +9,8 @@
 #else
 	#define KRS_LUA_SCRIPT_REFERENCE_API __declspec(dllimport)
 #endif
+
+// Gives the errors of the portrayal rules to a function too; null ends it. It is called on the
+// thread the rules run on.
+KRS_LUA_SCRIPT_REFERENCE_API void set_lua_error_listener(void (*listener)(const char* text));
+

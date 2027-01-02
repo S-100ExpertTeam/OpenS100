@@ -202,6 +202,12 @@ namespace GISLibrary
 		// The pixels of the view's size.
 		std::vector<std::uint32_t> owned;
 		void* bits = nullptr;
+		std::size_t rowBytes = 0;
+		// The pixels of the application, in place of `owned`.
+		void* given = nullptr;
+		int givenWidth = 0;
+		int givenHeight = 0;
+		std::size_t givenRowBytes = 0;
 		int width = 0;
 		int height = 0;
 		// The view on its device: left, top, right, bottom.
@@ -307,13 +313,25 @@ namespace GISLibrary
 				return false;
 			}
 
-			owned.assign(static_cast<size_t>(newWidth) * static_cast<size_t>(newHeight), 0);
-			bits = owned.data();
+			if (given != nullptr)
+			{
+				if (newWidth != givenWidth || newHeight != givenHeight)
+				{
+					return false;
+				}
+				bits = given;
+				rowBytes = givenRowBytes;
+			}
+			else
+			{
+				owned.assign(static_cast<size_t>(newWidth) * static_cast<size_t>(newHeight), 0);
+				bits = owned.data();
+				rowBytes = static_cast<size_t>(newWidth) * 4;
+			}
 
 			// Texts at full contrast, as SkiaImage sets them.
 			const SkSurfaceProps props(0, kUnknown_SkPixelGeometry, SkSurfaceProps::kMaxContrastInclusive, 2.2f);
-			surface = SkSurfaces::WrapPixels(FrameInfo(newWidth, newHeight), bits,
-				static_cast<size_t>(newWidth) * 4, &props);
+			surface = SkSurfaces::WrapPixels(FrameInfo(newWidth, newHeight), bits, rowBytes, &props);
 			if (!surface)
 			{
 				Release();
@@ -331,8 +349,7 @@ namespace GISLibrary
 				band.top = static_cast<int>(static_cast<std::int64_t>(newHeight) * i / count);
 				const int bottom = static_cast<int>(static_cast<std::int64_t>(newHeight) * (i + 1) / count);
 				band.surface = SkSurfaces::WrapPixels(FrameInfo(newWidth, bottom - band.top),
-					static_cast<std::uint8_t*>(bits) + static_cast<size_t>(band.top) * newWidth * 4,
-					static_cast<size_t>(newWidth) * 4, &props);
+					static_cast<std::uint8_t*>(bits) + static_cast<size_t>(band.top) * rowBytes, rowBytes, &props);
 				if (!band.surface)
 				{
 					bands.clear();   // the frame is rasterised whole
@@ -616,7 +633,7 @@ namespace GISLibrary
 			pixels.data = static_cast<const std::uint8_t*>(state->bits);
 			pixels.width = state->width;
 			pixels.height = state->height;
-			pixels.rowBytes = static_cast<std::size_t>(state->width) * 4;
+			pixels.rowBytes = state->rowBytes;
 			pixels.left = static_cast<int>(state->view[0]);
 			pixels.top = static_cast<int>(state->view[1]);
 		}
@@ -678,6 +695,16 @@ namespace GISLibrary
 			return false;
 		}
 		return true;
+	}
+
+	void SkiaViewFrame::SetPixels(void* memory, int width, int height, std::size_t rowBytes)
+	{
+		state->Release();
+		state->drawn = false;
+		state->given = memory;
+		state->givenWidth = width;
+		state->givenHeight = height;
+		state->givenRowBytes = rowBytes;
 	}
 
 	void SkiaViewFrame::CancelDraw()

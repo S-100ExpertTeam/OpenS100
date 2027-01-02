@@ -1,7 +1,9 @@
 ﻿#include "stdafx.h"
 #include "lua_session.h"
+#include "LuaScriptingReference.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -234,15 +236,26 @@ lua_session::~lua_session()
 
 namespace
 {
+	std::atomic<void (*)(const char*)> error_listener = nullptr;
+
 	// The debugger output window on Windows, stderr elsewhere.
 	void report_error(const std::string& text)
 	{
+		if (const auto listener = error_listener.load())
+		{
+			listener(text.c_str());
+		}
 #ifdef _WIN32
 		OutputDebugStringA(text.c_str());
 #else
 		std::cerr << text;
 #endif
 	}
+}
+
+void set_lua_error_listener(void (*listener)(const char* text))
+{
+	error_listener = listener;
 }
 
 void lua_session::check_status(int status)

@@ -661,6 +661,7 @@
     <ClCompile Include="S100SpatialObjectPortrayal.cpp" />
     <ClCompile Include="S100Utilities.cpp" />
     <ClCompile Include="S101Creator.cpp" />
+    <ClCompile Include="S101EditHistory.cpp" />
     <ClCompile Include="S101VertexEditor.cpp" />
     <ClCompile Include="XyzReader.cpp" />
     <ClCompile Include="S101CellUpdate.cpp" />
@@ -1080,6 +1081,7 @@
     <ClInclude Include="S100SpatialObject.h" />
     <ClInclude Include="S100Utilities.h" />
     <ClInclude Include="S101Creator.h" />
+    <ClInclude Include="S101EditHistory.h" />
     <ClInclude Include="S101VertexEditor.h" />
     <ClInclude Include="XyzReader.h" />
     <ClInclude Include="S101LuaScriptingReference.h" />

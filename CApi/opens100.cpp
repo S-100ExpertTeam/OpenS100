@@ -602,6 +602,10 @@ int opens100_view_remove_layer(opens100_view* view, int index)
 		{
 			return Fail(view, "no such layer");
 		}
+		if (LayerAt(view, index)->IsS100Layer())
+		{
+			view->histories.erase(static_cast<S100Layer*>(LayerAt(view, index))->m_spatialObject);
+		}
 		view->app.DeleteLayer(index);
 		view->app.ReMBR();
 		return 1;

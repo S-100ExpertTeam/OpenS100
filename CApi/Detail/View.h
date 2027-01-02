@@ -13,8 +13,10 @@
 #include "../../GISLibrary/LayerContainer.h"
 #include "../../GISLibrary/S100Layer.h"
 #include "../../GISLibrary/S100SpatialObject.h"
+#include "../../GISLibrary/ManualUpdates.h"
 #include "../../GISLibrary/RouteCheck.h"
 #include "../../GISLibrary/S98Interoperability.h"
+#include "../../GISLibrary/S101EditHistory.h"
 #include "../../GISLibrary/SkiaViewFrame.h"
 #include "../../GISLibrary/SystemDatabaseSession.h"
 #include "../../Coverage/CoverageTime.h"
@@ -39,6 +41,7 @@
 #include <cstring>
 #include <exception>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <new>
 #include <optional>
@@ -84,6 +87,15 @@ struct opens100_view
 
 	S100::S98Interoperability interoperability;
 	GISLibrary::SkiaViewFrame symbolFrame;      // what opens100_view_symbol draws on
+
+	// What was edited, by dataset; forgotten with its layer.
+	std::map<const void*, std::unique_ptr<S101EditHistory>> histories;
+
+	std::string support;                        // the bytes of the last support file
+
+	GISLibrary::ManualUpdates manualUpdates;
+	GISLibrary::ManualUpdateCatalogues manualCatalogues;
+	std::filesystem::path manualFile;
 
 	opens100_progress progress = nullptr;
 	void* progressUser = nullptr;
@@ -415,6 +427,14 @@ namespace opens100_detail
 	}
 
 	// The attributes of a feature, an information type or a complex attribute, and all below them.
+	// The value of a simple attribute, empty when it is not known. GetValue() gives the text the
+	// portrayal rules know an unknown value by, which is not for the application.
+	inline std::string ValueOf(GF::ThematicAttributeType* attribute)
+	{
+		const auto* simple = dynamic_cast<GF::SimpleAttributeType*>(attribute);
+		return simple != nullptr ? simple->value : attribute->GetValue();
+	}
+
 	inline std::string AttributesJson(FeatureCatalogue* catalogue, const std::vector<GF::ThematicAttributeType*>& attributes)
 	{
 		std::string list = "[";
@@ -433,9 +453,9 @@ namespace opens100_detail
 				continue;
 			}
 			auto* type = catalogue != nullptr ? catalogue->GetSimpleAttribute(code) : nullptr;
-			const std::string value = attribute->GetValue();
+			const std::string value = ValueOf(attribute);
 			std::string item = "{\"code\":" + Quoted(code) + ",\"name\":" + Quoted(type != nullptr ? type->GetName() : code)
-				+ ",\"value\":" + Quoted(value);
+				+ ",\"value\":" + (value.empty() ? std::string("null") : Quoted(value));
 			if (type != nullptr && !type->GetListedValuePointer().empty())
 			{
 				int number = 0;
@@ -462,7 +482,7 @@ namespace opens100_detail
 			{
 				return HasText(complex->carries, text);
 			}
-			return attribute->GetValue().find(text) != std::string::npos;
+			return ValueOf(attribute).find(text) != std::string::npos;
 		});
 	}
 

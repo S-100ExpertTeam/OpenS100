@@ -106,6 +106,7 @@
     <ClCompile Include="S101UpdateTest.cpp" />
     <ClCompile Include="S101UpdateMakeTest.cpp" />
     <ClCompile Include="S98InteroperabilityTest.cpp" />
+    <ClCompile Include="S101EditHistoryTest.cpp" />
     <ClCompile Include="S101VertexEditorTest.cpp" />
     <ClCompile Include="S10XGMLTest.cpp" />
     <ClCompile Include="ChartMeasureTest.cpp" />
