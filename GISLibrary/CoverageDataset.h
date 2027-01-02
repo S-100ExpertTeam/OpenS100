@@ -83,6 +83,9 @@ namespace GISLibrary
 			// the sun is for everything drawn. It is not applied in Base or Standard Display.
 			bool sunIllumination = false;
 			s100::coverage::SunPosition sun;
+			// The depths coloured by a ramp of the mariner's choosing instead of the depth zones
+			// of the portrayal catalogue (not a display of S-98: a look at the grid itself).
+			std::optional<s100::coverage::ColorRamp> colorRamp;
 
 			friend bool operator==(const DepthSettings&, const DepthSettings&) = default;
 		};

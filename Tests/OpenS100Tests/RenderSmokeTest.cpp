@@ -19,6 +19,9 @@
 #pragma push_macro("max")
 #undef min
 #undef max
+#include "include/core/SkBitmap.h"
+#include "include/core/SkCanvas.h"
+#include "include/core/SkColor.h"
 #include "include/core/SkColorSpace.h"
 #include "include/core/SkImageInfo.h"
 #include "include/core/SkPixmap.h"
@@ -56,7 +59,10 @@
 #include "PCOutputSchemaManager.h"
 #include "S100Layer.h"
 #include "SENC_DisplayList.h"
+#include "SENC_TextInstruction.h"
 #include "SkiaViewFrame.h"
+#include "../RenderSkia/SkiaFonts.h"
+#include "../RenderSkia/SkiaRenderer.h"
 #include "../OpenS100/DeviceContextTarget.h"
 #include "S10XGML.h"
 #include "SystemDatabaseSession.h"
@@ -247,6 +253,66 @@ namespace
 					<< std::count(json.begin(), json.end(), '\n') - 2
 					<< ", extent: " << opened->m_mbr.xmin << " " << opened->m_mbr.ymin << " " << opened->m_mbr.xmax << " " << opened->m_mbr.ymax << std::endl;
 				std::ofstream(OutputDirectory() / (cell.stem().string() + ".json"), std::ios::binary) << json;
+			}
+		}
+
+		// S100_RENDER_TEXT, S100_RENDER_ZOOM: the view closes in on the first text that reads as
+		// given, halving what it shows as many times as the number says (4 unless given), to
+		// look at one text of a chart that is crowded when seen whole.
+		{
+			char* value = nullptr;
+			std::size_t length = 0;
+			std::wstring wanted;
+			int halvings = 4;
+			if (_dupenv_s(&value, &length, "S100_RENDER_TEXT") == 0 && value)
+			{
+				const std::string given(value);   // plain letters and digits
+				wanted.assign(given.begin(), given.end());
+				free(value);
+			}
+			value = nullptr;
+			if (_dupenv_s(&value, &length, "S100_RENDER_ZOOM") == 0 && value)
+			{
+				halvings = std::atoi(value);
+				free(value);
+			}
+			SENC_TextInstruction* found = nullptr;
+			for (Layer* opened : gis.GetLayerManager()->layers)
+			{
+				auto* dataset = dynamic_cast<S100SpatialObject*>(opened->m_spatialObject);
+				if (wanted.empty() || found || !dataset || !dataset->pcManager || !dataset->pcManager->displayListSENC)
+				{
+					continue;
+				}
+				for (const auto& [key, instruction] : dataset->pcManager->displayListSENC->displayInstructions)
+				{
+					auto* text = dynamic_cast<SENC_TextInstruction*>(instruction);
+					if (text && text->textPoint && !text->textPoint->elements.empty()
+						&& text->textPoint->elements.front()->text.value == wanted)
+					{
+						found = text;
+						break;
+					}
+				}
+			}
+			for (int i = 0; found && i < halvings; i++)
+			{
+				std::vector<GISLibrary::PointF> points;
+				found->GetDrawPoints(gis.GetScaler(), points);
+				if (points.empty())
+				{
+					break;
+				}
+				// The text is brought to the middle, and the view closes in about it.
+				double mx = 0;
+				double my = 0;
+				gis.GetScaler()->DeviceToWorld(static_cast<long>(points.front().x), static_cast<long>(points.front().y), &mx, &my);
+				gis.MoveMap(kWidth / 2, kHeight / 2, mx, my);
+				gis.ZoomIn(50, kWidth / 2, kHeight / 2);
+			}
+			if (!wanted.empty())
+			{
+				std::cout << "[ text     ] " << (found ? "found" : "not found") << ", 1:" << gis.GetScaler()->GetCurrentScale() << std::endl;
 			}
 		}
 
@@ -2383,4 +2449,89 @@ TEST(RenderSmoke, DrawsWhatARouteCheckFindsOverTheChart)
 	EXPECT_TRUE(canvas.SavePng(png)) << png.string();
 	std::cout << "[ route check ] " << png.string() << " 1:" << gis.GetScaler()->GetCurrentScale() << ", alerts " << result.alerts.size() << std::endl;
 	EXPECT_FALSE(result.alerts.empty());
+}
+
+// FontWeight:Bold of a text instruction reaches the backend as a bold font: the same words take
+// more ink than in the regular weight. The picture shows the four styles under each other.
+TEST(RenderSmoke, ABoldTextTakesMoreInkThanARegularOne)
+{
+	s100::render::SkiaFonts fonts;
+	if (!fonts.AddSystem("Arial"))
+	{
+		GTEST_SKIP() << "the system has no Arial";
+	}
+
+	const int width = 420;
+	const int rowHeight = 40;
+	SkBitmap bitmap;
+	ASSERT_TRUE(bitmap.tryAllocPixels(SkImageInfo::Make(width, rowHeight * 4, kBGRA_8888_SkColorType, kOpaque_SkAlphaType)));
+	SkCanvas canvas(bitmap);
+	canvas.clear(SK_ColorWHITE);
+
+	s100::render::SkiaResources resources;
+	resources.fonts = &fonts;
+	s100::render::SkiaRenderer renderer(canvas, resources);
+
+	const auto inkOfRow = [&](int row) {
+		long long ink = 0;
+		for (int y = row * rowHeight; y < (row + 1) * rowHeight; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				ink += 255 - static_cast<int>(SkColorGetG(bitmap.getColor(x, y)));
+			}
+		}
+		return ink;
+	};
+
+	const std::string words = "Dredged area 5.5m";
+	int row = 0;
+	for (const bool bold : { false, true })
+	{
+		for (const bool italic : { false, true })
+		{
+			s100::render::TextFont font;
+			font.size = 24.0f;
+			font.bold = bold;
+			font.italic = italic;
+			renderer.FillText(words + (bold ? " Bold" : " Medium") + (italic ? " Italics" : ""),
+				{ 8.0f, static_cast<float>(row * rowHeight + 6) }, font, { 0.0f, 0.0f, 0.0f, 1.0f });
+			row++;
+		}
+	}
+
+	// The same words in both weights, measured: bold is wider too.
+	s100::render::TextFont regular;
+	regular.size = 24.0f;
+	s100::render::TextFont bold = regular;
+	bold.bold = true;
+	EXPECT_GT(renderer.MeasureText(words, bold).width, 0.0f);
+
+	SkBitmap pair;
+	ASSERT_TRUE(pair.tryAllocPixels(SkImageInfo::Make(width, rowHeight * 2, kBGRA_8888_SkColorType, kOpaque_SkAlphaType)));
+	SkCanvas pairCanvas(pair);
+	pairCanvas.clear(SK_ColorWHITE);
+	s100::render::SkiaRenderer pairRenderer(pairCanvas, resources);
+	pairRenderer.FillText(words, { 8.0f, 6.0f }, regular, { 0.0f, 0.0f, 0.0f, 1.0f });
+	pairRenderer.FillText(words, { 8.0f, static_cast<float>(rowHeight + 6) }, bold, { 0.0f, 0.0f, 0.0f, 1.0f });
+	long long regularInk = 0;
+	long long boldInk = 0;
+	for (int y = 0; y < rowHeight * 2; y++)
+	{
+		for (int x = 0; x < width; x++)
+		{
+			(y < rowHeight ? regularInk : boldInk) += 255 - static_cast<int>(SkColorGetG(pair.getColor(x, y)));
+		}
+	}
+	EXPECT_GT(regularInk, 0);
+	EXPECT_GT(boldInk, regularInk + regularInk / 10);
+	EXPECT_GT(inkOfRow(2), 0);
+
+	SkDynamicMemoryWStream encoded;
+	ASSERT_TRUE(SkPngEncoder::Encode(&encoded, bitmap.pixmap(), SkPngEncoder::Options()));
+	std::vector<char> bytes(encoded.bytesWritten());
+	encoded.copyTo(bytes.data());
+	const auto png = OutputDirectory() / "text-font-weight.png";
+	std::ofstream(png, std::ios::binary | std::ios::trunc).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+	std::cout << "[ font weight ] " << png.string() << " ink regular " << regularInk << ", bold " << boldInk << std::endl;
 }

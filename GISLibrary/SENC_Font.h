@@ -19,4 +19,6 @@ public:
 	void setItalics();
 	bool isItalics();
 
+	bool isBold() const;
+
 };

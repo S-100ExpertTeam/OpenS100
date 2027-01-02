@@ -35,6 +35,33 @@ namespace s100::coverage
         return (180 / std::numbers::pi) * (2 * std::atan(std::exp(y * Degree)) - std::numbers::pi / 2);
     }
 
+    CellColor rampCellColor(const ColorRamp& ramp, double lower, double upper)
+    {
+        if (ramp.stops.empty())
+        {
+            return [](double) -> std::optional<Rgba> { return std::nullopt; };
+        }
+        return [stops = ramp.stops, classes = ramp.classes, lower, upper](double value) -> std::optional<Rgba> {
+            if (std::isnan(value))
+            {
+                return std::nullopt;
+            }
+            double f = upper > lower ? std::clamp((value - lower) / (upper - lower), 0.0, 1.0) : 0.0;
+            if (classes > 0)
+            {
+                // The band the value is in, at the middle of a ramp of one band, else from end to end.
+                const int band = std::min(static_cast<int>(f * classes), classes - 1);
+                f = classes > 1 ? static_cast<double>(band) / (classes - 1) : 0.5;
+            }
+            const double at = f * (stops.size() - 1);
+            const std::size_t from = std::min(static_cast<std::size_t>(at), stops.size() - 1);
+            const std::size_t to = std::min(from + 1, stops.size() - 1);
+            const double t = at - static_cast<double>(from);
+            const auto lerp = [t](std::uint8_t a, std::uint8_t b) { return channel(a + (static_cast<double>(b) - a) * t); };
+            return Rgba{ lerp(stops[from].r, stops[to].r), lerp(stops[from].g, stops[to].g), lerp(stops[from].b, stops[to].b), 255 };
+        };
+    }
+
     CellColor lookupCellColor(std::span<const LookupEntry> lookup, const ColorResolver& resolve)
     {
         struct Colors

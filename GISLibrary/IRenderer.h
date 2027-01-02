@@ -178,11 +178,12 @@ namespace s100::render
 	};
 
 	// The font of a text. The typeface is the backend's (the display font of the application);
-	// the painter says how large and whether slanted.
+	// the painter says how large, and whether slanted or bold.
 	struct TextFont
 	{
 		float size = 0.0f;      // the height of the font, in device pixels
 		bool italic = false;
+		bool bold = false;
 	};
 
 	class IRenderer

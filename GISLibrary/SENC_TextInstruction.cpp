@@ -154,7 +154,8 @@ void SENC_TextInstruction::FromS100Instruction(S100_Instruction* s100Instruction
 				}
 
 				//e2->font.slant = static_cast<int>(std::wcstol(e1->GetFont()->GetSlant().c_str(), nullptr, 10));
-				e2->font.weight = static_cast<int>(std::wcstol(e1->GetFont()->GetWeightW().c_str(), nullptr, 10));
+				// The weight is a name (Light, Medium, Bold); a font that names none keeps the weight it had.
+				e2->font.weight = SENC_CommonFuc::GetFontWeight(e1->GetFont()->GetWeightW());
 			}
 
 			if (e1->GetForground())

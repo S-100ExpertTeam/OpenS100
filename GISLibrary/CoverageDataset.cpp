@@ -1004,8 +1004,11 @@ namespace GISLibrary
 			// The sun lights depths: the grids of S-102.
 			const bool sunlit = SunIlluminationActive() && isProduct(source, "S-102");
 			const auto& sun = settings().sun;
-			const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
-				static_cast<int>(GetMapProjection()), sunlit, sun.azimuth, sun.elevation);
+			// A colour ramp of the mariner's replaces the lookup table of the depths (S-102).
+			const auto& ramp = settings().colorRamp;
+			const bool ramped = ramp && !ramp->stops.empty() && isProduct(source, "S-102");
+			const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}|{}", paletteName(), *timeIndex, source->revision(),
+				static_cast<int>(GetMapProjection()), sunlit, sun.azimuth, sun.elevation, ramped ? settingsVersion() : 0);
 			Image& image = images_[fill.featureId];
 			if (image.key != key || !image.raster)
 			{
@@ -1015,8 +1018,12 @@ namespace GISLibrary
 				{
 					continue;
 				}
-				const auto colorOf = s100::coverage::lookupCellColor(fill.instruction.lookup,
-					[this](std::string_view token) { return ResolveColor(token); });
+				const double rampFill = feature->components[*component].fillValue;
+				const std::optional<s100::coverage::ValueRange> rampRange = !ramped ? std::nullopt
+					: ramp->range ? ramp->range : s100::coverage::valueRange(*values, rampFill);
+				const auto colorOf = rampRange
+					? s100::coverage::rampCellColor(*ramp, rampRange->min, rampRange->max)
+					: s100::coverage::lookupCellColor(fill.instruction.lookup, [this](std::string_view token) { return ResolveColor(token); });
 				// Rows evenly spaced in latitude, one for each row of a geographic grid, so that no
 				// cell moves off its place: on Mercator the image is drawn in bands of rows
 				// (drawRowBands), and about a pole it is resampled when its bitmap is made.

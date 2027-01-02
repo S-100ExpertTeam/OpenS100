@@ -55,6 +55,8 @@ namespace s100::coverage
         std::uint8_t r = 0;
         std::uint8_t g = 0;
         std::uint8_t b = 0;
+
+        friend bool operator==(const Rgb&, const Rgb&) = default;
     };
 
     // The colour of a value, or std::nullopt to leave its cell empty.
@@ -65,6 +67,23 @@ namespace s100::coverage
     // Colours values by a CoverageFill lookup table: the first matching entry's colour (with its
     // transparency as alpha, lerped across the range for a gradient); no match leaves the cell empty.
     [[nodiscard]] CellColor lookupCellColor(std::span<const LookupEntry> lookup, const ColorResolver& resolve);
+
+    // A colour ramp a grid is coloured by instead of a lookup table: the colours of its stops
+    // spread evenly from the lowest value to the highest. With `classes` the range is cut into
+    // that many bands of one colour each; without (0) the colours run into each other.
+    struct ColorRamp
+    {
+        std::vector<Rgb> stops;
+        int classes = 0;
+        // The values the ramp runs over; those of the grid drawn when not given.
+        std::optional<ValueRange> range;
+
+        friend bool operator==(const ColorRamp&, const ColorRamp&) = default;
+    };
+
+    // Colours values by the ramp over `lower`..`upper`; a value outside gets the colour of the
+    // end it is beyond. Every cell is left empty by a ramp without stops.
+    [[nodiscard]] CellColor rampCellColor(const ColorRamp& ramp, double lower, double upper);
 
     class CoverageRaster final
     {

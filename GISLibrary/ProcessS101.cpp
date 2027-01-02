@@ -1046,6 +1046,14 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 					stateCommands.v_FontSlant = value;
 				}
 			}
+			else if (sizeForIndex == 10)
+			{
+				// "FontWeight:Bold"
+				if (tag.compare("FontWeight") == 0)
+				{
+					stateCommands.v_FontWeight = value;
+				}
+			}
 			else if (sizeForIndex == 11)
 			{
 				// "LocalOffset:-3.51,3.51"
@@ -1197,6 +1205,16 @@ bool ProcessS101::LUA_ParsingDrawingInstructions(std::string_view featureID, std
 							}
 
 							element->GetFont()->SetSlant(std::wstring(stateCommands.v_FontSlant.begin(), stateCommands.v_FontSlant.end()));
+						}
+
+						if (stateCommands.v_FontWeight.size() > 0)
+						{
+							if (!element->GetFont())
+							{
+								element->SetFont(new S100_Font());
+							}
+
+							element->GetFont()->SetWeight(stateCommands.v_FontWeight);
 						}
 
 						if (stateCommands.v_FontColor.size() > 0)

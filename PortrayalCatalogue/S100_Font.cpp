@@ -62,5 +62,6 @@ std::wstring S100_Font::GetProportionW() { return toWide(proportion); }
 
 bool S100_Font::isUpright()
 {
-	return slant.compare("Upright") == 0;
+	// A font that names no slant is upright: only Italics slants it.
+	return slant.compare("Italics") != 0;
 }
