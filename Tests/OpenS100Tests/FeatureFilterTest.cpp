@@ -4,6 +4,7 @@
 #include "TestPaths.h"
 #include "FeatureCatalogue.h"
 #include "FeatureFilter.h"
+#include "GF_ComplexAttributeType.h"
 #include "GF_FeatureType.h"
 #include "S100Layer.h"
 #include "S101Cell.h"
@@ -29,6 +30,25 @@ TEST(FeatureFilter, ComparesNumbersAsNumbersAndTextOnlyForEquality)
 	EXPECT_FALSE(FilterAccepts("Busan", FilterOperator::Greater, "Aewol")) << "text has no order here";
 	EXPECT_FALSE(FilterAccepts("12 m", FilterOperator::Greater, "5")) << "not wholly a number";
 	EXPECT_FALSE(FilterAccepts("", FilterOperator::Equal, "0"));
+}
+
+TEST(FeatureFilter, LooksWithinComplexAttributesAtAnyDepth)
+{
+	GF::FeatureType feature;
+	auto* outer = new GF::ComplexAttributeType();
+	outer->SetCode("sectorCharacteristics");
+	outer->AddComplexAttribute("featureName")->AddSubSimpleAttribute(FCD::S100_CD_AttributeValueType::text, "name", std::string("Busan Hang"));
+	feature.attributes.push_back(outer);
+
+	FeatureFilter filter;
+	filter.attributeCode = "name";
+	filter.value = "busan hang";
+	EXPECT_TRUE(FilterAccepts(feature, L"LightSectored", filter));
+	filter.value = "Ulsan";
+	EXPECT_FALSE(FilterAccepts(feature, L"LightSectored", filter));
+	filter.value = "busan hang";
+	filter.featureCode = L"LightAllAround";
+	EXPECT_FALSE(FilterAccepts(feature, L"LightSectored", filter));
 }
 
 TEST(FeatureFilter, ChoosesTheFeaturesOfATypeByTheValueOfAnAttribute)

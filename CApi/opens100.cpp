@@ -4,11 +4,61 @@
 
 #include "Detail/View.h"
 
+#include "../GISLibrary/FeatureFilter.h"
+
 #ifndef OPENS100_VERSION
 #define OPENS100_VERSION "0.0.0"
 #endif
 
 using namespace opens100_detail;
+
+namespace
+{
+	// At most `most` features of the datasets of a layer that `chosen` takes, as JSON.
+	template <typename Chosen>
+	const char* FeaturesOf(const opens100_view* view, int layer, int most, Chosen chosen)
+	{
+		Layer* in = LayerAt(view, layer);
+		if (in == nullptr)
+		{
+			return NoText(view, "no such layer");
+		}
+		std::string list = "[";
+		int found = 0;
+		for (S100SpatialObject* dataset : DatasetsOf(in))
+		{
+			for (int i = 0; i < dataset->GetFeatureCount() && found < most; i++)
+			{
+				GF::FeatureType* feature = dataset->GetFeatureTypeByIndex(i);
+				if (feature == nullptr)
+				{
+					continue;
+				}
+				GISLibrary::PickedFeature row;
+				row.code = dataset->GetFeatureTypeCodeByID(feature->GetID());
+				if (!chosen(*feature, row.code))
+				{
+					continue;
+				}
+				row.id = feature->GetIDAsWString();
+				row.lon = row.lat = NAN;
+				if (!feature->IsNoGeometry() && feature->GetGeometry() != nullptr)
+				{
+					// The middle of what holds the geometry.
+					row.geometry = feature->GetGeometry()->GetType();
+					const MBR box = feature->GetGeometry()->GetMBR();
+					row.lon = (box.xmin + box.xmax) / 2;
+					row.lat = (box.ymin + box.ymax) / 2;
+					inverseProjection(row.lon, row.lat);
+				}
+				row.relations = feature->GetFeatureRelationCount() + feature->GetInformationRelationCount();
+				Append(list, FeatureJson(layer, *dataset, row));
+				found++;
+			}
+		}
+		return Keep(view, list + "]");
+	}
+}
 
 extern "C" {
 
@@ -801,45 +851,36 @@ const char* opens100_view_information(const opens100_view* view, int layer, cons
 const char* opens100_view_find(const opens100_view* view, int layer, const char* code, const char* text, int most)
 {
 	return Text(view, [&]() -> const char* {
-		Layer* in = LayerAt(view, layer);
-		if (in == nullptr)
+		return FeaturesOf(view, layer, most, [&](GF::FeatureType& feature, const std::wstring& type) {
+			return (code == nullptr || pugi::as_utf8(type) == code) && (text == nullptr || HasText(feature.attributes, text));
+		});
+	});
+}
+
+const char* opens100_view_find_by_value(const opens100_view* view, int layer, const char* code, const char* attribute, const char* comparison,
+	const char* value, int most)
+{
+	return Text(view, [&]() -> const char* {
+		using GISLibrary::FilterOperator;
+		GISLibrary::FeatureFilter filter;
+		filter.featureCode = code != nullptr ? pugi::as_wide(code) : std::wstring();
+		filter.attributeCode = attribute != nullptr ? attribute : "";
+		filter.value = value != nullptr ? value : "";
+		if (filter.attributeCode.empty() || comparison == nullptr || value == nullptr)
 		{
-			return NoText(view, "no such layer");
+			return NoText(view, "an attribute, a comparison and a value are needed");
 		}
-		std::string list = "[";
-		int found = 0;
-		for (S100SpatialObject* dataset : DatasetsOf(in))
+		const std::wstring sign = pugi::as_wide(comparison);
+		const FilterOperator all[] = { FilterOperator::Greater, FilterOperator::GreaterOrEqual, FilterOperator::Equal, FilterOperator::Less, FilterOperator::LessOrEqual };
+		const auto known = std::ranges::find_if(all, [&](FilterOperator op) { return sign == GISLibrary::FilterOperatorText(op); });
+		if (known == std::end(all))
 		{
-			for (int i = 0; i < dataset->GetFeatureCount() && found < most; i++)
-			{
-				GF::FeatureType* feature = dataset->GetFeatureTypeByIndex(i);
-				if (feature == nullptr)
-				{
-					continue;
-				}
-				GISLibrary::PickedFeature row;
-				row.code = dataset->GetFeatureTypeCodeByID(feature->GetID());
-				if ((code != nullptr && pugi::as_utf8(row.code) != code) || (text != nullptr && !HasText(feature->attributes, text)))
-				{
-					continue;
-				}
-				row.id = feature->GetIDAsWString();
-				row.lon = row.lat = NAN;
-				if (!feature->IsNoGeometry() && feature->GetGeometry() != nullptr)
-				{
-					// The middle of what holds the geometry.
-					row.geometry = feature->GetGeometry()->GetType();
-					const MBR box = feature->GetGeometry()->GetMBR();
-					row.lon = (box.xmin + box.xmax) / 2;
-					row.lat = (box.ymin + box.ymax) / 2;
-					inverseProjection(row.lon, row.lat);
-				}
-				row.relations = feature->GetFeatureRelationCount() + feature->GetInformationRelationCount();
-				Append(list, FeatureJson(layer, *dataset, row));
-				found++;
-			}
+			return NoText(view, "a comparison is one of > >= = < <=");
 		}
-		return Keep(view, list + "]");
+		filter.op = *known;
+		return FeaturesOf(view, layer, most, [&](GF::FeatureType& feature, const std::wstring& type) {
+			return GISLibrary::FilterAccepts(feature, type, filter);
+		});
 	});
 }
 

@@ -59,6 +59,38 @@ int opens100_view_set_sun(opens100_view* view, int lit, double azimuth, double e
 	});
 }
 
+int opens100_view_set_depth_colors(opens100_view* view, const unsigned int* colors, int count, int classes, double lowest, double highest)
+{
+	return Guarded(view, [&] {
+		auto settings = CoverageDataset::GetDepthSettings();
+		settings.colorRamp.reset();
+		if (count != 0)
+		{
+			if (colors == nullptr || count < 0 || count > 256 || classes < 0 || classes > 256)
+			{
+				return Fail(view, "the colours are 1 to 256, in 0 to 256 bands");
+			}
+			s100::coverage::ColorRamp ramp;
+			for (int i = 0; i < count; i++)
+			{
+				ramp.stops.push_back({ static_cast<std::uint8_t>(colors[i] >> 24), static_cast<std::uint8_t>(colors[i] >> 16), static_cast<std::uint8_t>(colors[i] >> 8) });
+			}
+			ramp.classes = classes;
+			if (std::isnan(lowest) != std::isnan(highest) || (!std::isnan(lowest) && !(std::isfinite(lowest) && std::isfinite(highest) && lowest < highest)))
+			{
+				return Fail(view, "the lowest depth is less than the highest, or both are NAN");
+			}
+			if (!std::isnan(lowest))
+			{
+				ramp.range = s100::coverage::ValueRange{ lowest, highest };
+			}
+			settings.colorRamp = std::move(ramp);
+		}
+		CoverageDataset::SetDepthSettings(settings);
+		return 1;
+	});
+}
+
 int opens100_view_set_water_level_adjustment(opens100_view* view, const char* from, const char* to)
 {
 	return Guarded(view, [&] {
@@ -101,6 +133,18 @@ const char* opens100_view_depth_state(const opens100_view* view)
 		{
 			Append(issues, Quoted("time"));
 		}
+		std::string ramp = "null";
+		if (settings.colorRamp)
+		{
+			std::string colors = "[";
+			for (const auto& stop : settings.colorRamp->stops)
+			{
+				Append(colors, std::to_string(static_cast<unsigned int>(stop.r) << 24 | static_cast<unsigned int>(stop.g) << 16 | static_cast<unsigned int>(stop.b) << 8 | 0xffu));
+			}
+			const auto& range = settings.colorRamp->range;
+			ramp = "{\"colors\":" + colors + "],\"classes\":" + std::to_string(settings.colorRamp->classes) + ",\"lowest\":"
+				+ (range ? Number(range->min) : std::string("null")) + ",\"highest\":" + (range ? Number(range->max) : std::string("null")) + "}";
+		}
 		const auto span = CoverageDataset::WaterLevelTimeSpan();
 		std::string from = "null", to = "null";
 		if (adjusted)
@@ -113,7 +157,7 @@ const char* opens100_view_depth_state(const opens100_view* view)
 			+ ",\"uncertainty\":" + (settings.adjustment.uncertainty ? "true" : "false")
 			+ ",\"sun\":{\"on\":" + (settings.sunIllumination ? "true" : "false") + ",\"shown\":" + (CoverageDataset::SunIlluminationActive() ? "true" : "false")
 			+ ",\"azimuth\":" + Number(settings.sun.azimuth) + ",\"elevation\":" + Number(settings.sun.elevation)
-			+ "},\"waterLevel\":{\"from\":" + from + ",\"to\":" + to + ",\"applied\":" + (status.applied > 0 ? "true" : "false")
+			+ "},\"colors\":" + ramp + ",\"waterLevel\":{\"from\":" + from + ",\"to\":" + to + ",\"applied\":" + (status.applied > 0 ? "true" : "false")
 			+ ",\"indication\":" + (indication ? Quoted(*indication) : std::string("null")) + ",\"issues\":" + issues + "],\"chartDatum\":"
 			+ DatumJson(status.s102Datum) + ",\"waterLevelDatum\":" + DatumJson(status.s104Datum) + ",\"firstRecord\":"
 			+ (span ? Quoted(TimeText(span->first)) : std::string("null")) + ",\"lastRecord\":" + (span ? Quoted(TimeText(span->second)) : std::string("null")) + "}}");

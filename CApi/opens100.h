@@ -242,6 +242,13 @@ OPENS100_C_API const char* opens100_view_information(const opens100_view* view, 
  * opens100_view_pick. At most `limit` of them. Case counts. */
 OPENS100_C_API const char* opens100_view_find(const opens100_view* view, int layer, const char* code, const char* text, int limit);
 
+/* The features of a layer whose type has the code `code` (NULL: any type) and that have an
+ * attribute, at any depth, whose value compares so with `value`: ">", ">=", "=", "<" or "<=".
+ * Numbers are compared as numbers; text is only equal or not, whatever its case. The value of an
+ * enumeration is its code. As the JSON of opens100_view_pick, at most `limit` of them. */
+OPENS100_C_API const char* opens100_view_find_by_value(const opens100_view* view, int layer, const char* code, const char* attribute,
+	const char* comparison, const char* value, int limit);
+
 /* Marks a feature in red in the draws that follow, until another is marked. NULL for the
  * identifier marks none. */
 OPENS100_C_API int opens100_view_set_highlight(opens100_view* view, int layer, const char* dataset, const char* id);
@@ -537,9 +544,18 @@ OPENS100_C_API int opens100_view_remove_waypoint(opens100_view* view, int index)
 /* The turn radius at a waypoint and the leg that leads to it. */
 OPENS100_C_API int opens100_view_set_waypoint(opens100_view* view, int index, double radius, double port, double starboard, double speed);
 
-/* Checks the route against the S-101 charts shown (S-98 11.9) and marks what it finds in the draws
- * that follow, until the route changes. Returns JSON: {"priority":"Alarm"|null,"alerts":[{"leg",
- * "priority","message","alert","code","id","dataset"}]}. Only charts that are open are checked. */
+/* Where a ship is on the route that has sailed `distance` nautical miles of it, and then so many
+ * seconds more at the speed of each leg (`speed` knots on a leg that has none), as JSON:
+ * {"distance","longitude","latitude","course","speed","waypoint" (the index of the one ahead),
+ * "finished"}. To simulate own ship, give the distance back with the seconds since, and the place to
+ * opens100_view_set_own_ship. */
+OPENS100_C_API const char* opens100_view_sail_route(const opens100_view* view, double distance, double seconds, double speed);
+
+/* Checks the route against the charts (S-98 11.9) and marks what it finds in the draws that
+ * follow, until the route changes: the layers shown, and of the database and of an exchange set the
+ * datasets along the whole route, whatever the view shows. Returns JSON: {"priority":"Alarm"|null,
+ * "alerts":[{"leg","priority","message","alert","code","id","dataset"}],"charts","leftOut"}: how
+ * many datasets were searched, and how many were not because there are too many along the route. */
 OPENS100_C_API const char* opens100_view_check_route(opens100_view* view);
 
 /* What lies ahead of own ship within so many minutes, and so many metres to both sides together,
@@ -577,14 +593,22 @@ OPENS100_C_API int opens100_view_set_depth_uncertainty(opens100_view* view, int 
  * elevation (5 to 90). It is not drawn in the base and standard display. */
 OPENS100_C_API int opens100_view_set_sun(opens100_view* view, int lit, double azimuth, double elevation);
 
+/* Draws the depths in colours of the caller in place of the depth zones of the chart (which is not a
+ * display of S-98): `count` colours, 0xRRGGBBAA of which the alpha is not used, spread evenly from
+ * the lowest depth to the highest in metres, or NAN for both to take those of each grid. With
+ * `classes` they are that many bands of one colour, with 0 they run into each other. A count of 0
+ * goes back to the chart. */
+OPENS100_C_API int opens100_view_set_depth_colors(opens100_view* view, const unsigned int* colors, int count, int classes, double lowest, double highest);
+
 /* Adds the water levels of the S-104 datasets that are open to the depths: those at a time
  * ("2024-01-02T03:00:00Z"), or the lowest from one time to another. NULL for both turns it off. */
 OPENS100_C_API int opens100_view_set_water_level_adjustment(opens100_view* view, const char* from, const char* to);
 
 /* The depth settings, and what the water level adjustment did at the last draw, as JSON:
  * {"safetyContour","shallowContour","deepContour","enhancedSafetyContour","uncertainty","sun":{"on",
- * "shown","azimuth","elevation"},"waterLevel":{"from","to","applied","indication","issues":["datums",
- * "time"],"chartDatum","waterLevelDatum","firstRecord","lastRecord"}}. The indication ("WLA 03:00
+ * "shown","azimuth","elevation"},"colors":null|{"colors","classes","lowest","highest"},"waterLevel":
+ * {"from","to","applied","indication","issues":["datums","time"],"chartDatum","waterLevelDatum",
+ * "firstRecord","lastRecord"}}. The indication ("WLA 03:00
  * 02 Jan 2024") has to be on the screen while it is not null. Of the issues, "datums" is that the
  * vertical datums of S-102 and S-104 differ, "time" that the S-104 data do not cover the time. */
 OPENS100_C_API const char* opens100_view_depth_state(const opens100_view* view);

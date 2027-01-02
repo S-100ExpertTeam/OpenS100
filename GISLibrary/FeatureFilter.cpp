@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "FeatureFilter.h"
 
+#include "GF_ComplexAttributeType.h"
 #include "GF_FeatureType.h"
 #include "S100SpatialObject.h"
 
@@ -47,6 +48,20 @@ namespace
 			return std::tolower(x) == std::tolower(y);
 		});
 	}
+
+	// Of the attributes, and of those within the complex ones.
+	bool AnyAccepted(const std::vector<GF::ThematicAttributeType*>& attributes, const GISLibrary::FeatureFilter& filter)
+	{
+		return std::any_of(attributes.begin(), attributes.end(), [&](GF::ThematicAttributeType* attribute)
+		{
+			if (const auto* complex = dynamic_cast<const GF::ComplexAttributeType*>(attribute))
+			{
+				return AnyAccepted(complex->carries, filter);
+			}
+			return attribute && attribute->IsSimple() && attribute->GetCode() == filter.attributeCode
+				&& GISLibrary::FilterAccepts(attribute->GetValue(), filter.op, filter.value);
+		});
+	}
 }
 
 namespace GISLibrary
@@ -81,6 +96,15 @@ namespace GISLibrary
 		return op == FilterOperator::Equal && SameText(Trimmed(featureValue), Trimmed(value));
 	}
 
+	bool FilterAccepts(GF::FeatureType& feature, const std::wstring& featureCode, const FeatureFilter& filter)
+	{
+		if (!filter.featureCode.empty() && featureCode != filter.featureCode)
+		{
+			return false;
+		}
+		return filter.attributeCode.empty() || AnyAccepted(feature.attributes, filter);
+	}
+
 	std::vector<std::wstring> FilterFeatures(S100SpatialObject& dataset, const FeatureFilter& filter)
 	{
 		std::vector<std::wstring> found;
@@ -92,18 +116,7 @@ namespace GISLibrary
 			{
 				continue;
 			}
-			if (!filter.featureCode.empty() && dataset.GetFeatureTypeCodeByID(feature->GetID()) != filter.featureCode)
-			{
-				continue;
-			}
-			bool accepted = filter.attributeCode.empty();
-			for (int a = 0; !accepted && a < feature->GetAttributeCount(); ++a)
-			{
-				auto* attribute = feature->GetAttribute(a);
-				accepted = attribute && attribute->IsSimple() && attribute->GetCode() == filter.attributeCode
-					&& FilterAccepts(attribute->GetValue(), filter.op, filter.value);
-			}
-			if (accepted)
+			if (FilterAccepts(*feature, dataset.GetFeatureTypeCodeByID(feature->GetID()), filter))
 			{
 				found.push_back(feature->GetIDAsWString());
 			}

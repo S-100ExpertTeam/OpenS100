@@ -5,6 +5,8 @@ import unittest
 from opens100 import Constants
 from support import GRIDS, ViewTest
 
+NAN = float("nan")
+
 DEPTHS = GRIDS / "102XX00DEPTH12.h5"
 DEPTHS_OF_ANOTHER_DATUM = GRIDS / "102XX00DEPTH15.h5"
 LEVELS = GRIDS / "104XX00LEVEL12.h5"
@@ -71,6 +73,28 @@ class DepthsTest(ViewTest):
         view.do.set_sun(0, 0.0, 0.0)
         self.assertEqual(len({east, west, view.picture()}), 3)
         self.assertFails(view.set_sun(1, 0.0, 2.0))
+
+    def test_colours(self):
+        view = self.view
+        self.assertIsNone(self.state()["colors"])
+        blue_to_red = [0x0000FFFF, 0xFF0000FF]
+        view.do.set_depth_colors(blue_to_red, 2, 0, NAN, NAN)
+        pictures = [self.before, view.picture()]
+        self.assertEqual(self.state()["colors"], {"colors": blue_to_red, "classes": 0, "lowest": None, "highest": None})
+        view.do.set_depth_colors(blue_to_red, 2, 4, 0.0, 40.0)
+        pictures.append(view.picture())
+        seen = {self.pixel(x, 300) for x in range(0, 800, 4)}
+        self.assertLessEqual({(0, 0, 255), (85, 0, 170), (170, 0, 85), (255, 0, 0)}, seen, "the four bands")
+        self.assertEqual(len(set(pictures)), 3)
+        self.assertFails(view.set_depth_colors(blue_to_red, 2, 0, 40.0, 0.0))
+        self.assertFails(view.set_depth_colors(None, 2, 0, NAN, NAN))
+        view.do.set_depth_colors(None, 0, 0, NAN, NAN)
+        self.assertEqual(view.picture(), self.before)
+
+    def pixel(self, x, y):
+        picture, width, _ = self.view.last_picture()
+        blue, green, red = picture[(y * width + x) * 4:][:3]
+        return red, green, blue
 
     def test_contours_are_those_of_s101_too(self):
         view = self.view

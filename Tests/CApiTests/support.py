@@ -52,3 +52,19 @@ class ViewTest(unittest.TestCase):
 
     def ids(self, code, layer=0, limit=5000):
         return [each["id"] for each in self.view.json.find(layer, code, None, limit)]
+
+
+class DatabaseTest(ViewTest):
+    def setUp(self):
+        super().setUp()
+        self.database = self.folder / "DB"
+        self.view.do.open_database(self.database)
+        for path in ("FC/S-101_FC.xml", "PC/S101_Portrayal"):
+            installed = self.install(PROGRAM_DATA / path)
+            self.assertEqual(installed["results"][0]["outcome"], "added")
+
+    def install(self, path):
+        return self.view.json.import_(path)
+
+    def datasets(self):
+        return self.view.json.installed()["datasets"]

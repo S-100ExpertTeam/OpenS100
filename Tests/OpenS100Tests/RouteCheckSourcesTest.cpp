@@ -10,6 +10,7 @@
 #include "../GISLibrary/LayerManager.h"
 #include "../GISLibrary/RouteCheck.h"
 #include "../GISLibrary/RouteCheckSources.h"
+#include "../GISLibrary/S100SpatialObject.h"
 #include "../GeoMetryLibrary/GeoCommonFuc.h"
 
 #include <filesystem>
@@ -47,6 +48,8 @@ TEST(RouteCheckSources, TakesASourceFromEveryChartThatIsOnAndTheSameChartsGiveTh
 
 	auto found = GISLibrary::CollectRouteCheckSources(*gis.GetLayerManager());
 	ASSERT_EQ(found.sources.size(), 1u);
+	ASSERT_EQ(found.datasets.size(), 1u);
+	EXPECT_EQ(static_cast<void*>(found.datasets[0]), static_cast<void*>(dynamic_cast<S100SpatialObject*>(gis.GetLayerManager()->layers.front()->m_spatialObject)));
 	EXPECT_NE(found.portrayal, nullptr);
 	EXPECT_NE(found.sources[0].catalogue, nullptr) << "the alert catalogue of the portrayal catalogue";
 	EXPECT_EQ(found.catalogues.size(), 1u);

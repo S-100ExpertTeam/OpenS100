@@ -125,6 +125,7 @@ namespace GISLibrary
 			}
 			const std::string name = pugi::as_utf8(cell.layer->GetLayerName());
 			found.sources.push_back(s100::alert::AlertSourceOf(*cell.displayList, name, name, catalogue));
+			found.datasets.push_back(cell.dataset);
 			// Where a cell of a larger scale has data, what this one flags is left out.
 			found.sources.back().coverage = s100::alert::AlertCoverageOf(*cell.dataset);
 			// How far out its positions may be, for the Uncertainty selector.

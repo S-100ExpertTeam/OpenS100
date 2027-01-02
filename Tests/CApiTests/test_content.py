@@ -48,6 +48,24 @@ class FeaturesTest(ViewTest):
                     if each["code"] == "featureName" for part in each["attributes"] if part["code"] == "name")
         self.assertIn(named["id"], [each["id"] for each in self.view.json.find(0, None, name, 50)])
 
+    def test_find_by_value(self):
+        def found(*arguments):
+            return {each["id"] for each in self.view.json.find_by_value(0, *arguments, 5000)}
+
+        areas = set(self.ids("DepthArea"))
+        deep = found("DepthArea", "depthRangeMinimumValue", ">=", "10")
+        shallow = found("DepthArea", "depthRangeMinimumValue", "<", "10")
+        self.assertTrue(deep and shallow)
+        self.assertEqual((deep | shallow, deep & shallow), (areas, set()))
+        self.assertLess(found("DepthArea", "depthRangeMinimumValue", "=", "10.0"), deep)
+        # Within a complex attribute, of any type, and text whatever its case.
+        name = next(part["value"] for each in self.view.json.feature(0, None, self.ids("SeaAreaNamedWaterArea")[0])["attributes"]
+                    if each["code"] == "featureName" for part in each["attributes"] if part["code"] == "name")
+        self.assertIn(self.ids("SeaAreaNamedWaterArea")[0], found(None, "name", "=", name.upper()))
+        self.assertEqual(len(self.view.json.find_by_value(0, "DepthArea", "depthRangeMinimumValue", "<", "10", 2)), 2)
+        self.assertFails(self.view.find_by_value(0, None, "name", "like", "x", 5))
+        self.assertFails(self.view.find_by_value(0, None, None, "=", "x", 5))
+
     def test_information(self):
         for found in self.view.json.find(0, None, None, 300):
             linked = self.view.json.feature(0, None, found["id"])["informations"] if found["associations"] else []

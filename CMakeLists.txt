@@ -371,7 +371,7 @@ if(OPENS100_BUILD_C_API_TESTS)
     endif()
     find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     enable_testing()
-    foreach(name IN ITEMS api view content settings over edit grids database)
+    foreach(name IN ITEMS api view content settings over edit grids database report)
         add_test(NAME c_api_${name}
             COMMAND "${Python3_EXECUTABLE}" -B -m unittest -v test_${name}
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Tests/CApiTests")

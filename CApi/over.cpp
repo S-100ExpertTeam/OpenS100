@@ -8,14 +8,16 @@
 #include "../GISLibrary/ColorPalette.h"
 #include "../GISLibrary/PCOutputSchemaManager.h"
 #include "../GISLibrary/RouteCheckLayer.h"
+#include "../GISLibrary/RouteCheckSources.h"
 #include "../GISLibrary/RouteLayer.h"
 #include "../GISLibrary/ShipLayer.h"
 #include "../GISLibrary/SymbolPicture.h"
 #include "../GISLibrary/ViewingDate.h"
 #include "../Route/RouteFile.h"
+#include "../Route/RouteSimulation.h"
 
 #include <list>
-#include <map>
+#include <span>
 
 using namespace opens100_detail;
 
@@ -115,39 +117,20 @@ namespace
 
 	// What the portrayal of the S-101 datasets shown flags with an alert. The catalogues of the
 	// alerts outlive the sources that name them.
-	struct AlertSources
+	// The charts a check of these legs searches: those shown, and those the database or an exchange
+	// set has along them, whatever the view shows.
+	GISLibrary::RouteCheckSources SourcesOf(const opens100_view* view, std::span<const s100::route::Waypoint> legs, double corridor)
 	{
-		std::map<std::string, std::optional<s100::alert::AlertCatalogue>> catalogues;
-		std::vector<s100::alert::AlertSource> sources;
-	};
-
-	AlertSources SourcesOf(const opens100_view* view)
-	{
-		AlertSources all;
-		for (S100SpatialObject* dataset : ShownDatasets(view))
+		if (!view->stale)
 		{
-			if (!dataset->pcManager || !dataset->pcManager->displayListSENC)
-			{
-				continue;
-			}
-			const s100::alert::AlertCatalogue* catalogue = nullptr;
-			if (PortrayalCatalogue* portrayal = dataset->GetPC())
-			{
-				const std::string folder = portrayal->GetRootPath();
-				auto found = all.catalogues.find(folder);
-				if (found == all.catalogues.end())
-				{
-					found = all.catalogues.emplace(folder, s100::alert::ReadAlertCatalogueOfPortrayal(Path(folder.c_str()))).first;
-				}
-				catalogue = found->second ? &*found->second : nullptr;
-			}
-			const std::string file = FileOf(*dataset);
-			auto source = s100::alert::AlertSourceOf(*dataset->pcManager->displayListSENC, file, file, catalogue);
-			source.coverage = s100::alert::AlertCoverageOf(*dataset);
-			source.uncertainty = s100::alert::UncertaintyAreasOf(*dataset);
-			all.sources.push_back(std::move(source));
+			SyncDepths(view);   // charts opened for the check are portrayed as the others are
 		}
-		return all;
+		auto found = GISLibrary::CollectRouteCheckSources(*App(view).GetLayerManager(), GISLibrary::RouteGround(legs, corridor));
+		for (std::size_t i = 0; i < found.sources.size(); i++)
+		{
+			found.sources[i].id = found.sources[i].name = FileOf(*found.datasets[i]);
+		}
+		return found;
 	}
 
 	void AppendAlerts(std::string& list, const std::vector<s100::alert::DetectedAlert>& alerts, std::optional<std::size_t> leg)
@@ -161,9 +144,10 @@ namespace
 		}
 	}
 
-	std::string AlertsJson(std::optional<s100::alert::AlertPriority> priority, const std::string& list)
+	std::string AlertsJson(std::optional<s100::alert::AlertPriority> priority, const std::string& list, const GISLibrary::RouteCheckSources& of)
 	{
-		return "{\"priority\":" + (priority ? Quoted(s100::alert::AlertPriorityName(*priority)) : std::string("null")) + ",\"alerts\":" + list + "]}";
+		return "{\"priority\":" + (priority ? Quoted(s100::alert::AlertPriorityName(*priority)) : std::string("null")) + ",\"alerts\":" + list
+			+ "],\"charts\":" + std::to_string(of.sources.size()) + ",\"leftOut\":" + std::to_string(of.leftOut) + "}";
 	}
 }
 
@@ -583,6 +567,31 @@ int opens100_view_set_waypoint(opens100_view* view, int index, double radius, do
 	});
 }
 
+const char* opens100_view_sail_route(const opens100_view* view, double distance, double seconds, double speed)
+{
+	return Text(view, [&]() -> const char* {
+		if (!view->route || view->route->route.size() < 2)
+		{
+			return NoText(view, "no route to sail");
+		}
+		if (!(distance >= 0.0) || !(seconds >= 0.0) || !(speed >= 0.0) || !std::isfinite(distance) || !std::isfinite(seconds) || !std::isfinite(speed))
+		{
+			return NoText(view, "a distance, a time and a speed are 0 or more");
+		}
+		const std::span<const s100::route::Waypoint> route = view->route->route;
+		// Without a time the place is that of the distance; past the end it is the end.
+		const double sailed = s100::route::AdvanceAlongRoute(route, distance, seconds, speed);
+		const auto place = s100::route::RouteProgressAt(route, sailed);
+		if (!place)
+		{
+			return NoText(view, "no route to sail");
+		}
+		return Keep(view, "{\"distance\":" + Number(sailed) + ",\"longitude\":" + Number(place->position.lon) + ",\"latitude\":" + Number(place->position.lat)
+			+ ",\"course\":" + Number(place->course) + ",\"speed\":" + Number(place->speed > 0.0 ? place->speed : speed)
+			+ ",\"waypoint\":" + std::to_string(place->toIndex) + ",\"finished\":" + (place->finished ? "true" : "false") + "}");
+	});
+}
+
 const char* opens100_view_check_route(opens100_view* view)
 {
 	return Text(view, [&]() -> const char* {
@@ -590,7 +599,7 @@ const char* opens100_view_check_route(opens100_view* view)
 		{
 			return NoText(view, "no route to check");
 		}
-		const AlertSources all = SourcesOf(view);
+		const auto all = SourcesOf(view, view->route->route, 0.0);
 		s100::route::RouteCheckOptions options;
 		options.hiddenViewingGroups = ENCCommon::HIDDEN_VIEWING_GROUPS;
 		view->routeCheck = s100::route::CheckRoute(view->route->route, all.sources, options);
@@ -599,7 +608,7 @@ const char* opens100_view_check_route(opens100_view* view)
 		{
 			AppendAlerts(list, leg.alerts, leg.legIndex);
 		}
-		return Keep(view, AlertsJson(view->routeCheck.highestPriority, list));
+		return Keep(view, AlertsJson(view->routeCheck.highestPriority, list, all));
 	});
 }
 
@@ -621,13 +630,16 @@ const char* opens100_view_check_ahead(opens100_view* view, double minutes, doubl
 		position.lon = view->ship->position.lon;
 		position.lat = view->ship->position.lat;
 		const auto area = s100::alert::LookAheadArea(position, *view->ship->motion.course, *view->ship->motion.speed, ahead);
-		const AlertSources all = SourcesOf(view);
+		std::vector<s100::route::Waypoint> sailed(2);
+		sailed[0].position = { position.lat, position.lon };
+		sailed[1].position = s100::route::RhumbDestination(sailed[0].position, *view->ship->motion.course, *view->ship->motion.speed * minutes / 60.0);
+		const auto all = SourcesOf(view, sailed, width / 2.0 / 1852.0);
 		s100::alert::AlertDetectionOptions options;
 		options.hiddenViewingGroups = ENCCommon::HIDDEN_VIEWING_GROUPS;
 		options.from = position;
 		const auto alerts = s100::alert::DetectAlerts(area, all.sources, options);
 		std::string list = "[";
 		AppendAlerts(list, alerts, std::nullopt);
-		return Keep(view, AlertsJson(s100::alert::HighestAlertPriority(alerts), list));
+		return Keep(view, AlertsJson(s100::alert::HighestAlertPriority(alerts), list, all));
 	});
 }

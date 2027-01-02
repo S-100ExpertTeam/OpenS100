@@ -12,6 +12,11 @@
 
 class S100SpatialObject;
 
+namespace GF
+{
+	class FeatureType;
+}
+
 namespace GISLibrary
 {
 	enum class FilterOperator { Greater, GreaterOrEqual, Equal, Less, LessOrEqual };
@@ -31,6 +36,9 @@ namespace GISLibrary
 
 	// Whether a value of a feature answers the filter's operator and value.
 	[[nodiscard]] bool FilterAccepts(const std::string& featureValue, FilterOperator op, const std::string& value);
+
+	// Whether a feature of the type `featureCode` is one the filter chooses.
+	[[nodiscard]] bool FilterAccepts(GF::FeatureType& feature, const std::wstring& featureCode, const FeatureFilter& filter);
 
 	// The identifiers of the features the filter accepts, in the order of the dataset.
 	[[nodiscard]] std::vector<std::wstring> FilterFeatures(S100SpatialObject& dataset, const FeatureFilter& filter);

@@ -109,10 +109,33 @@ class RouteTest(OverTest):
         self.view.do.clear_route()
         self.assertEqual(self.view.picture(), self.before)
 
+    def test_sail(self):
+        start, end = self.waypoints()[0], self.waypoints()[2]
+        length = self.view.json.route()["distance"]
+        for index in (1, 2):
+            self.view.do.set_waypoint(index, 0.5, .3, .4, 0.0)
+        place = self.view.json.sail_route(0.0, 0.0, 10.0)
+        self.assertEqual((place["distance"], place["waypoint"], place["speed"], place["finished"]), (0, 1, 10, False))
+        self.assertAlmostEqual(place["longitude"], start["longitude"], places=6)
+        place = self.view.json.sail_route(1.0, 360.0, 10.0)
+        self.assertAlmostEqual(place["distance"], 2.0, places=6)
+        self.assertAlmostEqual(place["course"], self.waypoints()[1]["bearing"], places=3)
+        self.view.do.set_waypoint(1, 0.5, .3, .4, 20.0)
+        self.assertAlmostEqual(self.view.json.sail_route(1.0, 360.0, 10.0)["distance"], 3.0, places=6)
+        place = self.view.json.sail_route(0.0, 1e7, 10.0)
+        self.assertTrue(place["finished"])
+        self.assertAlmostEqual(place["distance"], length, places=6)
+        self.assertAlmostEqual(place["latitude"], end["latitude"], places=6)
+        self.assertFails(self.view.sail_route(-1.0, 0.0, 10.0))
+        self.view.do.clear_route()
+        self.assertFails(self.view.sail_route(0.0, 0.0, 10.0))
+
     def test_check_marks_what_it_finds(self):
         plain = self.view.picture()
         found = self.view.json.check_route()
         self.assertIsNotNone(found["priority"])
+        self.assertEqual((found["charts"], found["leftOut"]), (1, 0))
+        self.assertEqual({each["dataset"] for each in found["alerts"]}, {str(LARGE_CELL)})
         self.assertLessEqual({"leg", "priority", "message", "code", "id"}, found["alerts"][0].keys())
         self.assertNotEqual(self.view.picture(), plain)
 

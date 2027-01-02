@@ -25,12 +25,15 @@
 
 class LayerManager;
 class PortrayalCatalogue;
+class S100SpatialObject;
 
 namespace GISLibrary
 {
 	struct RouteCheckSources
 	{
 		std::vector<s100::alert::AlertSource> sources;
+		// The dataset each source was taken from, in the same order.
+		std::vector<S100SpatialObject*> datasets;
 		// The portrayal catalogue of the first chart: the highlights are drawn with its symbols.
 		PortrayalCatalogue* portrayal = nullptr;
 		// Charts a container gave along the route that it does not show now, and datasets along

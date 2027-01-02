@@ -86,19 +86,19 @@ for _name, _value in read_constants().items():
     setattr(Constants, _name, _value)
 
 
-def _given(value):
+def _given(value, kind):
     if isinstance(value, Path):
         value = str(value)
     if isinstance(value, str):
         return value.encode("utf-8")
     if isinstance(value, (list, tuple)):
-        return (ctypes.c_double * len(value))(*value)
+        return (kind._type_ * len(value))(*value)
     return value
 
 
 def call(name, *arguments):
-    """Calls a function: texts are str, arrays of positions are lists."""
-    result = getattr(library, name)(*[_given(each) for each in arguments])
+    """Calls a function: texts are str, arrays are lists."""
+    result = getattr(library, name)(*map(_given, arguments, FUNCTIONS[name][1]))
     return result.decode("utf-8") if isinstance(result, bytes) else result
 
 
