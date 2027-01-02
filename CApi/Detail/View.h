@@ -37,6 +37,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <sstream>
+#include <locale>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -70,6 +72,11 @@ namespace opens100_detail
 		double dotsPerCM = GetDotsPerCM();
 		std::shared_ptr<const ChartProjection> projection = GetChartProjection();
 		GISLibrary::CoverageDataset::DisplaySettings grids = GISLibrary::CoverageDataset::GetDisplaySettings();
+		GISLibrary::CoverageDataset::DepthSettings depths = GISLibrary::CoverageDataset::GetDepthSettings();
+		// The contours the layers were portrayed with (SyncDepths).
+		double safetyContour = ENCCommon::SAFETY_CONTOUR;
+		double shallowContour = ENCCommon::SHALLOW_CONTOUR;
+		double deepContour = ENCCommon::DEEP_CONTOUR;
 		S100::S98Interoperability* interoperability = S100::S98Interoperability::Active();
 
 		void Install() const
@@ -85,6 +92,10 @@ namespace opens100_detail
 			SetDotsPerCM(dotsPerCM);
 			::SetMapProjection(projection);
 			GISLibrary::CoverageDataset::SetDisplaySettings(grids);
+			GISLibrary::CoverageDataset::SetDepthSettings(depths);
+			ENCCommon::SAFETY_CONTOUR = safetyContour;
+			ENCCommon::SHALLOW_CONTOUR = shallowContour;
+			ENCCommon::DEEP_CONTOUR = deepContour;
 			S100::S98Interoperability::SetActive(interoperability);
 		}
 	};
@@ -329,6 +340,15 @@ namespace opens100_detail
 	}
 
 	// The context of a product's portrayal catalogue, or null without that catalogue.
+	// The number a text begins with. std::from_chars reads none with a point on every platform.
+	inline std::optional<double> RealOf(const std::string& text)
+	{
+		std::istringstream in(text);
+		in.imbue(std::locale::classic());
+		double value = 0.0;
+		return in >> value ? std::optional(value) : std::nullopt;
+	}
+
 	inline Portrayal::Context* ContextOf(const opens100_view* view, const char* product)
 	{
 		if (product == nullptr)
@@ -604,6 +624,34 @@ namespace opens100_detail
 			}
 		}
 		return nullptr;
+	}
+
+	// The contours of the mariner are context parameters of S-101 and S-102, but the S-102 grids
+	// and the manual updates take them from the settings: they are brought there before a
+	// portrayal is made.
+	inline void SyncDepths(const opens100_view* view)
+	{
+		for (const auto& [name, setting] : { std::pair{ "SafetyContour", &ENCCommon::SAFETY_CONTOUR },
+			std::pair{ "ShallowContour", &ENCCommon::SHALLOW_CONTOUR }, std::pair{ "DeepContour", &ENCCommon::DEEP_CONTOUR } })
+		{
+			for (const char* product : { "S-101", "S-102" })
+			{
+				Portrayal::Context* context = ContextOf(view, product);
+				Portrayal::ContextParameter* parameter = context != nullptr ? context->GetContextParameter(std::string(name)) : nullptr;
+				if (parameter != nullptr)
+				{
+					if (const auto value = RealOf(parameter->getValue()))
+					{
+						*setting = *value;
+						break;
+					}
+				}
+			}
+		}
+		if (view->manualCatalogues.Ready())
+		{
+			GISLibrary::SetManualUpdateSafetyContour(view->manualCatalogues.pc, ENCCommon::SAFETY_CONTOUR);
+		}
 	}
 
 	// What the API draws over the charts: the route, the ships, the marked feature, what the

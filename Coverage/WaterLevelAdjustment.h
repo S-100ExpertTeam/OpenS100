@@ -33,6 +33,8 @@ namespace s100::coverage
         [[nodiscard]] static WlaMethod off() { return {}; }
         [[nodiscard]] static WlaMethod instant(TimePoint at) { return { Kind::Instant, at, {}, {} }; }
         [[nodiscard]] static WlaMethod period(TimePoint from, TimePoint to) { return { Kind::Period, {}, from, to }; }
+
+        friend bool operator==(const WlaMethod&, const WlaMethod&) = default;
     };
 
     enum class WlaIssue
@@ -47,6 +49,8 @@ namespace s100::coverage
         WlaMethod wla;
         // Applies WLA across differing datums anyway. Not permitted by D-2.2 item 5; for test data only.
         bool ignoreIncompatibleDatums = false;
+
+        friend bool operator==(const DepthAdjustmentSettings&, const DepthAdjustmentSettings&) = default;
     };
 
     struct DepthAdjustment

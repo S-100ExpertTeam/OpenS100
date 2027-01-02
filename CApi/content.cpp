@@ -228,10 +228,8 @@ const char* opens100_view_legend(const opens100_view* view, double longitude, do
 		if (Portrayal::Context* context = ContextOf(view, "S-101"))
 		{
 			const auto number = [context](const char* name) -> std::optional<double> {
-				const auto* parameter = context->GetContextParameter(name);
-				double value = 0.0;
-				const std::string text = parameter != nullptr ? const_cast<Portrayal::ContextParameter*>(parameter)->GetDefault() : std::string();
-				return !text.empty() && std::from_chars(text.data(), text.data() + text.size(), value).ec == std::errc() ? std::optional(value) : std::nullopt;
+				auto* parameter = context->GetContextParameter(std::string(name));
+				return parameter != nullptr ? RealOf(parameter->getValue()) : std::nullopt;
 			};
 			display.safetyContour = number("SafetyContour").value_or(display.safetyContour);
 			display.safetyDepth = number("SafetyDepth");

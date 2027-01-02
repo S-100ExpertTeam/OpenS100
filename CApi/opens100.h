@@ -363,6 +363,17 @@ OPENS100_C_API const char* opens100_view_import_protected(opens100_view* view, c
  * "west","south","east","north"}]}. */
 OPENS100_C_API const char* opens100_view_installed(const opens100_view* view);
 
+#define OPENS100_REPORT_CHARTS 0         /* S-101, S-57, S-102, S-104 */
+#define OPENS100_REPORT_PUBLICATIONS 1   /* every other product but S-128 and S-129 */
+
+/* The ECDIS Update Status Report (S-98 Appendix C): what is installed against what the S-128
+ * datasets installed with it say was issued, as JSON: {"name","content","date","referenceDate"
+ * (null without S-128),"rows":[{"server","product","name","edition","update","issued","status"}],
+ * "text"}, where the text is the report in columns, for a font of fixed pitch. With a corridor in
+ * nautical miles it is of the datasets that far to either side of the route of the view; 0 is the
+ * whole database. The name and the identifier of the vessel go into the text; each may be NULL. */
+OPENS100_C_API const char* opens100_view_update_report(const opens100_view* view, int kind, double corridor, const char* vessel, const char* identifier);
+
 #define OPENS100_INSTALLED_DATASET 0
 #define OPENS100_INSTALLED_FEATURE_CATALOGUE 1
 #define OPENS100_INSTALLED_PORTRAYAL_CATALOGUE 2
@@ -388,6 +399,14 @@ OPENS100_C_API const char* opens100_view_add_dataset(opens100_view* view, const 
 
 /* Writes the dataset: GML for a file named .gml, ISO 8211 for any other. */
 OPENS100_C_API int opens100_view_save_dataset(opens100_view* view, int layer, const char* file);
+
+/* Writes what was edited in an S-101 cell as its next update file. `before` is the base file (.000)
+ * of the cell as it was, with the update files the cell has next to it; NULL is the file the cell
+ * was opened from, which must not have been saved over. The file is named as the update is, .001
+ * for the first. The date of issue is YYYYMMDD, today for NULL. Returns what is in it, as JSON:
+ * {"edition","update","inserted","deleted","modified"}, or NULL, as when nothing was edited. The
+ * cell itself stays at the update it has. */
+OPENS100_C_API const char* opens100_view_make_update(opens100_view* view, int layer, const char* before, const char* update, const char* date);
 
 /* What the feature catalogue finds wrong, as JSON: [{"kind":"feature"|"information","id","code",
  * "attribute" (its path, or null),"message"}]. Empty when nothing is. */
@@ -543,6 +562,32 @@ OPENS100_C_API int opens100_view_set_time(opens100_view* view, const char* time)
 OPENS100_C_API int opens100_view_water_levels_visible(const opens100_view* view);
 OPENS100_C_API int opens100_view_set_water_levels_visible(opens100_view* view, int visible);
 
+/* ---- the depths of S-102 (S-98 Appendix D); takes effect at the next draw ---- */
+
+/* Whether the safety contour is drawn from the grid, at the safety contour that is set, in place
+ * of the one of the S-101 chart under it. On unless it is turned off. The safety, shallow and deep
+ * contours are the context parameters SafetyContour, ShallowContour and DeepContour. */
+OPENS100_C_API int opens100_view_set_enhanced_safety_contour(opens100_view* view, int enhanced);
+
+/* Whether the vertical uncertainty is taken off the depths. */
+OPENS100_C_API int opens100_view_set_depth_uncertainty(opens100_view* view, int applied);
+
+/* Whether the seabed is lit by a sun: its azimuth clockwise from north (0 to 360 degrees), and its
+ * elevation (5 to 90). It is not drawn in the base and standard display. */
+OPENS100_C_API int opens100_view_set_sun(opens100_view* view, int lit, double azimuth, double elevation);
+
+/* Adds the water levels of the S-104 datasets that are open to the depths: those at a time
+ * ("2024-01-02T03:00:00Z"), or the lowest from one time to another. NULL for both turns it off. */
+OPENS100_C_API int opens100_view_set_water_level_adjustment(opens100_view* view, const char* from, const char* to);
+
+/* The depth settings, and what the water level adjustment did at the last draw, as JSON:
+ * {"safetyContour","shallowContour","deepContour","enhancedSafetyContour","uncertainty","sun":{"on",
+ * "shown","azimuth","elevation"},"waterLevel":{"from","to","applied","indication","issues":["datums",
+ * "time"],"chartDatum","waterLevelDatum","firstRecord","lastRecord"}}. The indication ("WLA 03:00
+ * 02 Jan 2024") has to be on the screen while it is not null. Of the issues, "datums" is that the
+ * vertical datums of S-102 and S-104 differ, "time" that the S-104 data do not cover the time. */
+OPENS100_C_API const char* opens100_view_depth_state(const opens100_view* view);
+
 /* ---- measuring, on the WGS 84 ellipsoid ---- */
 
 /* From one position to another: metres, and degrees clockwise from true north. The rhumb line is
@@ -628,7 +673,9 @@ OPENS100_C_API const char* opens100_view_context_parameter_name(const opens100_v
  * name. The text is the view's and holds until the next call on it. */
 OPENS100_C_API const char* opens100_view_context_parameter(const opens100_view* view, const char* product, const char* name);
 
-/* Sets a parameter. The layers keep the drawing they have until opens100_view_rebuild. */
+/* Sets a parameter. The layers keep the drawing they have until opens100_view_rebuild. The safety,
+ * shallow and deep contours are one setting of the mariner: set for S-101 or S-102, they are set
+ * for both. */
 OPENS100_C_API int opens100_view_set_context_parameter(opens100_view* view, const char* product, const char* name, const char* value);
 
 /* Runs the portrayal rules of every layer again, with the context parameters as they are now. */

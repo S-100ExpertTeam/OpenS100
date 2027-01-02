@@ -220,6 +220,7 @@ int opens100_view_add_layer(opens100_view* view, const char* dataset)
 			return Fail(view, std::string("no such file: ") + dataset, OPENS100_ERROR_NOT_FOUND);
 		}
 		const PortrayalProgress progress(view);
+		SyncDepths(view);
 		const int layers = view->app.GetLayerManager()->LayerCount();
 		const bool added = view->app.AddLayer(path);
 		if (progress.ended)
@@ -1173,11 +1174,21 @@ int opens100_view_set_context_parameter(opens100_view* view, const char* product
 		{
 			return Fail(view, std::string("the portrayal catalogue has no context parameter ") + name);
 		}
-		if (parameter->getValue() != value)
+		const std::string_view named = name, of = product;
+		std::vector<Portrayal::ContextParameter*> parameters{ parameter };
+		if ((of == "S-101" || of == "S-102") && (named == "SafetyContour" || named == "ShallowContour" || named == "DeepContour"))
 		{
-			view->stale = true;
+			Portrayal::Context* other = ContextOf(view, of == "S-101" ? "S-102" : "S-101");
+			if (Portrayal::ContextParameter* same = other != nullptr ? other->GetContextParameter(std::string(name)) : nullptr)
+			{
+				parameters.push_back(same);
+			}
 		}
-		parameter->setValue(std::string(value));
+		for (Portrayal::ContextParameter* each : parameters)
+		{
+			view->stale = view->stale || each->getValue() != value;
+			each->setValue(std::string(value));
+		}
 		return 1;
 	});
 }
@@ -1186,6 +1197,7 @@ int opens100_view_rebuild(opens100_view* view)
 {
 	return Guarded(view, [&] {
 		const PortrayalProgress progress(view);
+		SyncDepths(view);
 		view->app.S101RebuildPortrayal();
 		if (progress.ended)
 		{

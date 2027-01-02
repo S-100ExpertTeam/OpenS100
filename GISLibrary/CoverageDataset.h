@@ -83,12 +83,15 @@ namespace GISLibrary
 			// the sun is for everything drawn. It is not applied in Base or Standard Display.
 			bool sunIllumination = false;
 			s100::coverage::SunPosition sun;
+
+			friend bool operator==(const DepthSettings&, const DepthSettings&) = default;
 		};
 		[[nodiscard]] static const DepthSettings& GetDepthSettings() noexcept;
 		// Whether the depths are drawn lit by the sun now: selected, and the display is not Base
 		// or Standard.
 		[[nodiscard]] static bool SunIlluminationActive() noexcept;
-		// Every S-102 dataset is adjusted again (and redrawn) the next time it is drawn.
+		// Every S-102 dataset is adjusted again (and redrawn) the next time it is drawn,
+		// when the settings are not those there are.
 		static void SetDepthSettings(const DepthSettings& settings);
 
 		// What WLA did when the S-102 datasets were last drawn, for the permanent indication.

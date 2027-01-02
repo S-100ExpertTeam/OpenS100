@@ -546,6 +546,10 @@ namespace GISLibrary
 
 	void CoverageDataset::SetDepthSettings(const DepthSettings& value)
 	{
+		if (settings() == value)
+		{
+			return;
+		}
 		if (settings().enhancedSafetyContour != value.enhancedSafetyContour)
 		{
 			++suppressionVersion();

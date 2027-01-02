@@ -105,6 +105,7 @@ namespace
 		}
 		if (view->manualUpdates.DisplayedCount() > 0)
 		{
+			SyncDepths(view);
 			std::unique_ptr<S100Layer> layer(GISLibrary::NewManualUpdateLayer(view->manualUpdates, view->manualCatalogues));
 			if (layer && layers.AddLayer(layer.get()) >= 0)
 			{
@@ -283,12 +284,13 @@ const char* opens100_view_scale_state(const opens100_view* view)
 					}
 					for (GF::ThematicAttributeType* attribute : feature->attributes)
 					{
-						const std::string code = attribute->GetCode(), text = ValueOf(attribute);
-						double value = 0.0;
-						if (text.empty() || std::from_chars(text.data(), text.data() + text.size(), value).ec != std::errc())
+						const std::string code = attribute->GetCode();
+						const auto read = RealOf(ValueOf(attribute));
+						if (!read)
 						{
 							continue;
 						}
+						const double value = *read;
 						if (code == "minimumDisplayScale")
 						{
 							minimum = (std::max)(minimum.value_or(value), value);
