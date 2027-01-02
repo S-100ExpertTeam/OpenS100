@@ -165,6 +165,21 @@ bool S100ExchangeCatalogue::Open(const std::wstring& _filepath)
         }
     }
     m_selector = s100::sdb::DatasetSelector(std::move(selectable));
+    // The layer lies where its datasets do: a view is fitted to it before any of them is open.
+    if (m_pLayer)
+    {
+        MBR extent;
+        for (const auto& inventory : m_vecInventory)
+        {
+            const MBR& box = *inventory->mbrBoundingBox;
+            extent.CalcMBR((std::min)(box.xmin, box.xmax), (std::min)(box.ymin, box.ymax));
+            extent.CalcMBR((std::max)(box.xmin, box.xmax), (std::max)(box.ymin, box.ymax));
+        }
+        if (!m_vecInventory.empty())
+        {
+            m_pLayer->SetMBR(extent);
+        }
+    }
     m_layers = std::make_unique<GISLibrary::DatasetLayerSet>(*m_pLayerManager,
         [this](GISLibrary::DatasetLayerSet::DatasetId dataset) {
             return m_pLayerManager->CreateLayer(m_vecInventory[static_cast<std::size_t>(dataset)]->strFilePath);

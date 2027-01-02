@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
@@ -206,6 +207,7 @@ namespace GISLibrary
 		// The view on its device: left, top, right, bottom.
 		std::array<long, 4> view{};
 		bool drawn = false;              // the pixels hold a frame
+		std::atomic<bool> cancelled = false;   // the Draw in hand is to end (CancelDraw)
 		sk_sp<SkSurface> surface;
 
 		// What is drawn in a frame is written down (a recording) and rasterised when the frame
@@ -341,6 +343,17 @@ namespace GISLibrary
 			return true;
 		}
 
+		// Ends the playback of a recording when the Draw in hand is cancelled.
+		class Abort final : public SkPicture::AbortCallback
+		{
+		public:
+			explicit Abort(const std::atomic<bool>& cancelled) : cancelled(cancelled) {}
+			bool abort() override { return cancelled; }
+
+		private:
+			const std::atomic<bool>& cancelled;
+		};
+
 		// Puts what the frame recorded on the pixels.
 		// False when the frame drew nothing: there is nothing to put on the screen then.
 		bool Rasterise()
@@ -361,7 +374,8 @@ namespace GISLibrary
 			{
 				SkCanvas* canvas = surface->getCanvas();
 				canvas->clear(SK_ColorTRANSPARENT);
-				canvas->drawPicture(recorded);
+				Abort abort(cancelled);
+				recorded->playback(canvas, &abort);
 				return true;
 			}
 
@@ -376,7 +390,8 @@ namespace GISLibrary
 				canvas->clear(SK_ColorTRANSPARENT);
 				canvas->save();
 				canvas->translate(0.0f, static_cast<float>(-band.top));
-				canvas->drawPicture(picture);
+				Abort abort(cancelled);
+				picture->playback(canvas, &abort);
 				canvas->restore();
 			});
 			return true;
@@ -430,6 +445,10 @@ namespace GISLibrary
 
 	bool SkiaViewFrame::Begin(const Scaler& scaler)
 	{
+		if (state->cancelled)
+		{
+			return false;
+		}
 		const auto screen = scaler.GetScreenRect();
 		const std::array<long, 4> view{ screen.left, screen.top, screen.right, screen.bottom };
 		state->renderers.clear();
@@ -513,6 +532,10 @@ namespace GISLibrary
 
 	void SkiaViewFrame::Paint(int priority, DrawingSet& drawingSet, PortrayalCatalogue* catalogue, Scaler& scaler, bool texts)
 	{
+		if (state->cancelled)
+		{
+			return;
+		}
 		s100::render::IRenderer* renderer = catalogue ? Renderer(catalogue) : nullptr;
 		if (!renderer)
 		{
@@ -632,11 +655,34 @@ namespace GISLibrary
 		return image.WritePng(path);
 	}
 
-	void SkiaViewFrame::Draw(CGISLibraryApp& view, int offset)
+	bool SkiaViewFrame::Draw(CGISLibraryApp& view, int offset)
+	{
+		return Draw(view, nullptr, offset);
+	}
+
+	bool SkiaViewFrame::Draw(CGISLibraryApp& view, const std::function<void(SkiaViewFrame&)>& over, int offset)
 	{
 		state->drawn = false;
-		const Scene scene(*this);
-		view.Draw(*this, offset);
+		state->cancelled = false;
+		{
+			const Scene scene(*this);
+			view.Draw(*this, offset);
+			if (over && !state->cancelled)
+			{
+				over(*this);
+			}
+		}
+		if (state->cancelled.exchange(false))
+		{
+			state->drawn = false;
+			return false;
+		}
+		return true;
+	}
+
+	void SkiaViewFrame::CancelDraw()
+	{
+		state->cancelled = true;
 	}
 
 	void SkiaViewFrame::ForgetCatalogues()

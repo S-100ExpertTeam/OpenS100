@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -76,7 +77,14 @@ namespace GISLibrary
 		};
 
 		// A refresh of a view as one scene, on the pixels of the frame.
-		void Draw(CGISLibraryApp& view, int offset = 0);
+		// False when it was cancelled: there are no pixels then.
+		bool Draw(CGISLibraryApp& view, int offset = 0);
+		// The same with more drawn over the view in that scene (a feature that is marked).
+		bool Draw(CGISLibraryApp& view, const std::function<void(SkiaViewFrame&)>& over, int offset = 0);
+
+		// Cuts short the Draw in hand, which comes back soon after. The one function that may be
+		// called while another thread draws. With no Draw in hand it does nothing.
+		void CancelDraw();
 
 		// A transparent surface the size of the view. False when there is none to draw on.
 		bool Begin(const Scaler& scaler) override;
