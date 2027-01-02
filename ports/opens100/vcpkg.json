@@ -35,6 +35,18 @@
         }
       ]
     },
+    "c-api": {
+      "description": "The C API over a view drawn with Skia, for C and every language that calls C (opens100::c)",
+      "dependencies": [
+        {
+          "name": "opens100",
+          "default-features": false,
+          "features": [
+            "view-skia"
+          ]
+        }
+      ]
+    },
     "coverage": {
       "description": "S-100 Part 10c HDF5 coverage reader and water level adjustment (opens100::coverage)",
       "dependencies": [
