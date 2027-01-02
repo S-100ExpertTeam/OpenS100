@@ -221,7 +221,7 @@ jobs:
         working-directory: ${{ github.workspace }}/../vcpkg
         run: |
           overlay="$GITHUB_WORKSPACE/${{ inputs.overlay }}"
-          if [ "${{ matrix.skia }}" = true ]; then FEATURES="${FEATURES%]},render-skia,view-skia,apps]"; overlay="$overlay/opens100"; fi
+          if [ "${{ matrix.skia }}" = true ]; then FEATURES="${FEATURES%]},render-skia,view-skia,apps,c-api]"; overlay="$overlay/opens100"; fi
           ./vcpkg install "$FEATURES" --triplet "${{ matrix.triplet }}" --overlay-ports="$overlay"
 
       - name: Collect vcpkg build logs
