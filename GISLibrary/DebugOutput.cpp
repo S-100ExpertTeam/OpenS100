@@ -32,7 +32,7 @@ namespace GISLibrary
 	{
 		const std::lock_guard<std::recursive_mutex> lock(listening);
 		heard = std::move(listener);
-		set_lua_error_listener(heard ? [](const char* text) { Tell(text); } : nullptr);
+		set_lua_error_listener(heard ? +[](const char* text) { Tell(text); } : nullptr);
 	}
 
 	void DebugOutput(std::string_view text)
