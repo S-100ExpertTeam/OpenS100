@@ -118,6 +118,11 @@ namespace s100::render
 				auto list = (drawingSet.*kind.list)(priority);
 				for (SENC_Instruction* instruction : found)
 				{
+					if (!ENCCommon::HIDDEN_VIEWING_GROUPS.empty() && std::ranges::any_of(instruction->viewingGroup,
+						[](int group) { return ENCCommon::HIDDEN_VIEWING_GROUPS.contains(group); }))
+					{
+						continue;
+					}
 					if (shown && !shown(instruction->code))
 					{
 						continue;

@@ -225,7 +225,7 @@ namespace s100::sdb
             const auto [end, error] = std::from_chars(first, first + 2, bytes[i], 16);
             if (error != std::errc{} || end != first + 2)
             {
-                throw ProtectionError(std::format("'{}' is not hex", std::string_view(first, 2)));
+                throw ProtectionError("the text is not hex");
             }
         }
         return bytes;

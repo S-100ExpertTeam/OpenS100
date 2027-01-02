@@ -36,6 +36,7 @@ double ENCCommon::ROUTE_CHECK_DISTANCE = 0.5;	// unit : nautical mile
 bool ENCCommon::ROUTE_CHECK_UNCERTAINTY = false;	// the Uncertainty selector of S-98 11.9.10
 int ENCCommon::VIEWING_DATE_FROM = 0;	// today
 int ENCCommon::VIEWING_DATE_TO = 0;
+std::set<int> ENCCommon::HIDDEN_VIEWING_GROUPS;
 std::string ENCCommon::VESSEL_NAME;
 std::string ENCCommon::VESSEL_IDENTIFIER;
 

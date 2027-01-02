@@ -1,8 +1,12 @@
 ﻿#include "stdafx.h"
 #include "lua_session.h"
 
+#include <algorithm>
 #include <cassert>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 
 #ifdef _WIN32
@@ -42,6 +46,77 @@ static int atpanic(lua_State *l)
 {
 	const char* msg = lua_tostring(l, -1);
 	throw LuaPanicException(msg ? msg : "Lua panic (no message)");
+}
+
+namespace
+{
+	// Puts the chunk of a rule file on the stack, or the reason why not, and returns the status.
+	// The file is read here because Lua opens it by a narrow path, which Windows takes as the code
+	// page of the system: a catalogue in a folder named otherwise was not found. Only text is
+	// taken, since a chunk of bytecode is not checked and could reach past the restrictions below.
+	int load_text(lua_State* l, const std::string& utf8_path)
+	{
+		std::ifstream in(std::filesystem::path(std::u8string(utf8_path.begin(), utf8_path.end())), std::ios::binary);
+		std::string text{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+		if (!in.is_open() || in.bad())
+		{
+			lua_pushfstring(l, "cannot open %s", utf8_path.c_str());
+			return LUA_ERRFILE;
+		}
+		if (text.starts_with(LUA_SIGNATURE[0]))
+		{
+			lua_pushfstring(l, "%s is not text", utf8_path.c_str());
+			return LUA_ERRSYNTAX;
+		}
+		std::size_t begin = text.starts_with("\xEF\xBB\xBF") ? 3 : 0;
+		if (begin < text.size() && text[begin] == '#')   // as luaL_loadfile does
+		{
+			begin = (std::min)(text.find('\n', begin), text.size());
+		}
+		return luaL_loadbuffer(l, text.data() + begin, text.size() - begin, ("@" + utf8_path).c_str());
+	}
+
+	// What require() finds a rule file with, in place of Lua's own searcher of package.path.
+	// Returns how many values it left, or -1 with the message of an error to raise on the stack:
+	// raised here, it would leap over the destructors.
+	int find_rule(lua_State* l)
+	{
+		std::string name = lua_tostring(l, 1) != nullptr ? lua_tostring(l, 1) : "";
+		lua_getglobal(l, "package");
+		lua_getfield(l, -1, "path");
+		const std::string path = lua_tostring(l, -1) != nullptr ? lua_tostring(l, -1) : "";
+		std::replace(name.begin(), name.end(), '.', '/');
+		std::string tried;
+		for (std::size_t begin = 0; begin < path.size();)
+		{
+			const std::size_t end = (std::min)(path.find(';', begin), path.size());
+			std::string file = path.substr(begin, end - begin);
+			begin = end + 1;
+			for (std::size_t at = 0; (at = file.find('?', at)) != std::string::npos; at += name.size())
+			{
+				file.replace(at, 1, name);
+			}
+			const int status = load_text(l, file);
+			if (status == 0)
+			{
+				return 1;
+			}
+			if (status != LUA_ERRFILE)
+			{
+				return -1;
+			}
+			lua_pop(l, 1);
+			tried += "\n\tno file '" + file + "'";
+		}
+		lua_pushlstring(l, tried.data(), tried.size());
+		return 1;
+	}
+
+	int rule_searcher(lua_State* l)
+	{
+		const int count = find_rule(l);
+		return count < 0 ? lua_error(l) : count;
+	}
 }
 
 lua_session::lua_session()
@@ -131,6 +206,17 @@ lua_session::lua_session()
 			"lua_session: script environment restriction did not hold: " + detail);
 	}
 
+	lua_getglobal(m_l, "package");
+	lua_getfield(m_l, -1, "loaders");   // Lua 5.1 and LuaJIT
+	if (lua_isnil(m_l, -1))
+	{
+		lua_pop(m_l, 1);
+		lua_getfield(m_l, -1, "searchers");
+	}
+	lua_pushcfunction(m_l, rule_searcher);
+	lua_rawseti(m_l, -2, 2);   // the searcher of package.path
+	lua_pop(m_l, 2);
+
 	lua_atpanic(m_l, atpanic);
 
 	m_state_session_map[m_l] = this;
@@ -185,7 +271,7 @@ lua_session* lua_session::get_session(lua_State *l)
 //
 void lua_session::load_file(std::string file_name)
 {
-	check_status(luaL_loadfile(m_l, file_name.c_str()));
+	check_status(load_text(m_l, file_name));
 
 	call_raw();
 }
@@ -221,11 +307,10 @@ void lua_session::get_function(std::string function_name)
 
 	if (lua_type(m_l, -1) != LUA_TFUNCTION)
 	{
-		std::cerr << "Attempt to get a non-function  " << function_name << ".\n";
-
-		assert(false);
-
-		exit(4);
+		// Not exit(): the application is not this library's to end. The catalogue is at fault, and
+		// whoever portrays with it catches this.
+		lua_pop(m_l, 1);
+		throw std::runtime_error("the rules have no function " + function_name);
 	}
 }
 
@@ -387,9 +472,8 @@ void lua_session::set_field(std::string table_name, std::string field_name, std:
 
 	if (lua_type(m_l, -1) != LUA_TTABLE)
 	{
-		std::cerr << "Attempt to set field on non-table global " << table_name << ".\n";
-
-		exit(4);
+		lua_pop(m_l, 1);
+		throw std::runtime_error("the rules have no table " + table_name);
 	}
 
 	lua_pushstring(m_l, value.c_str());

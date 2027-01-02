@@ -333,7 +333,8 @@ if(OPENS100_BUILD_C_API)
     # independent code is not the default, the modules need CMAKE_POSITION_INDEPENDENT_CODE=ON.
     option(OPENS100_BUILD_C_API_SHARED "Build opens100::c-shared (the C API as a shared library)" OFF)
     if(OPENS100_BUILD_C_API_SHARED)
-        add_library(c-shared SHARED CApi/opens100.cpp)
+        file(GLOB c_api_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CApi/*.cpp")
+        add_library(c-shared SHARED ${c_api_sources})
         add_library(opens100::c-shared ALIAS c-shared)
         set_target_properties(c-shared PROPERTIES
             OUTPUT_NAME "opens100"

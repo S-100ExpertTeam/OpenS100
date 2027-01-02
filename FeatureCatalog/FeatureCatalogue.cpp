@@ -592,11 +592,17 @@ void FeatureCatalogue::NullCheckFieldOfApplication()
 
 bool FeatureCatalogue::Read(std::string path)
 {
+	return Read(toWide(path));
+}
+
+bool FeatureCatalogue::Read(std::wstring _filePath)
+{
 	// FC (FileName) Loading start
-	SetFilePath(path);
+	SetFilePath(toUtf8(_filePath));
 
 	pugi::xml_document doc;
-	pugi::xml_parse_result result = doc.load_file(GetFilePath().c_str());
+	// By the wide path: Windows takes a narrow one as the code page of the system, not as UTF-8.
+	pugi::xml_parse_result result = doc.load_file(_filePath.c_str());
 	pugi::xml_node rootNode = doc.child("S100FC:S100_FC_FeatureCatalogue");
 
 	if (rootNode != nullptr)
@@ -608,15 +614,10 @@ bool FeatureCatalogue::Read(std::string path)
 	return false;
 }
 
-bool FeatureCatalogue::Read(std::wstring _filePath)
-{
-	return Read(toUtf8(_filePath));
-}
-
 bool FeatureCatalogue::Save(std::string _filePath)
 {
 	pugi::xml_document doc;
-	pugi::xml_parse_result result = doc.load_file(GetFilePath().c_str()); ///Read File
+	pugi::xml_parse_result result = doc.load_file(GetFilePathW().c_str()); ///Read File
 
 	pugi::xml_node decl = doc.prepend_child(pugi::node_declaration);
 	decl.append_attribute("version") = "1.0";
@@ -624,7 +625,7 @@ bool FeatureCatalogue::Save(std::string _filePath)
 
 	// Write
 	WriteContents(doc);
-	doc.save_file(_filePath.c_str(), "\t", pugi::format_default, pugi::encoding_utf8);
+	doc.save_file(toWide(_filePath).c_str(), "\t", pugi::format_default, pugi::encoding_utf8);
 	return true;
 }
 
